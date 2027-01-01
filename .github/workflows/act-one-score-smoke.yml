@@ -22,7 +22,7 @@ jobs:
           fetch-depth: 0
       - uses: actions/checkout@v4
         with:
-          ref: 1ad0b970115cb7ec81851caa1cb42af145af62d5
+          ref: f0d2a915911cbde8cefc702b9e14e704bee5f4a0
           path: work/live
       - uses: actions/setup-python@v5
         with:

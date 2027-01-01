@@ -300,8 +300,10 @@ export class RapierWorld{
    this.disposeCar();const R=this.R,tune=dims.tune||CLASSES[v.kind]||CLASSES.sedan,h=dims.height||1.53,offset=h*.52,z=finite(v.z)?v.z:0;
    const body=this.world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(v.x,z+offset,-v.y).setRotation(yawRotation(v.heading)).setCcdEnabled(true).setLinearDamping(.035).setAngularDamping(.85).setCanSleep(false));
    // The game vehicle's true chamfered footprint, contracted only vertically for wheel clearance.
-   const ring=hullRing(0,0,Math.PI/2,dims),points=[];
-   for(const y of [.20-offset,h-offset])for(const [x,z] of ring)points.push(x,y,z);
+   // Nose and tail sweep up like a real car's (about 25 degrees), so a dip, a kerb or the foot of a hill lifts the car instead of stopping it.
+   const ring=hullRing(0,0,Math.PI/2,dims),points=[],sweep=Math.min(1,dims.len*.2),lip=Math.min(.68,h*.42);
+   for(const y of [lip-offset,h-offset])for(const [x,z] of ring)points.push(x,y,z);
+   for(const [x,z] of ring)points.push(x*.94,.22-offset,Math.sign(z)*Math.min(Math.abs(z),dims.len/2-sweep));
    const hull=R.ColliderDesc.convexHull(new Float32Array(points));if(!hull){this.world.removeRigidBody(body);throw Error('Rapier could not construct chassis hull');}
    this.world.createCollider(hull.setMass(tune.mass).setCollisionGroups(carGroup).setFriction(0).setRestitution(.08),body);
    const ctl=this.world.createVehicleController(body);ctl.indexUpAxis=1;ctl.setIndexForwardAxis=2;
@@ -315,7 +317,7 @@ export class RapierWorld{
      ctl.setWheelMaxSuspensionTravel(i,.24);ctl.setWheelMaxSuspensionForce(i,maxForce);
      ctl.setWheelFrictionSlip(i,Math.max(1,3*tune.grip));
    }
-   this.car={body,controller:ctl,dims,tune,offset,wheels:wheelList,acc:0,owner:v,lastX:v.x,lastY:v.y};
+   this.car={body,controller:ctl,dims,tune,offset,wheels:wheelList,acc:0,stall:0,lean:0,owner:v,lastX:v.x,lastY:v.y};
    return this.car;
  }
  advanceCar(v,input,dt,dims,wheels,env){
@@ -346,19 +348,28 @@ export class RapierWorld{
      // countersteer, rather than holding the old direction through a turn.
      const steering=desired*(1-.28*fast*(1-Math.abs(desired)));
      const catching=steering*v.steer<0||Math.abs(steering)<Math.abs(v.steer);
-     v.steer+=(steering-v.steer)*(1-Math.exp(-DT*(catching?15:10-4*fast)));
-     v.wheelAngle=v.steer*tune.steerMax*(1-.48*fast);
+     v.steer+=(steering-v.steer)*(1-Math.exp(-DT*(catching?11:7-3*fast)));
+     // The front wheels turn as far as the tyres can hold at this speed (about .8 g), plus a little: no more corners on rails.
+     const wheelbase=tune.wheelbase,hold=.82*tune.grip*(input.rain?.8:1)*9.81;
+     v.wheelAngle=v.steer*Math.min(tune.steerMax,(Math.atan(wheelbase*hold/Math.max(1,sp*sp))+.012)*(hb?1.9:1));
+     // Wedged against something while the driver is trying to leave: let the tyres slip sideways so the car slides free.
+     c.stall=(throttle>.3||brake>.3)&&speed<1.1?Math.min(1.2,c.stall+DT):Math.max(0,c.stall-DT);const wedged=c.stall>.5;if(wedged)v.wheelAngle*=.15;
      const reverse=!tipped&&brake>.02&&sp<.35&&v.engine&&v.fuelLitres>0,braking=(brake>.02&&!reverse)||(throttle>.02&&sp<-.4);
-     const thrust=reverse?-Math.min(tune.mass*2.4,tune.power/8)*brake:(sp>tune.maxSpeed||sp<-.4?0:Math.min(tune.mass*4.2,tune.power/Math.max(4,speed))*throttle);
+     const thrust=reverse?-Math.min(tune.mass*2.4,tune.power/8)*brake:(sp>tune.maxSpeed||sp<-.4?0:Math.min(tune.mass*(speed<5?5.4:4.4),tune.power/Math.max(4,speed))*throttle);
      const rearCount=c.wheels.filter(w=>w.z<0).length||c.wheels.length;
      for(const [i,w] of c.wheels.entries()){
        ctl.setWheelSteering(i,w.z>0?v.wheelAngle:0);
        ctl.setWheelEngineForce(i,!tipped&&w.z<0?thrust/rearCount:0);
        const service=braking?tune.mass*tune.brake*Math.max(brake,throttle)*DT/c.wheels.length:0;
        ctl.setWheelBrake(i,service+(hb&&w.z<0?tune.mass*.8:0)+(throttle<.02&&!reverse?tune.mass*.012:0));
-       ctl.setWheelFrictionSlip(i,Math.max(.7,3*tune.grip*(input.rain?.8:1)*(hb&&w.z<0?.35:1)));
+       ctl.setWheelFrictionSlip(i,wedged?.55:Math.max(.55,(w.z>0?1.5:hb?.62:2)*tune.grip*(input.rain?.8:1)));
      }
      ctl.updateVehicle(DT,undefined,wheelGroup);
+     // The body leans out of a corner on its springs.
+     const planted=!tipped&&upY>.9&&c.wheels.filter((w,i)=>ctl.wheelIsInContact(i)).length>=c.wheels.length-1;
+     // Stability control: the car turns no faster than its front wheels ask for, unless the handbrake is on.
+     if(planted&&!hb&&Math.abs(sp)>3){const a=body.angvel(),ask=sp*Math.tan(v.wheelAngle)/wheelbase,cap=Math.abs(ask)*1.12+.05,r=clamp(a.y,-cap,cap);if(r!==a.y)body.setAngvel(vec(a.x,a.y+(r-a.y)*(1-Math.exp(-DT*14)),a.z),true);}
+     if(!planted)c.lean*=.8;else{const k=c.wheels.length*Math.max(12,9.81/(.10*(tune.soft||1)))*tune.mass*.5,want=clamp(body.angvel().y*sp,-8,8)*.0042*(tune.soft||1);c.lean+=(want-c.lean)*(1-Math.exp(-DT*7));const j=c.lean*k*DT;body.applyTorqueImpulse(vec(dir.x*j,dir.y*j,dir.z*j),true);}
      // A loaded-boundary/closed bridge remains a semantic safety constraint.
      // Rapier owns movement/contacts; do not let a high-speed body leave the loaded simulation.
      const p=fromPhysics(pos),heading=Math.atan2(-dir.z,dir.x);

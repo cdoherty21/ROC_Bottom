@@ -52,7 +52,7 @@ import {Radio} from '/radio.js';
 import {Life} from '/life.js';
 import {mainCurbPlan, curbPanels, roadJunctions} from '/curb_layout.mjs';
 import {facesNorth, streetEdges, ccw as curbRing} from '/kit_core.mjs';
-import {Dressing, lampGlow, tickStreet, parkedCars, tickParked} from '/street_detail.js';
+import {Dressing, lampGlow, frameLanterns, tickStreet, parkedCars, tickParked} from '/street_detail.js';
 import {GroundLightLayer} from '/ground_light3d.js';
 import {addRoadSurfaceDetails,pavedReceiver,projectPavedPaint} from '/road_surface3d.js';
 import {touchesLight,POOL_RADIUS} from '/lamp_receiver_core.mjs';
@@ -422,6 +422,7 @@ function prepareStreaming() {
 }
 function present() {
   prepareStreaming();
+  if (LOW) frameLanterns(camera);
   coatScene(scene,LOW);
   const su = sky.material.uniforms, metered = probe.userData.meter;
   setSunlight(SUN_DIR, sun.color, {night: NIGHT.value, cover: su.cover.value});
@@ -2608,6 +2609,7 @@ physics.onBreakaway=(b,angle)=>{if(b.breakawayKind==='sapling'){tipTree(b.x,b.y,
 
 function colliderHit(x, y, z, radius=RADIUS) {
   if (SHARED?.hit(x, y, z, radius)) return true;
+  if (FLIGHT?.near(x,y,0)) for (const b of FLIGHT.airport.cartBodies) if (pointHitsPrism(x,y,z,b,radius)) return true;
   for (const c of chunks.values()) {
     if (!c.colliders) continue;
     for(const b of c.group?.userData.runtimeColliders||[])if(!physics.isBroken(b)&&pointHitsPrism(x,y,z,b,radius))return true;
@@ -2632,6 +2634,7 @@ function colliderHit(x, y, z, radius=RADIUS) {
 // Shared collision query over exactly the streamed geometry, shared-world props,
 // and live vehicle hulls. Cell indexing matches the 0.37m capsule footprint.
 function* collisionCandidates(x,y){
+ if(FLIGHT?.near(x,y,0))yield* FLIGHT.airport.cartBodies;
  for(const c of chunks.values())if(c.colliders){yield* (c.collisionCells?cellItems(c.collisionCells,x,y):c.colliders);yield* (c.group?.userData.runtimeColliders||[]);}
  if(SHARED?.colliders)yield* SHARED.colliders;
 }
@@ -2659,6 +2662,7 @@ function characterPointSolid(x,y,z){
 // Chassis prism uses the same static world collision shapes as the player.
 // Query all touched 16m grid cells and deduplicate without scanning all buildings.
 function vehicleHullHit(poly,base,top){
+ if(FLIGHT?.near(...poly[0],20))for(const b of FLIGHT.airport.cartBodies)if(polygonHitsPrism(poly,base,top,b))return true;
  const box=ringBounds(poly),seen=new Set();
  for(const c of chunks.values()){
   if(!c.colliders)continue;
@@ -2689,7 +2693,11 @@ function preparePhysics(actor,driving=false){
  const near=[...seen].filter(b=>interiorDecision(b,x,y,z)!==false);
  physics.syncStatics(near,x,y,radius+8);
  }
- physics.syncMobile(OW?.vehicleCollisionShapes?.(x,y,z,driving?actor:null,false,driving?45:32)||[]);
+ const mobile=OW?.vehicleCollisionShapes?.(x,y,z,driving?actor:null,false,driving?45:32)||[];
+ if(FLIGHT?.near(x,y,0))for(const b of FLIGHT.airport.cartBodies){
+   if(Math.abs(b.physicsPose.x-x)<radius+8&&Math.abs(b.physicsPose.y-y)<radius+8)mobile.push(b);
+ }
+ physics.syncMobile(mobile);
  physics.syncGround(x,y,z,driving?vehicleGroundAt:walkGroundAt,loaded,driving?'drive':'walk',driving?32:24,physicsSceneRevision,renderedGroundFaces);
 }
 function ringDistance(x, y, p) {
@@ -2922,6 +2930,7 @@ function groundSurfaceAt(x,y,kindOnly=false){
   const surfaceZ=h+lift;
   return FLIGHT?Math.max(surfaceZ,h+FLIGHT.lift(x,y)):surfaceZ;
 }
+Water.setRailGround((x,y)=>Water.waterAt(x,y)||!loaded(x,y)?null:groundSurfaceAt(x,y));
 function walkGroundAt(x,y,z){
   const ground=groundSurfaceAt(x,y), ref=Number.isFinite(z)?z:(Water.waterAt(x,y)?Infinity:ground+.65);
   if(x>-855&&x<-716&&y>505&&y<615){
@@ -2933,7 +2942,7 @@ function walkGroundAt(x,y,z){
 }
 // Cars never snap onto a pedestrian skyway, railway or elevated sidewalk.
 function vehicleGroundAt(x,y,z){
-  const ground=groundSurfaceAt(x,y), deck=Water.roadDeckAt(x,y,Number.isFinite(z)?z:ground+.6);
+  const ground=groundSurfaceAt(x,y), deck=Water.roadDeckAt(x,y,(Number.isFinite(z)?z:ground+.6)-1.3); // a car climbs 1.5 m at most: it never pops up onto the road above it
   return deck===null?ground:Math.max(ground,deck);
 }
 

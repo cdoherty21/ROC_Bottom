@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {treeKey,vegetationHash,treeLook,grassSample,grassBudget,nearTreeBudget,natureBudget,patchNoise,growthPatch,barkRadius,natureSample,natureKind,turfNeedsConform} from '../vegetation_core.mjs';
+import {trunkScale,treeKey,vegetationHash,treeLook,grassSample,grassBudget,nearTreeBudget,natureBudget,patchNoise,growthPatch,barkRadius,natureSample,natureKind,turfNeedsConform} from '../vegetation_core.mjs';
 import {TREE_INVENTORY} from '../tree_inventory.mjs';
 const choices=new Set(),ids=new Set();
 for(const [key,record] of Object.entries(TREE_INVENTORY)){
@@ -90,7 +90,20 @@ const baseline=[[3008,336,3042,142,146,12,26],[2740,336,2772,136,132,12,22],[354
 const ratios=[.5712624770109713,.4818192004765574,.4428146017979183,.6440260959809277,.5613664269553439];
 const heights=[1.0800524423230458,1.1806357619924939,1.031901850380585,1.0329605179843508,1.0322796272302266];
 for(let i=0;i<archetypes.length;i++){
- const a=archetypes[i],g=[a.near.wood,a.near.stem,a.near.leaves,a.far.wood,a.far.leaves,a.dist.wood,a.dist.leaves],n=g.map(g=>g.index.count/3),old=baseline[i];
+ const a=archetypes[i];
+ for (const {leaves} of [a.near,a.far,a.dist]) {
+   const {rocSeason,position} = leaves.attributes;
+   assert.equal(rocSeason.count,position.count);
+   assert.equal(rocSeason.getX(0),i===4?1:0);
+   const tones = new Set();
+   for(let j=0;j<leaves.index.count;j+=3) {
+     const tone=rocSeason.getZ(leaves.index.getX(j));
+     tones.add(tone);
+     for(let k=1;k<=2;k++) assert.equal(rocSeason.getZ(leaves.index.getX(j+k)),tone);
+   }
+   assert.ok(tones.size>5,'different sprays carry their own stable hue');
+ }
+ const g=[a.near.wood,a.near.stem,a.near.leaves,a.far.wood,a.far.leaves,a.dist.wood,a.dist.leaves],n=g.map(g=>g.index.count/3),old=baseline[i];
  assert.deepEqual(n.slice(2),old.slice(2),'unchanged near canopy and distant triangles');
  assert.ok(Math.abs(a.ratio-ratios[i])<1e-8&&Math.abs(a.normalizer-heights[i])<1e-8,'same source-driven crown dimensions');
  assert.ok(n[0]>old[0]&&n[1]>old[1]);assert.ok(n.slice(0,3).reduce((a,b)=>a+b,0)<1.10*old.slice(0,3).reduce((a,b)=>a+b,0));
@@ -102,3 +115,41 @@ for(const rec of [[0,'roc-test','Acer saccharum'],[0,'roc-test','Quercus rubra']
 }
 assert.notDeepEqual(treeBarkTint(1,2,[0,'','Acer saccharum']),treeBarkTint(1,2,[0,'','Quercus rubra']));
 console.log('Continuous bark lofts, fine winter forks, bounded near triangle growth, unchanged crowns/LOD and stable bark tints passed.');
+
+// Two identical trees in one batch, one behind the player. Turn between
+// streaming ticks so a stale visibility decision would be obvious.
+{
+  const time = {value: 1000, now() { return this.value; }};
+  const source = treeSource.slice(treeSource.indexOf('const planted ='), treeSource.indexOf('// Leaf atlas')).replaceAll('export function', 'function');
+  const {plantTrees, tickTrees} = new Function('THREE','treeArchetypes','treeLook','treeBarkTint','trunkScale','nearTreeBudget','breakawayKey','performance',
+    'const V3=(...v)=>new THREE.Vector3(...v), UP=V3(0,1,0);'+source+'return {plantTrees,tickTrees};')(
+      THREE,()=>archetypes,treeLook,treeBarkTint,trunkScale,nearTreeBudget,(_,x,y)=>x+','+y,time);
+  const scene = new THREE.Scene(), chunk = new THREE.Group(), camera = new THREE.PerspectiveCamera(62,16/9,.1,1500);
+  const options = {woodMat:new THREE.MeshBasicMaterial(),leafMat:new THREE.MeshBasicMaterial(),groundAt:()=>0,low:true,shadows:false};
+  const record = [0,'roc-test','Acer saccharum',1];
+  scene.add(chunk);
+  plantTrees([20,-20].map(y=>[0,y,8,3,'test',record]),chunk,options);
+  camera.position.y = 2;
+  const tick = () => tickTrees(scene,camera,options);
+  tick();
+  const [wood, stem, leaves] = scene.children.find(o=>o.name==='near trees').children;
+  for (const mesh of [wood,stem,leaves]) {
+    assert.equal(mesh.count,1);
+    assert.equal(mesh.instanceMatrix.array[14],-20);
+  }
+  const version = wood.instanceMatrix.version;
+  tick();
+  assert.equal(wood.instanceMatrix.version,version,'stationary camera reuses instance buffers');
+  camera.rotation.y = Math.PI;
+  tick();
+  assert.equal(wood.instanceMatrix.array[14],20,'turn restores tree immediately');
+  camera.rotation.y = Math.PI/2;
+  tick();
+  assert.equal(wood.count,0);
+  options.low=false; options.shadows=true; options.winter=true; time.value+=400;
+  tick();
+  assert.equal(wood.count,2,'retain offscreen shadow casters');
+  assert.equal(leaves.visible,false);
+  scene.remove(chunk); time.value+=400; tick();
+  assert.equal(wood.count,0,'unloaded trees leave the shared pool');
+}

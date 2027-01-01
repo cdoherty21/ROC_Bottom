@@ -1,5 +1,7 @@
 # City progress
 
+Street trees — Low now skips offscreen detail on camera turns. Each leaf cluster carries its seasonal color as it moves. No change to mapped tree positions, species evidence or building coverage.
+
 December 30, 2026 • The Rochester airport is built from FAA, OpenStreetMap and USGS records, with traffic day and night and 11 aircraft to fly. Facades, most heights and stand positions are estimates. Frame rate on a real graphics card is not measured. See `docs/AIRPORT.md`.
 
 December 28, 2026 • The shared fleet now has 158 body variants including 141 test cars under 42 fictional makes plus the bus and plow. Player road checks include motorways, trunk roads and their ramps. The surface traffic graph remains separate. Hardware performance on the Spectre still needs measurement.

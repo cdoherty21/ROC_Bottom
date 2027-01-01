@@ -894,6 +894,12 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       for(const [side,front] of [[width+r,0],[-width-r,0],[width+r,len],[-width-r,len],[0,len+r],[0,-len-r],[width+r,-len],[-width-r,-len]]){
         const q=safeOutside(vehiclePoint(car,side,front));if(q)return q;
       }
+    }
+    // Still nothing: any dry, clear spot near the car, even a curb or a ledge up or down. Nobody stays locked in.
+    for(let r=2;r<=24;r+=1.5)for(let k=0;k<16;k++){
+      const a=car.heading+k*Math.PI/8,x=car.x+Math.cos(a)*r,y=car.y+Math.sin(a)*r;if(!loaded(x,y))continue;
+      const grade=Number.isFinite(car.z)?car.z:vehicleGroundAt(car.x,car.y),z=walkGroundAt(x,y,grade+2),water=Water.waterAt(x,y);
+      if(Number.isFinite(z)&&Math.abs(z-grade)<3.5&&!(water&&water.level>z+.55)&&!characterSolid(x,y,z,{includeOccupied:true}))return {x,y,z};
     }return null;
   }
   function finishOutside(p, heading=me.heading, remote=false) {
@@ -1010,7 +1016,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
   }
   function startExit() {
     if(Math.abs(car.speed)>2.5){toast('Stop the car before getting out.');return;}
-    const stand=carDoorStand();if(!stand){toast('There is not enough room to open this door.');return;}
+    const stand=carDoorStand();if(!stand){if(exitCar())toast('The door is blocked, so you climb out the other way.');return;} // never trapped in a car
     beginBoarding('exit',stand);
   }
   function advanceBoarding(dt) {
@@ -1633,6 +1639,15 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       const hb = ai ? ai.handbrake : keys.has(' ') || pad('drive', 'brake') > .5;
       const {impact,tireContacts,trailReset,broken=0} = playerDrive.advance(car, {throttle: thr, brake: brk, steer: Math.max(-1, Math.min(1, steer)), handbrake: hb,rain:!!api.world?.().rain}, dt, carSolid, carDims,vehicleGroundAt,loaded);
       if(trailReset)tireFX.breakTrail();
+      // A car that cannot move although the driver is trying goes back to the last place where it drove freely.
+      { const u=ow.unstick??={trail:[],t:0,x:car.x,y:car.y};
+        if(Math.hypot(car.x-u.x,car.y-u.y)>.8||Math.max(thr,brk)<.3||hb||!car.engine){u.x=car.x;u.y=car.y;u.t=0;}else u.t+=dt;
+        const last=u.trail[u.trail.length-1];
+        if(chassisSpeed(car)>3&&(!last||Math.hypot(last.x-car.x,last.y-car.y)>6)){if(last&&Math.hypot(last.x-car.x,last.y-car.y)>60)u.trail.length=0;u.trail.push({x:car.x,y:car.y,z:car.z,heading:car.heading});if(u.trail.length>8)u.trail.shift();}
+        if(u.t>4.5){u.t=0;let q=null;while(u.trail.length&&!(q&&Math.hypot(q.x-car.x,q.y-car.y)>7))q=u.trail.pop();
+          if(q&&Math.hypot(q.x-car.x,q.y-car.y)<90){car.x=q.x;car.y=q.y;car.z=vehicleGroundAt(q.x,q.y,q.z+.6);car.heading=q.heading;car.vx=car.vy=car.r=car.speed=0;car.pitch=car.roll=car.pv=car.rv=car.vz=0;playerDrive.initialized=false;u.x=car.x;u.y=car.y;toast('The car was stuck, so it is back on the road.');}
+          else toast('Stuck? Press E to climb out.');}
+      }
       if(broken){api.shake?.(.10);input?.rumble('drive',.12,.18,110);}
       // Once per overturn, no modal or permanent HUD clutter.
       if(Math.cos(car.roll)<.38&&chassisSpeed(car)<2.4){
