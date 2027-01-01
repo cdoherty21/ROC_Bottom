@@ -33,7 +33,17 @@ export class SideMissions{
  get step(){return this.mission?.steps[this.state.records[this.state.active]?.step]||null}
  get progress(){return this.state.records[this.state.active]?.step||0}
  available(m){return sideAvailable(m,this.activities)}
- discover(id,ctx,target){const m=sideById(id);if(!this.available(m)||this.status(id)!=='undiscovered'||!nearSide(ctx,target,15))return false;this.state.records[id]={status:'discovered',step:0,claimed:false,elapsed:0};this.save();return true}
+ discover(id,ctx,target){const m=sideById(id);if(!this.available(m)||m.workerRoles||this.status(id)!=='undiscovered'||!nearSide(ctx,target,15))return false;this.state.records[id]={status:'discovered',step:0,claimed:false,elapsed:0};this.save();return true}
+ // A nearby ambient worker may invite the player to a curated public
+ // optional activity. The worker's position is transient; mission position,
+ // ledger ID and reward remain the same validated catalog record.
+ discoverFromWorker(id,ctx,worker,role){
+  const m=sideById(id);
+  if(this.state.active||!this.available(m)||!m.workerRoles?.includes(role)||
+    this.status(id)!=='undiscovered'||!nearSide(ctx,worker,3.6)||
+    Math.hypot(ctx.x-m.at[0],ctx.y-m.at[1])>1600)return false;
+  this.state.records[id]={status:'discovered',step:0,claimed:false,elapsed:0};this.save();return true;
+ }
  accept(id){const m=sideById(id),r=this.state.records[id];if(this.state.active||!this.available(m)||!r||!['discovered','later','declined'].includes(r.status))return false;
   r.status='active';r.step=0;r.elapsed=0;this.state.active=id;this.save();return true}
  defer(id,decline=false){const r=this.state.records[id];if(!r||r.status==='completed'||(this.state.active&&this.state.active!==id))return false;

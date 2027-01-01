@@ -1,0 +1,78 @@
+{
+  "human-body-female-normal.jpg": {
+    "bytes": 11881,
+    "sha256": "910ff2c6c9745da8c10da630b37e332def051815650303efd5957325c01ff973"
+  },
+  "human-body-female.glb": {
+    "bytes": 1155332,
+    "sha256": "490b995d37b68c49559a1441aac606c5bb98fdfbfe7e6773fcdafa9c5af423c5",
+    "bones": 65,
+    "meshes": {
+      "skin": 26756
+    }
+  },
+  "human-body-male-normal.jpg": {
+    "bytes": 10962,
+    "sha256": "5e579db0e3db11d9e528c01397cd14be133e2e4157c6a4e12e691da4c43c2b1a"
+  },
+  "human-body-male.glb": {
+    "bytes": 1155432,
+    "sha256": "b66523a1eb8857e4ab4fdc300b361a4b76618a75e06c2a29d35efbad9c1bade9",
+    "bones": 65,
+    "meshes": {
+      "skin": 26756
+    }
+  },
+  "human-face.jpg": {
+    "bytes": 263333,
+    "sha256": "2b5bb8e21f85b20b74b6d282ea94eefb3a4676fc32c797df37562202b17ffd1d"
+  },
+  "human-head-female.glb": {
+    "bytes": 1276820,
+    "sha256": "ddd80ecdf1eef64f029037562a4c091e9fef04c8ca88e80f23b09993518b0506",
+    "bones": 65,
+    "meshes": {
+      "neck-projection": 830,
+      "skin": 12800,
+      "sclera": 1664,
+      "iris": 320,
+      "pupil": 128,
+      "caruncle": 1644,
+      "mouth": 1672
+    }
+  },
+  "human-head-male.glb": {
+    "bytes": 1269468,
+    "sha256": "e6028f80c681425b265eb466aa8247cad75cef28ad89778f42010975f47a9ce9",
+    "bones": 65,
+    "meshes": {
+      "neck-projection": 824,
+      "skin": 12614,
+      "sclera": 1664,
+      "iris": 320,
+      "pupil": 128,
+      "caruncle": 1644,
+      "mouth": 1672
+    }
+  },
+  "human-iris.jpg": {
+    "bytes": 29674,
+    "sha256": "f0928c16c4eca034a731280ec1f9e6b4d86e109e9ae6b0cf46dfde74892e4ee7"
+  },
+  "human-mouth.jpg": {
+    "bytes": 36225,
+    "sha256": "e413aa9174d2754487277c848fdecc7d8b164d1e2befbc4eb48fcb803660e333"
+  },
+  "human-norm.jpg": {
+    "bytes": 130747,
+    "sha256": "23ecb02a653c0f8ee09a815b62e8ed63e8b0640d966b620f7e0ab0c4c780de69"
+  },
+  "human-rough.jpg": {
+    "bytes": 33759,
+    "sha256": "55a3e82a340aa1aae6da9a749106ff55c11c53672c985053d616d20892a8ae0f"
+  },
+  "human-sclera.jpg": {
+    "bytes": 9996,
+    "sha256": "d3e7125069a67ecc96d71342851f8ab985c584b2afc92d325d052d3e1649a7c4"
+  }
+}

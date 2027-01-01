@@ -35,3 +35,16 @@ assert.equal(layer.core.status(m.id),'completed');assert.equal(cash.get('side:SM
 allowed=false;frame();assert(!layer.interact());assert(!root.children[0].visible);assert.equal(layer.hud(),'');
 allowed=true;available=false;goto(sideById('SM02').at);assert.equal(layer.core.status('SM02'),'undiscovered');
 console.log('Actual optional runtime adapter: surrounding-world gates, contact discovery/open, phone accept and GPS, carry/placement pose progression, choice, wallet receipt, hidden/unloaded geometry passed (synthetic fixture).');
+
+available=true;const svc=sideById('SM19');goto(svc.at);assert.equal(layer.core.status(svc.id),'undiscovered');
+const worker=()=>({x:player.x,y:player.y,z:player.z});
+assert(!layer.offerFromWorker('school',worker()));
+allowed=false;assert(!layer.offerFromWorker('mail',worker()));allowed=true;
+player.driving=true;assert(!layer.offerFromWorker('mail',worker()));player.driving=false;
+assert(layer.offerFromWorker('mail',worker()));assert.equal(layer.core.status(svc.id),'discovered');
+assert(!layer.offerFromWorker('mail',worker()));assert(layer.act('side-accept',svc.id,ctx));
+for(let n=0;layer.core.mission&&n<5;n++){goto(layer.core.step.at);assert(layer.interact());for(let i=0;i<10;i++)layer.advanceWork(.1);}
+assert.equal(layer.core.status(svc.id),'completed');assert.equal(cash.get('side:SM19'),35);assert(!layer.offerFromWorker('mail',worker()));
+const reload=new SideMissions(store,{claimReward:()=>{throw Error('No duplicate payout')}});
+assert.equal(reload.status(svc.id),'completed');assert(!reload.claim(svc.id));assert(!reload.accept(svc.id));
+console.log('Worker-introduced optional activity: correct role, proximity, story gate, on-foot gate, no duplicate invitation, phone accept, 4 actual pickup/place steps, $35 one-time receipt and reload passed.');

@@ -26,7 +26,7 @@ function spring(s, target, time, dt) {
 const S = (x = 0) => ({x, v: 0});
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-export const CONNOR = {characterId: 'connor', name: 'Connor', hoodie: 0x366760, jeans: 0x37393d, skin: 0xe6b8a0, hair: 0x241c19, shoe: 0x8c5836, sole: 0x29211b, hairStyle: 'Hair_SimpleParted', beard: false,
+export const CONNOR = {characterId: 'connor', name: 'Connor', hoodie: 0x394941, jeans: 0x37393d, skin: 0xe6b8a0, hair: 0x241c19, shoe: 0x8c5836, sole: 0x29211b, hairStyle: 'Hair_SimpleParted', beard: false,
   outfit: {top: 'fleece', bottom: 'sweats', feet: 'boots'}, build: 'stocky', iris: 0x80512f};
 
 export const CIVILIANS = [
@@ -47,6 +47,8 @@ export function streetLook(index, persona) {
   const base = CIVILIANS[index % CIVILIANS.length];
   const variant = Math.floor(index / CIVILIANS.length);
   const outfit = {...base.outfit};
+  if(persona==='workCrew')return {...base,hoodie:0xe2a929,jeans:0x35424a,shoe:0x282829,hat:undefined,outfit:{top:'vest',bottom:'slacks',feet:'boots',hat:null}};
+  if(persona==='cityWorker'||persona==='gardenWorker'||persona==='parcelCarrier')return {...base,hoodie:persona==='gardenWorker'?0x6a8f50:persona==='parcelCarrier'?0x47555d:0xe2a929,jeans:0x35424a,shoe:0x282829,hat:0x404c52,outfit:{top:persona==='cityWorker'?'vest':'crew',bottom:'slacks',feet:'boots',hat:'cap'}};
   if(persona==='mailCarrier')return {...base,hoodie:0x6b8da8,jeans:0x2b4055,shoe:0x22262c,hat:0x304e6b,outfit:{top:'crew',bottom:'slacks',feet:'boots',hat:'cap'}};
   if (persona === 'jogger') Object.assign(outfit,{top:'tee',bottom:'sweats',feet:'sneakers',hat:null});
   if (persona === 'commuter' && variant%2) Object.assign(outfit,{top:'crew',bottom:'chinos',hat:null});
