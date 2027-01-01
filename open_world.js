@@ -1914,6 +1914,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
           else if(role==='tow'){add(new THREE.BoxGeometry(.27,.14,.18),dark,0,-.09,0);add(new THREE.BoxGeometry(.12,.035,.035),metal,0,.01,0);}
           else {add(new THREE.BoxGeometry(.18,.24,.019),wood);add(new THREE.BoxGeometry(.17,.21,.014),metal,0,0,.018);}
           tool.position.set(.25,.91,-.22);m.userData.serviceTool=tool;m.add(tool);
+          const uniqueMaterials=new Set([wood,metal,dark]);m.userData.disposeService=()=>{for(const group of [m.userData.serviceTool,m.userData.serviceHelmet])group?.traverse(o=>{if(o.isMesh){o.geometry.dispose();uniqueMaterials.add(o.material);}});for(const material of uniqueMaterials)material.dispose();};
           if(['construction','utility'].includes(role)){const helmet=new THREE.Group(),hard=new THREE.MeshStandardMaterial({color:role==='utility'?0xf0efe7:0xf2ba2d,roughness:.52});
             const dome=new THREE.Mesh(new THREE.SphereGeometry(.145,16,10,0,Math.PI*2,0,Math.PI*.51),hard);dome.scale.set(.94,.72,1.15);dome.position.y=.01;
             const brim=new THREE.Mesh(new THREE.CylinderGeometry(.169,.159,.024,16),hard);brim.scale.z=1.20;helmet.add(dome,brim);helmet.position.set(0,(m.userData.actorHeight??1.78)-.065,0);m.userData.serviceHelmet=helmet;m.add(helmet);}

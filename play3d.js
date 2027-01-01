@@ -67,6 +67,7 @@ import {registerCrops,unregisterCrops,tickCrops,cropGroundMaterial,cropStats,set
 import {turfNeedsConform} from '/vegetation_core.mjs';
 import {plantTrees, leafLitter, litterTexture, leafTexture, tickTrees, settleHeights, treePits, tipTree} from '/tree3d.js';
 import {flagstones, flagAngle, flagUV, kerbFinish} from '/sidewalk.js';
+import {applyNeighborhoodEvidence,reviewedNoSidewalk} from '/neighborhood_evidence.mjs';
 import {addPuddles, addLowRelief, updateReflection} from '/wet_reflect.js';
 import {attach as attachRelief, detach as detachRelief, RELIEF as STREET_RELIEF} from '/relief3d.js';
 import {build as buildDefects} from '/defects3d.js';
@@ -1541,7 +1542,7 @@ function buildChunk(id, features, d, streets) {
     const major=['motorway','trunk','primary','secondary','tertiary'].includes(hw);
     const taggedWidth=Number(tags.width), lanes=Number(tags.lanes);
     const half=taggedWidth>0&&taggedWidth<40 ? taggedWidth/2 : path ? 1 : lanes>0&&lanes<=10 ? lanes*1.65 : major ? 5 : 3.2;
-    const sidewalk=!path&&tags.sidewalk!=='no'&&tags.sidewalk!=='none'&&['primary','secondary','tertiary','residential','living_street','unclassified'].includes(hw);
+    const sidewalk=!path&&!reviewedNoSidewalk(f)&&tags.sidewalk!=='no'&&tags.sidewalk!=='none'&&['primary','secondary','tertiary','residential','living_street','unclassified'].includes(hw);
     let run=0;
     for(let i=1;i<f.points.length;i++){
       const [ax,ay]=f.points[i-1],[bx,by]=f.points[i], dx=bx-ax,dy=by-ay,L=Math.hypot(dx,dy);
@@ -2497,6 +2498,9 @@ function syncChunks() {
         for (const batch of d.game?.materials || []) batch.photo?.dispose();
         return;
       }
+      const evidence=applyNeighborhoodEvidence(id,data.streets,d.data?.trees,data.features);
+      if(evidence.streets!==data.streets)data.streets=evidence.streets;
+      if(d.data&&evidence.trees!==d.data.trees)d.data={...d.data,trees:evidence.trees};
       if (data.streets && !data.streets.some(s => s.forecourt)) data.streets.push(...photorealPaving(id));
       for (const f of photorealUnmapped(id)) if (!data.features.some(q => q.id === f.id)) data.features.push(f);
       const built = buildChunk(id, data.features, d, data.streets);
@@ -2930,7 +2934,7 @@ function surfaceAt(x,y,z=me.z){
       if(f.kind!=='road')continue;const t=f.tags||{},hw=t.highway;
       if((t.bridge&&t.bridge!=='no')||(t.tunnel&&t.tunnel!=='no')||t.indoor==='yes'||Number(t.layer)<0||(['footway','cycleway','path','pedestrian'].includes(hw)&&Number(t.layer)>0)||['steps','construction','proposed'].includes(hw))continue;
       const path=['footway','path','cycleway','pedestrian'].includes(hw),major=['motorway','trunk','primary','secondary','tertiary'].includes(hw),w=Number(t.width),lanes=Number(t.lanes),half=w>0&&w<40?w/2:path?1:lanes>0&&lanes<=10?lanes*1.65:major?5:3.2;
-      const hasWalk=!path&&t.sidewalk!=='no'&&t.sidewalk!=='none'&&['primary','secondary','tertiary','residential','living_street','unclassified'].includes(hw);
+      const hasWalk=!path&&!reviewedNoSidewalk(f)&&t.sidewalk!=='no'&&t.sidewalk!=='none'&&['primary','secondary','tertiary','residential','living_street','unclassified'].includes(hw);
       for(let i=1;i<(f.points?.length||0);i++){
         const [ax,ay]=f.points[i-1],[bx,by]=f.points[i],dx=bx-ax,dy=by-ay,len=Math.hypot(dx,dy);if(len<.01)continue;
         const u=((x-ax)*dx+(y-ay)*dy)/len,v=((y-ay)*dx-(x-ax)*dy)/len;if(u<0||u>len||Math.abs(v)>half+1.8)continue;

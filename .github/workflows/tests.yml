@@ -91,6 +91,7 @@ jobs:
       - run: node --test tests/test_audio.mjs
       - run: node tests/test_civic.mjs
       - run: node tests/test_street_assets.mjs
+      - run: node tests/test_neighborhood_evidence.mjs
       - run: node tests/test_fixture_detail.mjs
       - run: node tests/test_road_grade.mjs
       - run: node tests/test_parking_layout.mjs
