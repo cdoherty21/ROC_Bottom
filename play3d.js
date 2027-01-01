@@ -3319,7 +3319,7 @@ function travelTick(dt) {
   if (!TRAVEL || !stream) return;
   const T = TRAVEL; T.t += dt;
   const built = chunks.get(stream.id(T.x, T.y))?.group;
-  if (!(built && T.t > 1.5) && T.t < 25) return; // after 25 s go with whatever has loaded
+  if (!(built && T.t > (T.mission?3:1.5)) && T.t < 25) return; // after 25 s go with whatever has loaded
   let p;
   if(T.strict){
     p=T.returning?(built?T.origin:null):T.mission?(built?OW?.missionLanding?.(T.mission):null):T.spot?(built?{...T.spot,z:walkGroundAt(T.x,T.y)}:null):safeWaypointSpawn(T.x,T.y);

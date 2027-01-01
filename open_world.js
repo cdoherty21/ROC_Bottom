@@ -1328,7 +1328,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     cam.yaw=car.heading-Math.PI/2;roadsT=0;return true;
   }
   function missionTravelOffer(){
-    if(api.review||api.demoCar||api.failureActive?.()||api.busy?.()||api.playing?.()===false||!driving||boarding||entering||occupant||!car.placed||police.wanted.stars||storyLayer.phoneOpen||gps?.opened||shopOpen||!menu.hidden||wheelOpen||sideLayer.core.state.active||job||me.action||me.swimming||Math.abs(car.pitch||0)>.25||Math.abs(car.roll||0)>.3)return null;
+    if(api.review||api.demoCar||api.failureActive?.()||api.busy?.()||api.playing?.()===false||!driving||boarding||entering||occupant||!car.placed||!(car.fuelLitres>0)||!car.engine||police.wanted.stars||storyLayer.phoneOpen||gps?.opened||shopOpen||!menu.hidden||wheelOpen||sideLayer.core.state.active||job||me.action||me.swimming||Math.abs(car.pitch||0)>.25||Math.abs(car.roll||0)>.3)return null;
     return storyLayer.transitOffer?.()||null;
   }
   function requestMissionTravel(){

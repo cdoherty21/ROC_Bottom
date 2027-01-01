@@ -47,14 +47,30 @@ try:
   source=p.evaluate("async name=>(await import('./story_act_one.js')).ACT_ONE_SITES[name]",origin)
   dest=p.evaluate('roc3d.ow().story.target()')
   assert state()['step']==step and math.dist(source['road'],[dest['x'],dest['y']])>1000
-  # Safe QA staging only; actual game loan and door entry below.
+  # Safe QA staging only; actual game loan and door entry below. Explicitly
+  # stream the previous authored location, then wait for roads to refresh.
   p.evaluate("s=>roc3d.respawnAt({x:s.walk[0],y:s.walk[1],name:'QA previous objective'},[],null,{strict:true})",source)
   wait('roc3d.me.ready&&!roc3d.travel()',240000)
-  if p.evaluate('roc3d.ow().story.phoneOpen'):p.keyboard.press('k')
-  p.keyboard.press('k');p.wait_for_selector('#story-phone:not([hidden])')
-  if p.locator('[data-arg=mission]').count():p.locator('[data-arg=mission]').first.click()
-  p.get_by_role('button',name='Request nearby loan vehicle',exact=True).click()
-  wait('!roc3d.ow().story.phoneOpen&&roc3d.ow().car.placed',30000)
+  p.wait_for_timeout(3700)
+  where=p.evaluate('()=>({x:roc3d.me.x,y:roc3d.me.y})')
+  if math.dist([where['x'],where['y']],source['walk'])>150:
+   p.evaluate("s=>roc3d.respawnAt({x:s.walk[0],y:s.walk[1],name:'QA previous objective'},[])",source)
+   wait('roc3d.me.ready&&!roc3d.travel()',240000);p.wait_for_timeout(3700)
+  wait('s=>roc3d.chunks.get("256:"+Math.floor(s.walk[0]/256)+":"+Math.floor(s.walk[1]/256))?.group&&roc3d.ow().graph().edges.length>5',120000,arg=source)
+  for attempt in range(4):
+   if p.evaluate('roc3d.ow().story.phoneOpen'):p.keyboard.press('k')
+   placed=p.evaluate('''({s,i})=>{const r=roc3d,m=r.me,o=r.ow(),h=s.heading;for(const dist of [0,2,4,8,12,20])for(let j=0;j<16;j++){const a=s.walk[0]+Math.cos(h)*(i*6-6)+Math.cos(j*Math.PI/8)*dist,b=s.walk[1]+Math.sin(h)*(i*6-6)+Math.sin(j*Math.PI/8)*dist,z=r.walkGround(a,b);if(!o.nav.walkable(a,b)||!Number.isFinite(z)||r.characterSolid(a,b,z,{includeOccupied:true}))continue;Object.assign(m,{x:a,y:b,z,drawZ:z,vx:0,vy:0,vz:0,speed:0,grounded:true,heading:h});r.cam.yaw=h-Math.PI/2;r.rig.touched(performance.now());return{x:a,y:b,z,edges:o.graph().edges.length};}return null;}''',{'s':source,'i':attempt})
+   if not placed:continue
+   record('sourceStage',placed);p.wait_for_timeout(800)
+   p.keyboard.press('k');p.wait_for_selector('#story-phone:not([hidden])')
+   if p.locator('[data-arg=mission]').count():p.locator('[data-arg=mission]').first.click()
+   p.get_by_role('button',name='Request nearby loan vehicle',exact=True).click()
+   try:
+    wait('!roc3d.ow().story.phoneOpen&&roc3d.ow().car.placed',7000);break
+   except Exception:
+    detail=p.evaluate('()=>({x:roc3d.me.x,y:roc3d.me.y,car:roc3d.ow().car.placed,token:roc3d.ow().car.storyToken,phone:roc3d.ow().story.phoneOpen,edges:roc3d.ow().graph().edges.length,text:document.body.innerText.slice(-1000)})')
+    report['events'].append({'loanRetry':attempt,'detail':detail});print('LOAN RETRY',json.dumps(detail),flush=True)
+  else:raise AssertionError(('Existing guarded story loan refused valid source approaches',report))
   # Original assignment, exact existing car kept. Select a valid driver's
   # door-side on foot fixture, then normal E triggers real boarding animation.
   parked=p.evaluate("""()=>{const r=roc3d,o=r.ow(),c=o.car,m=r.me,d=o.vehicleCollisionShapes(c.x,c.y,c.z,null,true).find(v=>v.physicsKey==='own')?.physicsPose?.dims;if(!d)throw Error('no actual loan hull');
@@ -79,9 +95,9 @@ try:
    p.keyboard.press('m');wait('roc3d.gps().opened');assert not p.locator('#mission-fast-travel').is_visible() or p.evaluate('roc3d.ow().requestMissionTravel()') is False;p.keyboard.press('Escape')
    wait('!roc3d.gps().opened');wait('document.getElementById("mission-fast-travel")')
    shot('mission-travel-button')
-   invoke(method);wait('roc3d.travel()?.mission');p.keyboard.press('Escape');wait('roc3d.me.ready&&!roc3d.travel()',240000)
-   canceled=snapshot();assert canceled['story']['index']==before['story']['index'] and canceled['story']['step']==step and canceled['drive'] and math.dist([before['car']['x'],before['car']['y']],[canceled['car']['x'],canceled['car']['y']])<2
-   record('cancel',canceled);p.wait_for_timeout(3600);before=snapshot()
+   invoke(method);wait('roc3d.travel()?.mission');p.locator('#cancel-story-travel').click();wait('roc3d.travel()?.returning||!roc3d.travel()');wait('roc3d.me.ready&&!roc3d.travel()',240000)
+   canceled=snapshot();record('cancel',canceled);assert canceled['story']['index']==before['story']['index'] and canceled['story']['step']==step and canceled['drive'] and math.dist([before['car']['x'],before['car']['y']],[canceled['car']['x'],canceled['car']['y']])<2
+   p.wait_for_timeout(3600);before=snapshot()
   else:shot('mission-travel-button')
   invoke(method);wait('roc3d.travel()?.mission',15000)
   assert state()['step']==step
