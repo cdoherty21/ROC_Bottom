@@ -15,7 +15,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', 
 const SETTINGS_KEY = 'roc.settings.v1';
 // The signature look (fall, just after rain, dusk) matches the art references; players can change it.
 export const LOOK_VERSION = 2;
-export const DEFAULTS = {season: 'fall', weather: 'wet', time: 'dusk', look: LOOK_VERSION, radio: true, volume: .6, effects:.8, ambience:.65, interface:.55, hints: true, slowmo: true, lensMM: 38, estimatedWear: true, mouse: 1, invertY: false, clock: 'cycle'};
+export const DEFAULTS = {season: 'fall', weather: 'wet', time: 'dusk', look: LOOK_VERSION, radio: true, volume: .6, score:.45, effects:.8, ambience:.65, interface:.55, hints: true, slowmo: true, lensMM: 38, estimatedWear: true, mouse: 1, invertY: false, clock: 'cycle'};
 export function loadSettings(store = localStorage) {
   try {
     const saved = JSON.parse(store.getItem(SETTINGS_KEY) || '{}') || {};
@@ -137,7 +137,7 @@ export function createShell(api) {
   const readQuality = () => { try { return new URLSearchParams(location.search).get('quality') || localStorage.getItem('roc.quality.v1') || window.roc3d?.quality || 'auto'; } catch { return 'auto'; } };
   const field = (k, label, control) => `<div class="gs-row"><label for="gs-field-${k}">${esc(label)}</label>${control}</div>`;
   const opt = (k, label, list) => field(k, label, `<select id="gs-field-${k}" data-k="${k}">${list.map(([v, l]) => `<option value="${v}"${String(k === 'quality' ? readQuality() : s[k]) === String(v) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`);
-  const formatRange = (k,v,unit='') => ['volume','effects','ambience','interface'].includes(k) ? Math.round(Number(v)*100)+'%' : k==='lensMM' ? window.ROCUnits.inches(Number(v)/1000) : Number(v)+unit;
+  const formatRange = (k,v,unit='') => ['volume','score','effects','ambience','interface'].includes(k) ? Math.round(Number(v)*100)+'%' : k==='lensMM' ? window.ROCUnits.inches(Number(v)/1000) : Number(v)+unit;
   const range = (k, label, min, max, step, unit = '') => field(k, label, `<div class="roc-range"><input id="gs-field-${k}" type="range" min="${min}" max="${max}" step="${step}" value="${esc(s[k])}" data-k="${k}"><output for="gs-field-${k}" data-value="${k}" data-unit="${unit}">${esc(formatRange(k,s[k],unit))}</output></div>`);
   const group = (glyph, title, subtitle, fields) => `<section class="roc-ui-group"><div class="roc-ui-group-head">${icon(glyph)}<div><h3>${title}</h3><p>${subtitle}</p></div></div>${fields.join('')}</section>`;
   function settingsHtml() {
@@ -153,9 +153,10 @@ export function createShell(api) {
         opt('estimatedWear','Estimated street wear',[['true','On'],['false','Off']]),
         range('lensMM','Street lens',35,50,1)
       ]),
-      group('audio','Audio','Balance sound effects, surroundings, interface and radio independently.',[
+      group('audio','Audio','Balance cinematic score, sound effects, surroundings, interface and radio independently.',[
         opt('radio','Radio',[['true','On (N toggles)'],['false','Off']]),
         range('volume','Radio volume',0,1,.05),
+        range('score','Cinematic score (0% = mute)',0,1,.05),
         range('effects','World effects',0,1,.05),
         range('ambience','Ambient sound',0,1,.05),
         range('interface','Interface sounds',0,1,.05)

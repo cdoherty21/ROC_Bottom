@@ -1,0 +1,46 @@
+name: Original Act One score actual browser
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+concurrency:
+  group: roc-original-score-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  actual-browser:
+    if: github.head_ref == 'dot/act-one-original-score'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        mission: [1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v4
+        with:
+          ref: 1ad0b970115cb7ec81851caa1cb42af145af62d5
+          path: work/live
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: |
+          python -m pip install playwright
+          if ! command -v google-chrome && ! command -v chromium; then python -m playwright install chromium; fi
+          python qa/stage_published_runtime.py
+          node tests/test_story_cinematic.mjs
+      - name: Actual canonical score and dialogue media
+        run: python -u qa/check_act_one_score_browser.py work/main-fixture qa-score-output "${{ matrix.mission }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: original-score-mission-${{ matrix.mission }}
+          path: qa-score-output
+          retention-days: 1
+          if-no-files-found: ignore
