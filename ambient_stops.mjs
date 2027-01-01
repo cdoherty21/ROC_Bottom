@@ -98,8 +98,14 @@ export function shopStop(shop,p,ctx,others=[]) {
     if(ctx.sidewalk?.(x,y)!==true||ctx.blocked?.(x,y))continue;
     q.visible=!!ctx.hidden&&!ctx.hidden(x,y);options.push(q);
   }
-  options.sort((a,b)=>distance(a,p)-distance(b,p)+(shop.routine?((b.visible?4.5:0)-(a.visible?4.5:0)):0));
-  return (shop.routine?options.slice(0,6):options).find(q=>distance(q,p)<MAX_RANGE&&pavementClear(p,q,ctx))||null;
+  options.sort((a,b)=>distance(a,p)-distance(b,p));
+  let first=null;
+  for(const q of shop.routine?options.slice(0,6):options){
+    if(distance(q,p)>=MAX_RANGE||!pavementClear(p,q,ctx))continue;
+    if(!first)first=q;
+    if(!shop.routine||q.visible&&distance(q,p)-distance(first,p)<=4.5)return q;
+  }
+  return first;
 }
 export class AmbientStops {
   constructor(){this.next=0;this.arrivals=0;this.completed=0;this.cancelled=0;}
