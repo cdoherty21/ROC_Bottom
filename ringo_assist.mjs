@@ -4,6 +4,13 @@
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 export const CAT_ASSIST=Object.freeze({range:12,cooldown:12,windup:.24,rise:.40,bat:.43,fall:.45,approachTimeout:9});
+// Entering a small authored room represents the same companion, not a
+// duplicate cat teleported away from an explicit Stay/independent task.
+export function roomCompanionEligible(cat,anchor,freshHome=false){
+ if(freshHome)return true;
+ if(!cat||!anchor||![cat.x,cat.y,anchor.x,anchor.y].every(Number.isFinite))return false;
+ return ['follow','come','pet'].includes(cat.mode)&&!cat.assist?.airborne&&dist(cat,anchor)<=14;
+}
 export const isRival=t=>!!t&&t.kind==='scripted-rival'&&t.adult===true&&typeof t.id==='string'&&[t.x,t.y,t.z,t.faceZ].every(Number.isFinite);
 function live(w,id){const t=w?.hostile?.();return isRival(t)&&t.id===id?t:null;}
 function safe(w,p){return w.nav.walkable(p.x,p.y)&&Number.isFinite(w.ground?.(p.x,p.y))&&w.safeGround?.(p.x,p.y)!==false;}
@@ -31,7 +38,7 @@ export class RingoAssist{
   if(this.action)return {ok:false,message:'Ringo is already on the move.'};
   if(this.cooldown>0)return {ok:false,message:'Let Ringo catch his breath.'};
   if(!t||cat.mode==='riding'||w.player.inCar||dist(cat,t)>CAT_ASSIST.range)
-   return {ok:false,message:'Ringo only helps against a nearby scripted rival.'};
+   return {ok:false,message:'Ringo only helps against a nearby rival.'};
   const goal=approach(cat,t,w),path=goal&&w.nav.path(cat.x,cat.y,goal.x,goal.y);
   if(!path)return {ok:false,message:'No safe route for Ringo.'};
   this.action={id:t.id,stage:'approach',elapsed:0,age:0,path,goal,plan:null,contacted:false,cancel:false};

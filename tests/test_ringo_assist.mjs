@@ -34,3 +34,12 @@ const pet=new Companion(memory(),{x:world.player.x+.6,y:world.player.y});
 assert(pet.command('pet',null,world).ok);pet.update(.03,world);assert.equal(pet.anim,'pet');
 for(let i=0;i<130;i++)pet.update(1/60,world);assert.equal(pet.mode,'follow');
 console.log('Ringo assist passed:',steps,'continuous frames, peak',h.toFixed(3),'m, one contact, cooldown, recall, blocked arc, no ordinary/child target, reload, pet.');
+
+const {roomCompanionEligible}=await import('../ringo_assist.mjs');
+const outside={x:4,y:5};
+assert(roomCompanionEligible({mode:'follow',x:3,y:5},outside));
+assert(roomCompanionEligible(null,null,true));
+for(const mode of ['stay','riding','scout','fetch','distract','pounce'])assert(!roomCompanionEligible({mode,x:3,y:5},outside),mode);
+assert(!roomCompanionEligible({mode:'follow',x:30,y:5},outside));
+assert(!roomCompanionEligible({mode:'follow',x:3,y:5,assist:{airborne:true}},outside));
+console.log('Room companion copies only an accompanying nearby cat; Stay/riding/tasks/distance remain outside, fresh home supports canonical cat.');
