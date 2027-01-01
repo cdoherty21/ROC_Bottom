@@ -1,0 +1,44 @@
+{
+  "junk": {
+    "file": "junk.mp3",
+    "sha256": "d776f1bd8dccefbe1b6cf500bc4580fb3ffd60456eddf482c63fea63171ad0cc",
+    "duration": 12.36,
+    "bytes": 148652
+  },
+  "discovery": {
+    "file": "discovery.mp3",
+    "sha256": "5d43ec239a8ed40bbb88bc7e3f35b258a30eee6ee9bfc622481b04d706f1664c",
+    "duration": 19.248,
+    "bytes": 231308
+  },
+  "stinger": {
+    "file": "stinger.mp3",
+    "sha256": "2c30b91df152684a660f3579b7b74118d10f2171e41dc5467fabf972f3e5937a",
+    "duration": 5.856,
+    "bytes": 70604
+  },
+  "recognition": {
+    "file": "recognition.mp3",
+    "sha256": "9d9eca9c056112b9def85ed291218ec87d5f8e20070a717f3e4fa9f21a3b3dfe",
+    "duration": 16.464,
+    "bytes": 197900
+  },
+  "morning": {
+    "file": "morning.mp3",
+    "sha256": "39efe63e585427bd925a630e1df22ee92f33691a999198af978dbb075596cc70",
+    "duration": 22.056,
+    "bytes": 265004
+  },
+  "blackjack": {
+    "file": "blackjack.mp3",
+    "sha256": "84ce26134746126afbb984a7f8c6f7b8f9577353cd494e3dff7b42059344c523",
+    "duration": 17.448,
+    "bytes": 209708
+  },
+  "loss": {
+    "file": "loss.mp3",
+    "sha256": "8ae06a4b2fdeb76fb39b1a92630084b92a8459611d52d92c48d06f37b205ae29",
+    "duration": 24.048,
+    "bytes": 288908
+  }
+}

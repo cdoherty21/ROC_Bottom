@@ -3457,6 +3457,7 @@ const rooms = interiors(THREE, scene, renderer, canvas, insideRing,
 const sewers=createFictionalSewers(THREE,{R:RAPIER,renderer,canvas,low:LOW,reset:()=>{keys.clear();tapped.clear();reviewControls?.clearMotion();},canEnter:()=>!!(me.ready&&SHELL?.playing&&!storyInterior.active&&!subway.active&&!OW?.driving&&!OW?.carAction&&!controlsLocked()&&!gps.opened&&!REVIEW)});
 function loop(now) {
   const realDt=Math.max(0,(now-last)/1000),dt=Math.min(.25,realDt); last=now;
+  RADIO?.setCinematicMuted(!!OW?.story?.cinematic?.active);
   if(OW?.story?.cinematic?.draw(renderer,canvas,realDt)){quietWorld(true);hydroFx.quietAudio();renderDirty=true;requestAnimationFrame(loop);return;}
   storyInterior.maybeRestore();
   if(storyInterior.active){

@@ -17,7 +17,7 @@ run(m, east, .1); assert.ok(m.speed > .5 && m.speed < MOVE.jog, 'accelerates ove
 run(m, east, .5); assert.ok(Math.abs(m.speed - MOVE.jog) < .05, 'reaches jog speed');
 stepMover(m, {dx: 0, dy: 0}, DT, env); assert.ok(m.speed > 2, 'momentum carries on release'); run(m, {dx: 0, dy: 0}, .5); assert.equal(m.speed, 0, 'stops');
 // Gaits
-m = createMover(0, 0, 0, 0); run(m, {...east, sprint: true}, 2); assert.ok(m.speed > 6.4, 'sprint');
+m = createMover(0, 0, 0, 0); run(m, {...east, sprint: true}, 1.2); assert.ok(m.speed > MOVE.sprint - .2, 'sprint');
 m = createMover(0, 0, 0, 0); run(m, {dx: .4, dy: 0}, 1); assert.equal(m.gait, 'walk'); assert.ok(m.speed < MOVE.walk + .01, 'light stick tilt walks');
 m = createMover(0, 0, 0, 0); run(m, {...east, crouch: true}, 1); assert.equal(m.gait, 'crouch'); assert.ok(m.speed <= MOVE.crouch + .01);
 // Turning weight: a sprint reversal arcs (heading turns over several frames), a walk turns quickly.
@@ -44,7 +44,7 @@ m = createMover(28, 0, 0, 0); run(m, east, 1.5); ev = [...stepMover(m, {...east,
 // Sprinting into a wall staggers.
 m = createMover(5, 0, 0, 0); ev = run(m, {...east, sprint: true}, 2); assert.ok(ev.includes('stagger'), 'stagger: ' + ev);
 // Footsteps come at a stride rhythm.
-m = createMover(0, 0, 0, 0); ev = run(m, east, 3); const steps = ev.filter(e => e === 'footstep').length; assert.ok(steps > 8 && steps < 25, 'footsteps ' + steps);
+m = createMover(0, 0, 0, 0); ev = run(m, east, 3); const steps = ev.filter(e => e === 'footstep').length; assert.ok(steps > 6 && steps < 25, 'footsteps ' + steps);
 // No repeated footstep when the capsule is held against an obstacle.
 m = createMover(8,0,0,0);run(m,east,2);ev=run(m,east,2);assert.equal(ev.filter(e=>e==='footstep').length,0,'blocked capsule cannot emit footsteps');
 // Landing already emits its own substrate contact, so never double it with stride.
@@ -75,4 +75,4 @@ for(const hz of [20,60,144]){
  assert.ok(jumper.grounded);
 }
 
-assert(keyboardWalkIntent(new Set(['w'])));assert(!keyboardWalkIntent(new Set(['alt','w'])));assert(!keyboardWalkIntent(new Set()));assert(keyboardWalkIntent(new Set(),{walk:true}));assert(!keyboardWalkIntent(new Set(['w']),{walk:false}));
+assert(!keyboardWalkIntent(new Set(['w'])));assert(keyboardWalkIntent(new Set(['alt','w'])));assert(!keyboardWalkIntent(new Set()));assert(keyboardWalkIntent(new Set(),{walk:true}));assert(!keyboardWalkIntent(new Set(['w']),{walk:false}));

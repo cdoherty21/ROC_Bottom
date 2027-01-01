@@ -995,5 +995,13 @@
   "/audio/npc-v1/npc-47-2.mp3": "audio/npc-v1/npc-47-2.mp3",
   "/audio/npc-v1/npc-48-0.mp3": "audio/npc-v1/npc-48-0.mp3",
   "/audio/npc-v1/npc-48-1.mp3": "audio/npc-v1/npc-48-1.mp3",
-  "/audio/npc-v1/npc-48-2.mp3": "audio/npc-v1/npc-48-2.mp3"
+  "/audio/npc-v1/npc-48-2.mp3": "audio/npc-v1/npc-48-2.mp3",
+  "/story_score.mjs": "story_score.mjs",
+  "/audio/score/blackjack.mp3": "audio/score/blackjack.mp3",
+  "/audio/score/discovery.mp3": "audio/score/discovery.mp3",
+  "/audio/score/junk.mp3": "audio/score/junk.mp3",
+  "/audio/score/loss.mp3": "audio/score/loss.mp3",
+  "/audio/score/morning.mp3": "audio/score/morning.mp3",
+  "/audio/score/recognition.mp3": "audio/score/recognition.mp3",
+  "/audio/score/stinger.mp3": "audio/score/stinger.mp3"
 }

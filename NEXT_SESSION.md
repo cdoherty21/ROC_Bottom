@@ -1,5 +1,9 @@
 # Next session: start here
 
+**Owner feedback, January 1, 2027 (streets, driving, walking, water).** Streets must flow: `tools/bridge_fit.mjs` runs in every map build (no bridge support, railing, footbridge or deck gap in a traffic lane; `tests/test_bridge_fit.mjs`). The player's car corners near 1 g with body lean, has raised ends so dips do not stop it, slides free when wedged and returns to the road after 4.5 s stuck (`rapier_world.mjs`, `open_world.js`, `tests/test_car_handling.mjs`). The keys jog at 4.3 m/s, Alt walks, Shift sprints at 7.6. Arms swing against the legs and runs stand taller (`humanoid.js` `procedural`). Water shader v6: dark silty body, wind lanes, swells, sky and bank reflection; the far river follows (`far3d.js`). Open: mirrored buildings in the river, getting in and out of cars, hand gestures, pedestrian variety; steps of .4 to 1.5 m left at about 45 places, mostly Inner Loop and I-490 ramp joints; railings still stop a car at 4.
+
+Done January 1: Kodak Tower, MCC Downtown Campus, High Falls mill, ruin and power pier, layered gorge rock, second whole-map ground read.
+
 Laptop foliage check — On the UHD 620, rotate in place at Liberty Pole, then drive east along Main. Check the edges of the screen in wind and the transition between detailed and distant trees. Compare frame times at fixed Low resolution against 10ba02d. See PERFORMANCE_BENCHMARKS.md.
 
 Bug pass, December 30: aircraft wheels stand on the paving, phone buttons no longer overlap, flying works by touch, and lane paint stops at junctions where both streets are split in the map (`world_streets.py` version 11). A new `map-data` revision goes live only when `cloud/regional-release.json` names it: see "Paint-only map updates" in docs/REGIONAL_PLACEHOLDERS.md.

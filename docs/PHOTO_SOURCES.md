@@ -351,4 +351,13 @@ Links to the reference photos, so any building can be checked again. **No photo 
 | `aqueductbridge` | [South side, all arches](https://en.wikipedia.org/wiki/Broad_Street_Bridge_(Rochester,_New_York)) | Wikimedia Commons, 2002 (looked at only) |
 | `aqueductbridge` | [South side from the west bank](https://historicbridges.org/bridges/browser/?bridgebrowser=newyork/aqueductdowntown/) | HistoricBridges.org (looked at only) |
 | `aqueductbridge` | [West arches close up](https://rbj.net/2024/05/28/constellation-brands-re-hangs-a-familiar-star-in-the-rochester-skyline/) | Rochester Business Journal (looked at only) |
+| `kodak` | [Three drone photographs: State Street, east corner, south side](https://ericwhitlock.com/properties/343-state-street-rochester-ny-14650-us) | Eric Whitlock listing (looked at only) |
+| `kodak` | [South corner](https://www.wxxinews.org/arts-life/2016-05-06/rits-next-big-shot-to-focus-on-the-kodak-tower) | WXXI News (looked at only) |
+| `kodak` | [Roof, loggia and lantern straight on](https://accidentallywesanderson.com/places/kodak-tower/) | Accidentally Wes Anderson (looked at only) |
+| `kodak` | Lit letters at dusk | Sent by the owner of this game, December 31, 2026 (looked at only) |
+| `mcc` | [Corner of State Street and Morrie Silver Way](https://www.crosbybrownlie.com/portfolio/mcc-downtown-campus/) | Crosby-Brownlie (looked at only) |
+| `mcc` | [Both street sides with Kodak Tower](https://www.monroecc.edu/campus-info/locations/downtown-campus.html) | Monroe Community College (looked at only) |
+| `mcc` | [Roof from the air](https://ericwhitlock.com/properties/343-state-street-rochester-ny-14650-us) | Eric Whitlock listing (looked at only) |
+| `highfalls` | [Falls with both rims; brick mill and pavilion](https://nyfalls.com/waterfalls/high-falls-rochester/) | Matt Conheady, NYFalls.com (looked at only) |
+| `highfalls` | [The whole gorge in winter](https://www.alamy.com/stock-photo/rochester-new-york-high-falls.html) | Alamy (looked at only) |
 | night lights (`CROWNS` in photoreal3d.js) | four dusk photographs sent by the owner, December 31, 2026 | looked at only, not stored |

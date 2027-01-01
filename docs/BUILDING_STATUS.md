@@ -4,7 +4,7 @@ Made by `python3 tools/photoreal/status.py`; do not edit by hand. The same mark 
 
 | Mark | Meaning | Count |
 |---|---|---|
-| Built from real pictures | At least the main front follows photographs or video of that building | 134 buildings, 0 homes |
+| Built from real pictures | At least the main front follows photographs or video of that building | 137 buildings, 0 homes |
 | Estimate | Real outline, style, year and size from public records; no picture was used for its looks | 9541 homes |
 | Invented | Made for the story | 1 |
 | Plain map shape | Not built yet | everything else |
@@ -975,6 +975,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Hall of Justice (`hoj`) | The other sides repeat it. The low wings, gallery and roof are estimates from laser heights and glimpses in other photos. |
 | Hallman's Chevrolet building (`chevrolet`) | The east end follows one older photograph along the sidewalk, and the back is an estimate. |
 | Harper's Corner (`clinton`) | Mizaj Cafe's lettering is a plain stand-in: its real sign was not found. |
+| High Falls: the brick mill and the stone ruin (`highfalls`) | West sides, depths and the power-station pier are estimates; |
 | Hiram Sibley Building (`hiramsibley`) | Carving is simplified. the other shops have no signs because their present lettering was not seen. South and west walls are estimates. |
 | Hochstein School (`hochstein`) | The back, the far end of the south side and the far end of Church Street are estimates. |
 | Hotel Cadillac (`cadillac`) | The two back walls are estimates. |
@@ -983,9 +984,11 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Inn on Broadway (`innbroadway`) | their look is an estimate, as the photographs show the old restaurant name. South and east walls are estimates. |
 | Innovation Square (`xerox`) | The number of ribs is an estimate and all four sides are treated alike. The lobby under the tower and the low east wing are estimates. |
 | Kenneth B. Keating Federal Building (`keating`) | The south-east side, the rear and the roofs are estimates from laser heights. |
+| Kodak Tower (`kodak`) | The west block and the north and west walls are estimates. |
 | Legacy Tower (`legacy`) | The low wings toward Stone Street, the back and the inside of the arcade are estimates. |
 | Loft building on East Avenue (`eastlofts`) | The west side, back and rest of the top floor are estimates. |
 | M. Dolores Denman Courthouse (`appellate`) | The Cutler Building front is only seen at a steep angle, so its window spacing and shop fronts are estimates. The rear is an estimate. |
+| MCC Downtown Campus (`mcc`) | the back, the Plymouth side, slit spacing and roof are estimates. |
 | Main Street Armory (`armory`) | Back, west side and hall walls are estimates. |
 | Martin Luther King Jr. Memorial Park entrance (`mlkpark`) | nothing noted |
 | Monroe Building (`monroe`) | the west side and roof are estimates. |

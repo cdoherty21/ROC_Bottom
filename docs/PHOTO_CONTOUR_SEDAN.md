@@ -10,7 +10,7 @@ rectified optical assembly and grille surfaces (no plate, people, logos, exterio
 * Broadside reference: Sardaka, [Toyota Camry 001aaa](https://commons.wikimedia.org/wiki/File:Toyota_Camry_001aaa.jpg),
   CC0. Review at 960×627, rear wheel center (250,508); front wheel center (728,488).
   Orient with wheel-center line and scale to native 2.825m wheelbase, ground radius .343m.
-  Measured silhouette sample positions (distance aft of front bumper, height in m): 
+  Measured silhouette sample positions (distance aft of front bumper, height in m):
   (.133,.722) front upper; (.523,.844) hood mid; (.938,.962) hood over axle (clamped .921 for original cowl);
   (4.598,1.062) rear deck (constrained 1.046); roof/doors not displaced.
   Photo tracing is approximate because perspective and lens distortion are not surveyed.
