@@ -23,7 +23,7 @@ export function groundGrass(m,{mapped=false,legacyCrop=false}={}){
       float turfHash(vec2 p){vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
       float turfNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(turfHash(i),turfHash(i+vec2(1.,0.)),f.x),mix(turfHash(i+vec2(0.,1.)),turfHash(i+1.),f.x),f.y);}
       vec3 turfSample(vec2 p){vec2 drift=vec2(turfNoise(p*.13+13.),turfNoise(p*.12+42.))-.5;return texture2D(rocTurfScan,p*.5+drift*.58).rgb;}
-      vec3 turfPigment(vec2 p){float life=turfNoise(p*.15)*.62+turfNoise(p*.71+30.)*.38;return mix(vec3(1.12,.92,.67),vec3(.88,1.07,.94),smoothstep(.13,.84,life));}
+      vec3 turfPigment(vec2 p){float life=turfNoise(p*.15)*.62+turfNoise(p*.71+30.)*.38;return mix(vec3(1.22,.91,.59),vec3(.81,1.13,.85),smoothstep(.15,.82,life));}
       `);
     if(mapped){
       // Skip the regular map lookup: use one warped world-space source sample
@@ -44,8 +44,8 @@ export function groundGrass(m,{mapped=false,legacyCrop=false}={}){
   };m.customProgramCacheKey=()=>key+'|turf-scan-v2'+mapped+legacyCrop;m.needsUpdate=true;
 }
 const areas=new Set();
-export function registerTurf(group,bounds,polygons,sample,{natureOnly=false,verge=false}={}){
-  if(polygons.length)areas.add({group,bounds,polygons,sample,natureOnly,verge});
+export function registerTurf(group,bounds,polygons,sample,{natureOnly=false,verge=false,lawn=false}={}){
+  if(polygons.length)areas.add({group,bounds,polygons,sample,natureOnly,verge,lawn});
 }
 // A single tiny original alpha atlas contains irregular overlapping blades
 // rather than six isolated needles. Three bent crossing cards (12 triangles)
@@ -92,8 +92,8 @@ function tuft(){
   const normals=g.attributes.normal;for(let n=0;n<normals.count;n++)normals.setXYZ(n,normals.getX(n)*.29,.96,normals.getZ(n)*.29);
   g.computeBoundingSphere();return g;
 }
-let pool,lastX=Infinity,lastY=Infinity,last=0,lastSeason=null;
-const fresh=new THREE.Color(0x829957), autumn=new THREE.Color(0x9f935d),dryGrass=new THREE.Color(0x99945c);
+let pool,lawnPool,lastX=Infinity,lastY=Infinity,last=0,lastSeason=null;
+const lawnGreen=new THREE.Color(0x5f813c),fresh=new THREE.Color(0x829957), autumn=new THREE.Color(0x9f935d),dryGrass=new THREE.Color(0x99945c);
 const mat=new THREE.Matrix4(),pos=new THREE.Vector3(),quat=new THREE.Quaternion(),axis=new THREE.Vector3(0,1,0),scale=new THREE.Vector3(),col=new THREE.Color();
 function makePool(scene,low){
   const geometry=tuft(),material=new THREE.MeshStandardMaterial({color:0xffffff,map:bladeAtlas(),alphaTest:.28,vertexColors:true,roughness:.94,side:THREE.DoubleSide});
@@ -199,38 +199,51 @@ function tickNature(scene,active,x,y,range,season,low){
 export function tickGrass(scene,camera,{low,dt,season,enabled=true}){
   FOLIAGE_TIME.value=(FOLIAGE_TIME.value+Math.min(.1,dt||0))%4096;
   for(const a of areas){if(!a.group.parent&&a.live)areas.delete(a);else if(a.group.parent)a.live=true;}
-  if(!enabled||season==='winter'||SNOW.value>.68){if(pool)pool.visible=false;if(naturePools)for(const m of Object.values(naturePools))m.visible=false;return;}
-  if(pool)pool.visible=true;
+  if(!enabled||season==='winter'||SNOW.value>.68){if(pool)pool.visible=false;if(lawnPool)lawnPool.visible=false;if(naturePools)for(const m of Object.values(naturePools))m.visible=false;return;}
+  if(pool)pool.visible=true;if(lawnPool)lawnPool.visible=true;
   const x=camera.position.x,y=-camera.position.z,now=performance.now();
   if(season===lastSeason&&(now-last<480||Math.hypot(x-lastX,y-lastY)<1.1&&now-last<1700))return;
   last=now;lastX=x;lastY=y;lastSeason=season;
-  const range=low?15:24,cell=low?.25:.23,candidates=[];
+  const range=low?15:24,cell=low?.25:.23,candidates=[],lawns=[],lawnRange=low?11:19;
   const active=[...areas].filter(a=>a.group.parent&&x+range>a.bounds[0]&&x-range<a.bounds[2]&&y+range>a.bounds[1]&&y-range<a.bounds[3]&&a.polygons.some(b=>x+range>b[0]&&x-range<b[2]&&y+range>b[1]&&y-range<b[3]));
   for(const a of active){
     if(a.natureOnly)continue;
     const [x0,y0,x1,y1]=a.bounds,seen=a.verge?new Set():null;
+    const scanRange=a.lawn?lawnRange:range,sampleCell=a.lawn?(low?.28:.29):cell;
     const boxes=a.verge?a.polygons.filter(b=>x+range>b[0]&&x-range<b[2]&&y+range>b[1]&&y-range<b[3]):[a.bounds];
-    for(const box of boxes)for(let i=Math.floor(Math.max(x-range,x0,box[0])/cell);i<=Math.ceil(Math.min(x+range,x1,box[2])/cell);i++)for(let j=Math.floor(Math.max(y-range,y0,box[1])/cell);j<=Math.ceil(Math.min(y+range,y1,box[3])/cell);j++){
+    for(const box of boxes)for(let i=Math.floor(Math.max(x-scanRange,x0,box[0])/sampleCell);i<=Math.ceil(Math.min(x+scanRange,x1,box[2])/sampleCell);i++)for(let j=Math.floor(Math.max(y-scanRange,y0,box[1])/sampleCell);j<=Math.ceil(Math.min(y+scanRange,y1,box[3])/sampleCell);j++){
       if(seen){const key=i+':'+j;if(seen.has(key))continue;seen.add(key);}
-      const s=grassSample(i,j,cell);if(!s||s.x<x0||s.x>=x1||s.y<y0||s.y>=y1)continue;
-      const d=Math.hypot(s.x-x,s.y-y);if(d>=range)continue;
+      const s=grassSample(i,j,sampleCell);if(!s||s.x<x0||s.x>=x1||s.y<y0||s.y>=y1)continue;
+      const d=Math.hypot(s.x-x,s.y-y);if(d>=(a.lawn?lawnRange:range))continue;
       const ground=a.sample(s.x,s.y);
-      if(Number.isFinite(ground))candidates.push({...s,d,ground,verge:a.verge});
+      if(Number.isFinite(ground))(a.lawn?lawns:candidates).push({...s,d,ground,verge:a.verge,lawn:a.lawn});
     }
   }
-  tickNature(scene,active.filter(a=>!a.verge),x,y,range,season||'summer',low);
-  if(!candidates.length){if(pool)pool.count=0;return;}
-  if(!pool)pool=makePool(scene,low);
-  candidates.sort((a,b)=>a.d-b.d);
-  let n=0;const selected=candidates.slice(0,grassBudget(low));const fadeRange=Math.min(range,selected.at(-1).d+1);
-  for(const t of selected){
-    // Grass fades into its underlying photographic texture at the outer band.
-    const fade=Math.max(.12,Math.min(1,(fadeRange-t.d)/2));
-    const h=t.height*fade*(t.verge?1.10:.88);pos.set(t.x,t.ground-.008,-t.y);quat.setFromAxisAngle(axis,t.angle);scale.set(t.spread*.85,h,t.spread*.85);
-    mat.compose(pos,quat,scale);pool.setMatrixAt(n,mat);
-    col.copy(dryGrass).lerp(fresh,t.hue);if(t.verge)col.lerp(autumn,.08*(1-t.hue));
-    if(season==='fall')col.lerp(autumn,.35);
-    pool.setColorAt(n,col);n++;
+  tickNature(scene,active.filter(a=>!a.verge&&!a.lawn),x,y,range,season||'summer',low);
+  // A mown lawn still has irregular short blades. Preserve the old park
+  // and verge batch, then reuse its exact mesh/atlas in one capped lawn draw.
+  if((candidates.length||lawns.length)&&!pool)pool=makePool(scene,low);
+  if(lawns.length&&!lawnPool){
+    lawnPool=new THREE.InstancedMesh(pool.geometry,pool.material,low?950:2400);
+    lawnPool.name='aerial-confirmed lawn blades';lawnPool.count=0;lawnPool.frustumCulled=false;lawnPool.receiveShadow=!low;lawnPool.castShadow=false;scene.add(lawnPool);
   }
-  pool.count=n;pool.instanceMatrix.needsUpdate=true;pool.instanceColor.needsUpdate=true;
+  const fill=(mesh,items,cap,dist)=>{
+    if(!mesh)return;
+    if(!items.length){mesh.count=0;return;}
+    items.sort((a,b)=>a.d-b.d);
+    let n=0;const selected=items.slice(0,cap),fadeRange=Math.min(dist,selected.at(-1).d+1);
+    for(const t of selected){
+      const fade=Math.max(.12,Math.min(1,(fadeRange-t.d)/2));
+      const h=t.height*fade*(t.lawn?.92:t.verge?1.10:.88);
+      pos.set(t.x,t.ground-.008,-t.y);quat.setFromAxisAngle(axis,t.angle);
+      scale.set(t.spread*(t.lawn?1.27:.85),h,t.spread*(t.lawn?1.27:.85));
+      mat.compose(pos,quat,scale);mesh.setMatrixAt(n,mat);
+      col.copy(dryGrass).lerp(fresh,t.hue);if(t.lawn)col.lerp(lawnGreen,.48);if(t.verge)col.lerp(autumn,.08*(1-t.hue));
+      if(season==='fall')col.lerp(autumn,.35);
+      mesh.setColorAt(n,col);n++;
+    }
+    mesh.count=n;mesh.instanceMatrix.needsUpdate=true;mesh.instanceColor.needsUpdate=true;
+  };
+  fill(pool,candidates,grassBudget(low),range);
+  fill(lawnPool,lawns,low?950:2400,lawnRange);
 }
