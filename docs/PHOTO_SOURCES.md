@@ -317,6 +317,7 @@ Links to the reference photos, so any building can be checked again. **No photo 
 | `chestnut131` | South and east sides from Broad and Chestnut | Owner of this game, December 31, 2026, looked at only |
 | `chestnut131` | [Roofs from the air](https://orthos.its.ny.gov/arcgis/rest/services/wms/Latest/MapServer) | NYS ITS Geospatial Services, looked at only |
 | `rpizza` | [Storefront in 2009](http://rochesternypizza.blogspot.com/2009/09/r-pizzeria-north.html) | The Rochester NY Pizza Blog, looked at only |
+| `stjacob`, `bigmomma` | photographs sent by the owner, December 31, 2026 | looked at only, not stored |
 | `rpizza` | [Roofs from the air](https://orthos.its.ny.gov/arcgis/rest/services/wms/Latest/MapServer) | NYS ITS Geospatial Services, looked at only |
 | `gantt` | [Red panels, teal band and name sign](https://m.yelp.com/biz/david-f-gantt-r-center-rochester) | Yelp, looked at only |
 | `gantt` | [Front toward the parking lot](https://dewolffarchitects.wordpress.com/2013/09/20/david-f-gantt-community-center/) | DeWolff Partnership, looked at only |

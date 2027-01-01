@@ -180,7 +180,7 @@ PAINT = {'brock': ('rockface', [.88, .47, .33], .9, .7), 'bsmooth': ('pale', [.8
 ROUGH = {'hgreenm': .45, 'hgreend': .5, 'rustmetal': .55, 'gteal': .5, 'gblue': .45, 'belfry': .6, 'oakdoor': .55, 'tracery': .6, 'awnblack': .75, 'watrim': .6, 'stmarble': .45, 'mgran': .3, 'hroof': .5, 'clockg': .35, 'hbrown': .6, 'hgreen': .5, 'iron': .58, 'tower': .6, 'marble': .28, 'marblew': .4, 'cornice': .6, 'frame': .55, 'black': .5, 'steel': .4, 'bronze': .45, 'yellow': .4, 'panel': .42, 'mint': .58, 'blush': .58, 'white': .58, 'salmon': .6, 'gblock': .12, 'gravel': .95, 'terra': .82}
 ROUGH.update(rooftops.ROUGH)
 for m in OWN.values(): PAINT.update(getattr(m, 'PAINT', {})); ROUGH.update(getattr(m, 'ROUGH', {}))
-PAINT.update(_p); ROUGH.update(_r); HOMELOOK = hashlib.sha1(repr((sorted(_t.items()), sorted(_p.items()), sorted(_r.items()), TEX)).encode()).hexdigest()[:12]
+PAINT.update(_p); ROUGH.update(_r); _old = lambda d: sorted((k, v) for k, v in d.items() if k not in {'home_'+c for c in homes.CITY}); HOMELOOK = hashlib.sha1(repr((_old(_t), _old(_p), _old(_r), TEX)).encode()).hexdigest()[:12]
 OLD = {'wtrim', 'tan', 'terra', 'wood', 'stucco', 'wpaint', 'trim', 'teal', 'pink'}
 WEATHER = [0, .45, .7, 1]
 def paint(n):

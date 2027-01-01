@@ -4,8 +4,8 @@ Made by `python3 tools/photoreal/status.py`; do not edit by hand. The same mark 
 
 | Mark | Meaning | Count |
 |---|---|---|
-| Built from real pictures | At least the main front follows photographs or video of that building | 127 buildings, 0 homes |
-| Estimate | Real outline, style, year and size from public records; no picture was used for its looks | 8435 homes |
+| Built from real pictures | At least the main front follows photographs or video of that building | 129 buildings, 0 homes |
+| Estimate | Real outline, style, year and size from public records; no picture was used for its looks | 9541 homes |
 | Invented | Made for the story | 1 |
 | Plain map shape | Not built yet | everything else |
 
@@ -27,6 +27,8 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Alliance Avenue, Rochester | 2 | 0 |
 | Allmeroth Street, Rochester | 1 | 0 |
 | Alma Place, Rochester | 3 | 0 |
+| Almira Street, Rochester | 2 | 0 |
+| Alphonse Street, Rochester | 39 | 0 |
 | Alpine Drive, Rochester | 45 | 0 |
 | Ambassador Drive, Rochester | 30 | 0 |
 | Amsterdam Drive, Fairport | 1 | 0 |
@@ -49,7 +51,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Audley Way, Brighton | 1 | 0 |
 | Audley Way, Rochester | 5 | 0 |
 | Augusta Street, Rochester | 1 | 0 |
-| Avenue A, Rochester | 1 | 0 |
+| Avenue A, Rochester | 7 | 0 |
 | Averill Avenue, Rochester | 9 | 0 |
 | Averill Avenue, Rochester | 13 | 0 |
 | Averill Avenue, Rochester | 19 | 0 |
@@ -61,6 +63,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Baldwin Street, Rochester | 1 | 0 |
 | Baldwin Street, Rochester | 8 | 0 |
 | Barnum Street, Fairport | 7 | 0 |
+| Barons Street, Rochester | 12 | 0 |
 | Barratt Place, Fairport | 2 | 0 |
 | Barratt Place, Fairport | 3 | 0 |
 | Barrington Park, Rochester | 1 | 0 |
@@ -84,7 +87,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Belmont Street, Rochester | 17 | 0 |
 | Benton Street, Rochester | 55 | 0 |
 | Berkeley Street, Rochester | 9 | 0 |
-| Bernard Street, Rochester | 1 | 0 |
+| Bernard Street, Rochester | 55 | 0 |
 | Birch Crescent, Rochester | 4 | 0 |
 | Birch Lane, Fairport | 5 | 0 |
 | Bloomfield Place, Rochester | 1 | 0 |
@@ -96,6 +99,8 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Bond Street, Rochester | 7 | 0 |
 | Bond Street, Rochester | 11 | 0 |
 | Bonnie Brae Avenue, Rochester | 33 | 0 |
+| Boston Street, Rochester | 8 | 0 |
+| Boston Street, Rochester | 3 | 0 |
 | Bradford Hill Road, Fairport | 14 | 0 |
 | Bragdon Drive, Rochester | 8 | 0 |
 | Brandywine Lane, Rochester | 4 | 0 |
@@ -133,7 +138,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Canterbury Road, Rochester | 38 | 0 |
 | Canterbury Road, Rochester | 12 | 0 |
 | Cardiff Park, Brighton | 14 | 0 |
-| Carl Street, Rochester | 1 | 0 |
+| Carl Street, Rochester | 19 | 0 |
 | Carleton Street, Rochester | 2 | 0 |
 | Caroline Street, Rochester | 19 | 0 |
 | Cayuga Street, Rochester | 1 | 0 |
@@ -151,8 +156,10 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Cheswell Way, Rochester | 6 | 0 |
 | Child Street, Rochester | 2 | 0 |
 | Clarissa Street, Rochester | 1 | 0 |
+| Cleveland Street, Rochester | 1 | 0 |
+| Clifford Avenue, Rochester | 58 | 0 |
 | Clifford Avenue, Rochester | 2 | 0 |
-| Clifford Avenue, Rochester | 2 | 0 |
+| Clifford Avenue, Rochester | 41 | 0 |
 | Clifford Street, Fairport | 3 | 0 |
 | Clifton Street, Rochester | 1 | 0 |
 | Clinton Place, Fairport | 2 | 0 |
@@ -170,7 +177,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Comfort Street, Rochester | 17 | 0 |
 | Concord Street, Rochester | 3 | 0 |
 | Concord Street, Rochester | 19 | 0 |
-| Conkey Avenue, Rochester | 1 | 0 |
+| Conkey Avenue, Rochester | 34 | 0 |
 | Cook Street, Rochester | 14 | 0 |
 | Cook Street, Rochester | 5 | 0 |
 | Copeland Street, Rochester | 45 | 0 |
@@ -189,7 +196,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Cromwell Drive, Rochester | 23 | 0 |
 | Crossover Road, East Rochester | 5 | 0 |
 | Crossover Road, Fairport | 15 | 0 |
-| Cuba Place, Rochester | 3 | 0 |
+| Cuba Place, Rochester | 16 | 0 |
 | Culver Road, Rochester | 8 | 0 |
 | Culver Road, Rochester | 26 | 0 |
 | Cumberland Street, Rochester | 2 | 0 |
@@ -200,7 +207,8 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | David Road, Rochester | 1 | 0 |
 | Davis Street, Rochester | 6 | 0 |
 | Davis Street, Rochester | 8 | 0 |
-| De Jonge Street, Rochester | 2 | 0 |
+| De Jonge Street, Rochester | 10 | 0 |
+| De Jonge Street, Rochester | 13 | 0 |
 | DeLand Park A, Fairport | 20 | 0 |
 | DeLand Park B, Fairport | 17 | 0 |
 | Delaware Street, Rochester | 19 | 0 |
@@ -220,8 +228,10 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Douglas Road, Rochester | 2 | 0 |
 | Dover Park, Brighton | 6 | 0 |
 | Draper Street, Rochester | 1 | 0 |
+| Dudley Street, Rochester | 8 | 0 |
 | Durant Place, Fairport | 5 | 0 |
 | Durant Place, Fairport | 1 | 0 |
+| Durgin Street, Rochester | 5 | 0 |
 | Eaglehead Road, East Rochester | 14 | 0 |
 | East Avenue, Brighton | 4 | 0 |
 | East Avenue, Fairport | 11 | 0 |
@@ -253,7 +263,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Edgemere Drive, Rochester | 9 | 0 |
 | Edgerton Street, Rochester | 6 | 0 |
 | Edmonds Street, Rochester | 25 | 0 |
-| Edward Street, Rochester | 2 | 0 |
+| Edward Street, Rochester | 3 | 0 |
 | Ellingwood Drive, Rochester | 24 | 0 |
 | Elm Street, Fairport | 9 | 0 |
 | Elm Street, Fairport | 5 | 0 |
@@ -274,7 +284,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Erie Drive, Fairport | 6 | 0 |
 | Erion Crescent, Rochester | 12 | 0 |
 | Esplanade Drive, Rochester | 1 | 0 |
-| Evergreen Street, Rochester | 2 | 0 |
+| Evergreen Street, Rochester | 42 | 0 |
 | Fair Oaks Avenue, Rochester | 1 | 0 |
 | Fair Oaks Drive, East Rochester | 8 | 0 |
 | Fair Oaks Drive, East Rochester | 10 | 0 |
@@ -291,6 +301,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Far View Hills Road, Rochester | 5 | 0 |
 | Farrington Place, Rochester | 2 | 0 |
 | Field Street, Rochester | 7 | 0 |
+| Fien Street, Rochester | 29 | 0 |
 | Fifth Avenue, Fairport | 10 | 0 |
 | Filbert Place, East Rochester | 11 | 0 |
 | Filkins Street, Fairport | 11 | 0 |
@@ -302,6 +313,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | First Street, Rochester | 1 | 0 |
 | Flint Street, Rochester | 1 | 0 |
 | Floverton Street, Rochester | 2 | 0 |
+| Flower Street, Rochester | 27 | 0 |
 | Fonthill Park, Rochester | 11 | 0 |
 | Fourth Avenue, Fairport | 12 | 0 |
 | Frank Street, Fairport | 6 | 0 |
@@ -309,9 +321,11 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Frederick Street, Rochester | 6 | 0 |
 | Freshfield Rise, Fairport | 12 | 0 |
 | Freshfield Rise, Perinton | 1 | 0 |
+| Friederich Park, Rochester | 21 | 0 |
 | Fulton Avenue, Rochester | 1 | 0 |
 | Gale Terrace, Rochester | 1 | 0 |
 | Galusha Street, Fairport | 5 | 0 |
+| Galusha Street, Rochester | 3 | 0 |
 | Garden Circle, Fairport | 22 | 0 |
 | Garden Circle, Fairport | 2 | 0 |
 | Garden Drive, Fairport | 3 | 0 |
@@ -327,6 +341,8 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | George Street, Fairport | 6 | 0 |
 | Georgian Court Road, Rochester | 32 | 0 |
 | Gibbs Street, Rochester | 2 | 0 |
+| Gilmore Street, Rochester | 8 | 0 |
+| Gladys Street, Rochester | 14 | 0 |
 | Glasser Street, Rochester | 1 | 0 |
 | Glen Road, Rochester | 8 | 0 |
 | Glen Road, Rochester | 1 | 0 |
@@ -361,14 +377,17 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Harleston Lane, East Rochester | 21 | 0 |
 | Harper Street, Rochester | 18 | 0 |
 | Harris Park, Rochester | 1 | 0 |
+| Harris Street, Rochester | 8 | 0 |
 | Hart Street, Fairport | 4 | 0 |
 | Harvard Street, Rochester | 39 | 0 |
 | Harvard Street, Rochester | 5 | 0 |
 | Harvard Street, Rochester | 28 | 0 |
 | Harvard Street, Rochester | 14 | 0 |
 | Harwood Lane, East Rochester | 18 | 0 |
+| Hawkins Street, Rochester | 12 | 0 |
 | Hawthorne Street, Rochester | 3 | 0 |
 | Hayward Avenue, Rochester | 63 | 0 |
+| Hazel Alley, Rochester | 1 | 0 |
 | Hebard Street, Rochester | 5 | 0 |
 | Heidelberg Street, Rochester | 4 | 0 |
 | Helena Street, Rochester | 8 | 0 |
@@ -376,7 +395,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Hemingway Drive, Rochester | 42 | 0 |
 | Hemingway Drive, Rochester | 1 | 0 |
 | Henrietta Street, Rochester | 55 | 0 |
-| Henry Street, Rochester | 1 | 0 |
+| Henry Street, Rochester | 23 | 0 |
 | Hertford Way, Brighton | 2 | 0 |
 | Hickory Street, Rochester | 29 | 0 |
 | Hickory Street, Rochester | 25 | 0 |
@@ -396,8 +415,9 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Hillsborough Street, Perinton | 6 | 0 |
 | Hillside Avenue, Rochester | 6 | 0 |
 | Hinsdale Street, Rochester | 19 | 0 |
-| Hixson Street, Rochester | 1 | 0 |
-| Hoeltzer Street, Rochester | 4 | 0 |
+| Hixson Street, Rochester | 8 | 0 |
+| Hoeltzer Street, Rochester | 27 | 0 |
+| Hoeltzer Street, Rochester | 8 | 0 |
 | Holloway Road, Brighton | 4 | 0 |
 | Holloway Road, Rochester | 10 | 0 |
 | Homestead Drive, Fairport | 3 | 0 |
@@ -406,6 +426,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Howland Avenue, Rochester | 50 | 0 |
 | Howland Avenue, Rochester | 3 | 0 |
 | Hoyt Place, Rochester | 1 | 0 |
+| Hudson Avenue, Rochester | 3 | 0 |
 | Hudson Avenue, Rochester | 4 | 0 |
 | Hulburt Avenue, Fairport | 27 | 0 |
 | Hulburt Road, Fairport | 9 | 0 |
@@ -420,7 +441,9 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Jay Street, Rochester | 3 | 0 |
 | Jay Street, Rochester | 6 | 0 |
 | Jefferson Avenue, Fairport | 14 | 0 |
-| Joseph Avenue, Rochester | 2 | 0 |
+| Joseph Avenue, Rochester | 5 | 0 |
+| Kappel Place, Rochester | 12 | 0 |
+| Kastner Park, Rochester | 7 | 0 |
 | Kenilworth Terrace, Rochester | 9 | 0 |
 | Kent Park, Brighton | 9 | 0 |
 | Kestrel Street, Rochester | 5 | 0 |
@@ -440,8 +463,11 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Lac de Ville Boulevard, Rochester | 3 | 0 |
 | Lafayette Park, Rochester | 3 | 0 |
 | Lafayette Place, Rochester | 2 | 0 |
+| Laforce Street, Rochester | 16 | 0 |
 | Lake Crescent Drive, East Rochester | 3 | 0 |
 | Lake Crescent Drive, East Rochester | 8 | 0 |
+| Langham Street, Rochester | 5 | 0 |
+| Langham Street, Rochester | 5 | 0 |
 | Langslow Street, Rochester | 18 | 0 |
 | Lansdale Street, Rochester | 40 | 0 |
 | Latchmere Court, East Rochester | 12 | 0 |
@@ -454,6 +480,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Lewis Street, Rochester | 5 | 0 |
 | Lewis Street, Rochester | 19 | 0 |
 | Liftbridge Lane East, Fairport | 12 | 0 |
+| Lill Street, Rochester | 18 | 0 |
 | Lime Rock Lane, Brighton | 7 | 0 |
 | Lime Rock Lane, Rochester | 1 | 0 |
 | Lime Street, Rochester | 4 | 0 |
@@ -467,7 +494,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Locust Street, Rochester | 1 | 0 |
 | Log Cabin Circle, Fairport | 12 | 0 |
 | Lonesome Road, Fairport | 4 | 0 |
-| Loomis Street, Rochester | 1 | 0 |
+| Loomis Street, Rochester | 3 | 0 |
 | Luzerne Street, Rochester | 1 | 0 |
 | Lyndhurst Street, Rochester | 12 | 0 |
 | Lyndhurst Street, Rochester | 2 | 0 |
@@ -479,8 +506,9 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Manor Hill Drive, Perinton | 21 | 0 |
 | Maple Street, Fairport | 8 | 0 |
 | Maple Street, Rochester | 1 | 0 |
-| Maria Street, Rochester | 2 | 0 |
+| Maria Street, Rochester | 35 | 0 |
 | Maridana Drive, Fairport | 2 | 0 |
+| Mark Street, Rochester | 2 | 0 |
 | Marshall Street, Rochester | 9 | 0 |
 | Mart Place, Rochester | 1 | 0 |
 | Marvin Park, Brighton | 2 | 0 |
@@ -490,6 +518,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Maywood Avenue, Rochester | 4 | 0 |
 | Mc Farlin Street, Rochester | 2 | 0 |
 | McKinley Street, East Rochester | 24 | 0 |
+| Mead Street, Rochester | 17 | 0 |
 | Meadow Lane, Rochester | 6 | 0 |
 | Meigs Street, Rochester | 1 | 0 |
 | Meigs Street, Rochester | 1 | 0 |
@@ -499,6 +528,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Melnotte Lane, Fairport | 4 | 0 |
 | Meredith Avenue, Rochester | 7 | 0 |
 | Merle Street, Rochester | 7 | 0 |
+| Merrimac Street, Rochester | 6 | 0 |
 | Merriman Street, Rochester | 32 | 0 |
 | Merriman Street, Rochester | 3 | 0 |
 | Messina Street, Rochester | 1 | 0 |
@@ -524,12 +554,14 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Nelson Street, Rochester | 7 | 0 |
 | Newcomb Street, Rochester | 1 | 0 |
 | Niagara Street, Rochester | 1 | 0 |
+| Nielson Street, Rochester | 8 | 0 |
 | Norfolk Street, Rochester | 1 | 0 |
 | North Country Club Drive, Pittsford | 11 | 0 |
 | North Goodman Street, Rochester | 6 | 0 |
 | North Goodman Street, Rochester | 4 | 0 |
 | North Main Street, Fairport | 4 | 0 |
 | North Passage, Fairport | 17 | 0 |
+| North Street, Rochester | 3 | 0 |
 | North Street, Rochester | 8 | 0 |
 | North Union Street, Rochester | 30 | 0 |
 | North Union Street, Rochester | 10 | 0 |
@@ -538,6 +570,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Norwood Street, Rochester | 5 | 0 |
 | O'Connor Road, Fairport | 1 | 0 |
 | Oak Lane, Rochester | 22 | 0 |
+| Oakman Street, Rochester | 13 | 0 |
 | Old Landmark Drive, Rochester | 15 | 0 |
 | Old Macedon Center Road, Perinton | 1 | 0 |
 | Olde Orchard Lane, Fairport | 8 | 0 |
@@ -610,19 +643,26 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Priem Street, Rochester | 9 | 0 |
 | Prince Street, Rochester | 6 | 0 |
 | Prince Street, Rochester | 8 | 0 |
+| Princeton Street, Rochester | 32 | 0 |
 | Probert Street, Rochester | 2 | 0 |
 | Prospect Street, Fairport | 1 | 0 |
 | Prospect Street, Fairport | 3 | 0 |
 | Prospect Street, Rochester | 3 | 0 |
 | Putnam Street, Rochester | 3 | 0 |
+| Quamina Drive, Rochester | 33 | 0 |
+| Radio Street, Rochester | 24 | 0 |
 | Railroad Street, Fairport | 1 | 0 |
+| Rauber Street, Rochester | 13 | 0 |
+| Rauber Street, Rochester | 21 | 0 |
 | Ravine Avenue, Rochester | 1 | 0 |
 | Rawlingswood Park, Brighton | 3 | 0 |
 | Red Maple Drive, Fairport | 5 | 0 |
 | Red Maple Drive, Fairport | 2 | 0 |
 | Red Maple Drive, Perinton | 2 | 0 |
+| Reed Park, Rochester | 8 | 0 |
 | Regency Drive, East Rochester | 1 | 0 |
 | Regency Drive, East Rochester | 2 | 0 |
+| Remington Street, Rochester | 15 | 0 |
 | Reservoir Avenue, Rochester | 1 | 0 |
 | Reynolds Street, Rochester | 9 | 0 |
 | Richmond Street, Rochester | 20 | 0 |
@@ -644,6 +684,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Roselawn Avenue, Fairport | 14 | 0 |
 | Roselawn Crescent, Fairport | 24 | 0 |
 | Roselawn Crescent, Fairport | 11 | 0 |
+| Roth Street, Rochester | 23 | 0 |
 | Rowley Street, Rochester | 36 | 0 |
 | Rugby Avenue, Rochester | 8 | 0 |
 | Rugraff Street, Rochester | 1 | 0 |
@@ -651,6 +692,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Rustic Street, Rochester | 1 | 0 |
 | Rutgers Street, Rochester | 3 | 0 |
 | Rutgers Street, Rochester | 4 | 0 |
+| Saint Jacob Street, Rochester | 7 | 0 |
 | Saint Regis Drive South, Rochester | 1 | 0 |
 | San Rafael Drive, Rochester | 2 | 0 |
 | Sandringham Road, Rochester | 17 | 0 |
@@ -658,12 +700,13 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Sanford Street, Rochester | 3 | 0 |
 | Saxton Street, Rochester | 2 | 0 |
 | Saxton Street, Rochester | 6 | 0 |
+| Schauman Place, Rochester | 3 | 0 |
 | Scio Street, Rochester | 7 | 0 |
 | Scio Street, Rochester | 15 | 0 |
 | Scottsville Road, Rochester | 2 | 0 |
+| Scrantom Street, Rochester | 41 | 0 |
 | Seager Street, Rochester | 4 | 0 |
 | Selden Street, Rochester | 6 | 0 |
-| Sellinger Street, Rochester | 1 | 0 |
 | Seminole Way, Rochester | 30 | 0 |
 | Seventh Street, Rochester | 3 | 0 |
 | Shelwood Drive, Rochester | 17 | 0 |
@@ -674,6 +717,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Short Street, Rochester | 1 | 0 |
 | Sibley Place, Rochester | 5 | 0 |
 | Sibley Place, Rochester | 3 | 0 |
+| Siebert Place, Rochester | 8 | 0 |
 | Silver Birch Circle, Perinton | 5 | 0 |
 | Silver Street, Rochester | 2 | 0 |
 | Sixth Street, Rochester | 4 | 0 |
@@ -716,7 +760,8 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Stoneleigh Court, Pittsford | 28 | 0 |
 | Suffolk Street, Fairport | 13 | 0 |
 | Suffolk Street, Perinton | 1 | 0 |
-| Sullivan Street, Rochester | 12 | 0 |
+| Sullivan Street, Rochester | 4 | 0 |
+| Sullivan Street, Rochester | 26 | 0 |
 | Summit Drive, Rochester | 7 | 0 |
 | Summit Drive, Rochester | 19 | 0 |
 | Summit Street, Fairport | 1 | 0 |
@@ -741,12 +786,13 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Thackery Road, Rochester | 13 | 0 |
 | Thayer Street, Rochester | 7 | 0 |
 | Thayer Street, Rochester | 1 | 0 |
-| Thomas Street, Rochester | 3 | 0 |
+| Thomas Street, Rochester | 47 | 0 |
 | Tilden Street, Rochester | 1 | 0 |
 | Tracy Street, Rochester | 11 | 0 |
 | Trafalgar Street, Rochester | 40 | 0 |
 | Tremont Circle, Rochester | 1 | 0 |
 | Trevor Court Road, Rochester | 23 | 0 |
+| Treyer Street, Rochester | 35 | 0 |
 | Trust Street, Rochester | 1 | 0 |
 | Tubman Way, Rochester | 8 | 0 |
 | Turk Hill Road, Fairport | 23 | 0 |
@@ -760,7 +806,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | University Avenue, Rochester | 4 | 0 |
 | University Avenue, Rochester | 12 | 0 |
 | University Avenue, Rochester | 2 | 0 |
-| Upper Falls Boulevard, Rochester | 1 | 0 |
+| Upper Falls Boulevard, Rochester | 5 | 0 |
 | Upton Park, Rochester | 12 | 0 |
 | Van Auker Street, Rochester | 1 | 0 |
 | Van Street, Rochester | 8 | 0 |
@@ -770,6 +816,8 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Vick Park B, Rochester | 2 | 0 |
 | Vick Park B, Rochester | 8 | 0 |
 | Victoria Rise, Fairport | 6 | 0 |
+| Vose Street, Rochester | 20 | 0 |
+| Wadsworth Street, Rochester | 11 | 0 |
 | Wait Street, Rochester | 13 | 0 |
 | Waitefield Avenue, East Rochester | 3 | 0 |
 | Walden Place, Brighton | 13 | 0 |
@@ -778,9 +826,10 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Walton Street, Rochester | 4 | 0 |
 | Wangman Street, Rochester | 7 | 0 |
 | Waterworks Drive, East Rochester | 1 | 0 |
+| Watkin Terrace, Rochester | 9 | 0 |
 | Watson Road, Fairport | 8 | 0 |
 | Waverly Place, Rochester | 1 | 0 |
-| Weeger Street, Rochester | 1 | 0 |
+| Weeger Street, Rochester | 27 | 0 |
 | Weld Street, Rochester | 26 | 0 |
 | Weld Street, Rochester | 14 | 0 |
 | Weld Street, Rochester | 9 | 0 |
@@ -832,6 +881,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Whitney Road, Fairport | 10 | 0 |
 | Whitney Street, Rochester | 2 | 0 |
 | Whitney Street, Rochester | 2 | 0 |
+| Widman Street, Rochester | 3 | 0 |
 | Willard Avenue, Rochester | 1 | 0 |
 | Willard Avenue, Rochester | 11 | 0 |
 | William Street, East Rochester | 19 | 0 |
@@ -845,6 +895,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Woodbine Avenue, East Rochester | 30 | 0 |
 | Woodbury Street, Rochester | 11 | 0 |
 | Woodbury Way, Fairport | 1 | 0 |
+| Woodford Street, Rochester | 12 | 0 |
 | Woodlawn Avenue, Fairport | 9 | 0 |
 | Woodlawn Street, Rochester | 19 | 0 |
 | Woodmont Road, Rochester | 17 | 0 |
@@ -872,6 +923,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | 400 Packett's Landing (`porterhouse`) | West and east walls are estimates. |
 | 41 Chestnut Street (Yawman and Erbe) (`chestnut41`) | Sides and back are estimates. |
 | 47 to 55 State Street (`lovehate`) | the 47 awning lettering is replaced by the shop name, and the nonprofit has a plain sign in an estimated place. Backs and sides are estimates. |
+| 740 Hudson Avenue (`stjacob`) | North and east sides are estimates. |
 | Academy Building (`academy`) | Carving is simplified. The sides, the rear tower and the roof of the back wing are estimates. |
 | Alliance Building (`alliance`) | nothing noted |
 | Anthology (`anthology`) | The East Avenue front carries the corner’s pattern round and is an estimate, with no shop signs because no current shop was confirmed. The north end and back are estimates. |
@@ -879,6 +931,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Bausch & Lomb Public Library (`bauschlib`) | the hidden south and east walls of the blocks behind are estimates. |
 | Bethel Christian Fellowship (`bethel`) | South and east walls are estimates. |
 | Bethel Christian Fellowship, stone church (`asbury`) | A tree hides the wall above the porch, so its three tall windows are estimates, like the east side and the additions behind. |
+| Big Momma Rose Groceries (`bigmomma`) | North and west sides are estimates. |
 | Blue Cross Arena at the War Memorial (`arena`) | Court Street side, window places on the long walls and the plan of the drum are estimates. |
 | Bonnie & Clyde (`bonnieclyde`) | The north side is assumed to match the south and the back is an estimate. |
 | Charlotte Square on the Loop (`charlotteloop`) | The two back walls are estimates. |

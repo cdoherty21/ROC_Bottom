@@ -56,9 +56,9 @@ function finish(m, kind) {
       .replace('#include <opaque_fragment>', `{
         vec3 wn = inverseTransformDirection(normal, viewMatrix), wv = normalize(vCarWorld - cameraPosition), wr = reflect(wv, wn);
         float nv = clamp(-dot(wv, wn), 0., 1.), fres = .05 + .95 * pow(1. - nv, 5.), clean = 1. - clamp(carGrime * 1.15, 0., 1.);
-        ${kind === 'paint' ? `outgoingLight *= mix(1., .82 + .3 * nv, .8);
+        ${kind === 'paint' ? `outgoingLight *= mix(1., .91 + .18 * nv, .75);
           outgoingLight += diffuseColor.rgb * carStreet(normalize(mix(wr, wn, .45)), 1.) * .42 * clean;
-          outgoingLight = mix(outgoingLight, carStreet(wr, .12), min(1., fres * 1.7 + .03) * clean);` : ''}
+          outgoingLight = mix(outgoingLight, carStreet(wr, .12), min(1., fres * 1.45 + .04) * clean);` : ''}
         ${kind === 'metal' ? `outgoingLight += diffuseColor.rgb * carStreet(normalize(mix(wr, wn, .2)), .5) * 1.1 * clean;` : ''}
         ${kind === 'gloss' ? `outgoingLight += carStreet(wr, .1) * fres * .9;` : ''}
         ${kind === 'glass' || kind === 'dark' ? `vec3 see = carStreet(wr, .06) * min(1., fres * 1.5 + .02) * clean;
@@ -67,14 +67,14 @@ function finish(m, kind) {
       }
       #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'roc-car-1:' + kind;
+  m.customProgramCacheKey = () => 'roc-car-2:' + kind;
   return m;
 }
 
 export function paintMaterial(color, low = false) {
   return once('paint' + color + low, () => {
-    const m = finish(low ? new THREE.MeshStandardMaterial({color, roughness: .32, metalness: 0})
-      : new THREE.MeshPhysicalMaterial({color, roughness: .5, metalness: .12, clearcoat: 1, clearcoatRoughness: .06}), 'paint');
+    const m = finish(low ? new THREE.MeshStandardMaterial({color, roughness: .27, metalness: .06})
+      : new THREE.MeshPhysicalMaterial({color, roughness: .37, metalness: .13, clearcoat: 1, clearcoatRoughness: .09}), 'paint');
     m.userData.kitPaint = c => paintMaterial(c, low); return m; // parked cars: white paint tinted per instance
   });
 }
@@ -86,6 +86,7 @@ function material(role, low, parked) {
     if (role === 'glass' && !low) { m = finish(std({color: 0x0d1412, roughness: .06, transparent: true, opacity: .52, depthWrite: false}), 'glass'); }
     else if (role === 'glass' && !parked) m = finish(std({color: 0x10161a, roughness: .07, transparent: true, opacity:.68, depthWrite:false}), 'glass');
     else if (role === 'glass' || role === 'privacy') m = finish(std({color: role === 'glass' ? 0x10161a : 0x07090b, roughness: .07}), 'dark');
+    else if (role === 'interior') m = finish(std({vertexColors:true,roughness:.82,metalness:0}), 'cabin');
     else if (role === 'trim') m = finish(std({vertexColors: true, roughness: .82, ...decal}), 'trim');
     else if (role === 'gloss') m = finish(std({vertexColors: true, roughness: .16, ...decal}), 'gloss');
     else if (role === 'metal') m = finish(std({vertexColors: true, roughness: .34, metalness: .55, ...decal}), 'metal');
@@ -130,7 +131,7 @@ const geometry = (g, uv = false, tint = false) => {
   const b = new THREE.BufferGeometry(); b.setAttribute('position', new THREE.BufferAttribute(g.position, 3)); b.setAttribute('normal', new THREE.BufferAttribute(g.normal, 3));
   if (uv) b.setAttribute('uv', new THREE.BufferAttribute(g.uv, 2)); if (tint) b.setAttribute('color', new THREE.BufferAttribute(g.color, 3)); return b;
 };
-const TINTED = new Set(['trim', 'gloss', 'metal']);
+const TINTED = new Set(['trim', 'gloss', 'metal','interior']);
 // Only the isolated showroom calls this. No other active cars share its buffers.
 export function releaseShowroomCar(car){
   const name=car.userData.body;

@@ -34,6 +34,7 @@
   "/camera_rig.js": "camera_rig.js",
   "/car3d.js": "car3d.js",
   "/car_core.mjs": "car_core.mjs",
+  "/car_art_profiles.mjs": "car_art_profiles.mjs",
   "/city_families.json": "city_families.json",
   "/city_families.mjs": "city_families.mjs",
   "/city_forms.mjs": "city_forms.mjs",
@@ -162,6 +163,7 @@
   "/ui_kit.css": "ui_kit.css",
   "/vehicle_physics.js": "vehicle_physics.js",
   "/vehicles.js": "vehicles.js",
+  "/civic_fleet_art.js": "civic_fleet_art.js",
   "/vendor/weapon-uzi.jpg": "vendor/weapon-uzi.jpg",
   "/vendor/weapon-mp5.jpg": "vendor/weapon-mp5.jpg",
   "/vendor/weapon-ak.png": "vendor/weapon-ak.png",
@@ -192,6 +194,8 @@
   "/world_sim.js": "world_sim.js",
   "/vendor/concrete-grain.jpg": "vendor/concrete-grain.jpg",
   "/foliage3d.js": "foliage3d.js",
+  "/groundcover3d.js": "groundcover3d.js",
+  "/ground_far.js": "ground_far.js",
   "/vegetation_core.mjs": "vegetation_core.mjs",
   "/tree_inventory.mjs": "tree_inventory.mjs",
   "/vendor/grass-scan.jpg": "vendor/grass-scan.jpg",
@@ -509,5 +513,7 @@
   "/models/cast/wardrobe/male_casualsuit02-ao.jpg": "models/cast/wardrobe/male_casualsuit02-ao.jpg",
   "/models/cast/wardrobe/female_casualsuit01-normal.jpg": "models/cast/wardrobe/female_casualsuit01-normal.jpg",
   "/models/cast/wardrobe/shoes04-normal.jpg": "models/cast/wardrobe/shoes04-normal.jpg",
-  "/models/cast/wardrobe/male_casualsuit06-diffuse.jpg": "models/cast/wardrobe/male_casualsuit06-diffuse.jpg"
+  "/models/cast/wardrobe/male_casualsuit06-diffuse.jpg": "models/cast/wardrobe/male_casualsuit06-diffuse.jpg",
+  "/ringo3d.js": "ringo3d.js",
+  "/ringo_assist.mjs": "ringo_assist.mjs"
 }

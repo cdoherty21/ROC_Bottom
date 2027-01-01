@@ -1,3 +1,4 @@
+import {RingoAssist} from './ringo_assist.mjs';
 import {gregSnowActive,gregDrivewayCandidates,gregPosition,gregAdvance} from './greg_worker_core.mjs';
 import {trafficLaneOffsets,lanePoint,makeTrafficTurn,trafficTurnPoint,approachSpeed,trafficPose,angleDelta} from './traffic_motion.mjs';
 import {AmbientStops, shopStop, publicRoutineStops, activeAmbientVenues, visitDwell} from './ambient_stops.mjs';
@@ -95,28 +96,37 @@ const save = (store, key, v) => { try { store?.setItem(key, JSON.stringify(v)); 
 
 export const RINGO = {id: 'roc.companion.ringo', walk: 1.5, trot: 4.4, sprint: 7.6, gap: 1.7, catchUp: 38, prefKey: 'roc.ringo.v1'};
 export const STATUS = {follow: 'following you', stay: 'staying put', come: 'coming to you', scout: 'scouting', fetch: 'fetching',
-  distract: 'making a distraction', riding: 'riding in the car', unreachable: "can't find a way there"};
+  distract: 'making a distraction', pounce: 'distracting a rival', pet:'being petted', riding: 'riding in the car', unreachable: "can't find a way there"};
 
 export class Companion {
   constructor(store, start = {x: 0, y: 0}) {
     this.store = store; this.x = start.x; this.y = start.y; this.heading = 0; this.speed = 0;
     const pref = load(store, RINGO.prefKey, {});
+    if(pref.position&&[pref.position.x,pref.position.y].every(v=>Number.isFinite(v)&&Math.abs(v)<80000)){this.x=pref.position.x;this.y=pref.position.y;}
     this.mode = pref.mode === 'stay' ? 'stay' : 'follow';
     this.anim = 'idle'; this.idle = 0; this.path = null; this.goal = null; this.task = null; this.carrying = null;
+    this.assist=new RingoAssist();this.visualZ=null;this.petTime=0;
     this.events = []; this.stuck = 0; this.lastProgress = 0; this.replans = 0; this.wait = 0; this.message = '';
   }
+  persist(){const mode=this.mode==='stay'?'stay':'follow',p=this.assist.action?.plan?.from||this;if([p.x,p.y].every(Number.isFinite))save(this.store,RINGO.prefKey,{mode,position:{x:p.x,y:p.y}});}
   get status() { return this.task?.failed ? STATUS.unreachable : STATUS[this.mode] || this.mode; }
   emit(type, extra = {}) { this.events.push({type, mode: this.mode, ...extra}); }
   // Commands from the companion menu. Returns {ok, message}; every command cancels the current task.
   command(cmd, arg = null, w = null) {
+    if(cmd==='pounce') {const r=this.assist.begin(this,arg,w);if(r.ok){this.carrying=null;this.persist();}return r;}
+    if(this.assist.action){if(cmd==='cancel'||cmd==='come'){this.assist.cancel(this);return{ok:true,message:'Ringo, come back!'};}return{ok:false,message:'Let Ringo land first.'};}
+    if(cmd==='pet'){
+      if(!w?.player||dist(this,w.player)>2.2||this.mode==='riding')return{ok:false,message:'Get closer to Ringo first.'};
+      this.petTime=2.0;this.petMode=this.mode==='stay'?'stay':'follow';this.mode='pet';this.task=null;this.path=null;this.speed=0;this.anim='pet';return{ok:true,message:'Ringo enjoys a little attention.'};
+    }
     this.path = null; this.goal = null; this.replans = 0; this.stuck = 0; this.wait = 0; this.lastProgress = 0;
     if (this.mode === 'riding' && cmd !== 'exitCar') return {ok: false, message: 'Ringo is riding in the car.'};
     if (cmd === 'follow' || cmd === 'stay') {
       if (this.task?.kind === 'fetch' && this.carrying) this.emit('dropped', {item: this.carrying});
-      this.carrying = null; this.task = null; this.mode = cmd; save(this.store, RINGO.prefKey, {mode: cmd});
+      this.carrying = null; this.task = null; this.mode = cmd; this.persist();
       return {ok: true, message: cmd === 'stay' ? 'Ringo sits. Ringo stays. (For now.)' : 'Ringo trots after you.'};
     }
-    if (cmd === 'come' || cmd === 'cancel') { this.task = null; this.carrying = null; this.mode = 'come'; save(this.store, RINGO.prefKey, {mode: 'follow'}); return {ok: true, message: 'Ringo! Here, Ringo!'}; }
+    if (cmd === 'come' || cmd === 'cancel') { this.task = null; this.carrying = null; this.mode = 'come'; this.persist(); return {ok: true, message: 'Ringo! Here, Ringo!'}; }
     if (['scout', 'fetch', 'distract'].includes(cmd)) {
       if (!arg) return {ok: false, message: cmd === 'fetch' ? 'Nothing to fetch nearby.' : cmd === 'distract' ? 'No good spot for a distraction nearby.' : 'Nowhere marked to scout.'};
       this.mode = cmd; this.task = {kind: cmd, target: arg, stage: 'go'}; this.anim = 'trot';
@@ -134,7 +144,7 @@ export class Companion {
     this.emit('unreachable', {target: t?.target}); this.failTime = 3;
     return {ok: false, message: "Ringo can't find a way there."};
   }
-  enterCar() { this.saved = this.mode === 'riding' ? this.saved : this.mode; this.mode = 'riding'; this.path = null; this.task = null; this.carrying = null; this.emit('boarded'); }
+  enterCar() { this.assist.reset(this);this.petTime=0;this.saved = this.mode === 'riding' ? this.saved : this.mode; this.mode = 'riding'; this.path = null; this.task = null; this.carrying = null; this.emit('boarded'); }
   exitCar(car, nav) {
     // Hop out on the kerb side if there is room, otherwise wherever is walkable next to the car.
     const side = [car.x + Math.cos(car.heading + Math.PI / 2) * 2.2, car.y + Math.sin(car.heading + Math.PI / 2) * 2.2];
@@ -144,6 +154,8 @@ export class Companion {
   // w = {player:{x,y,heading,speed,inCar}, nav, viewer:{x,y,dirX,dirY} (camera, for out-of-view catch-up)}
   update(dt, w) {
     const P = w.player;
+    if(this.assist.update(this,dt,w))return;
+    if(this.petTime>0){this.petTime=Math.max(0,this.petTime-dt);this.speed=0;this.anim='pet';if(!this.petTime)this.mode=this.petMode||'follow';return;}
     if (this.failTime > 0 && (this.failTime -= dt) <= 0 && this.task?.failed) this.task = null;
     if (this.mode === 'riding') { this.x = P.x; this.y = P.y; this.anim = 'sit'; return; }
     const d = dist(this, P);
@@ -152,9 +164,13 @@ export class Companion {
       if (d > RINGO.catchUp) { this.catchUp(w); return; }
       const come = this.mode === 'come', near = come ? 1.6 : RINGO.gap + .8, gap = come ? 1.0 : RINGO.gap;
       if (d > near) {
-        const side = P.heading + Math.PI * .8; // beside and slightly behind, out of the camera's line
-        goal = {x: P.x + Math.cos(side) * gap, y: P.y + Math.sin(side) * gap};
-        if (!w.nav.walkable(goal.x, goal.y)) goal = w.nav.nearestWalkable(goal.x, goal.y, 4) || {x: P.x, y: P.y};
+        // Choose a reachable side of the same sidewalk, never a point across a
+        // wall merely because the destination itself happens to be walkable.
+        for(const offset of [.8,-.8,1,.5,-.5]){
+          const angle=P.heading+Math.PI*offset,q={x:P.x+Math.cos(angle)*gap,y:P.y+Math.sin(angle)*gap};
+          if(w.nav.walkable(q.x,q.y)&&w.nav.clear(P.x,P.y,q.x,q.y)){goal=q;break;}
+        }
+        if(!goal)goal=w.nav.walkable(P.x,P.y)?{x:P.x,y:P.y}:w.nav.nearestWalkable(P.x,P.y,4);
         speed = d > 12 ? RINGO.sprint : d > 4 || P.speed > 3 ? RINGO.trot : RINGO.walk;
       } else if (this.mode === 'come') { this.mode = 'follow'; this.emit('arrived', {task: 'come'}); }
     } else if (this.task && !this.task.failed) {
@@ -185,7 +201,7 @@ export class Companion {
       this.replans++; this.lastProgress = 0;
       if (!this.path) {
         if (this.task) { this.fail(); return; }
-        this.catchUp(w); return;
+        this.speed=0;this.anim='idle';return;
       }
     }
     const next = this.path[0];
@@ -205,23 +221,23 @@ export class Companion {
     if (gd < this.lastProgress - .3 || this.lastProgress === 0) { this.lastProgress = gd; this.stuck = 0; }
     else if ((this.stuck += dt) > 3) {
       this.stuck = 0; this.lastProgress = 0; this.path = null;
-      if (this.mode === 'follow' || this.mode === 'come') this.catchUp(w); else this.fail();
+      if (this.mode === 'follow' || this.mode === 'come') {if(dist(this,P)>RINGO.catchUp)this.catchUp(w);else{this.speed=0;this.anim='idle';}} else this.fail();
     }
   }
   // Stranded: reappear near the player where the camera is not looking (or right beside them if nowhere is hidden).
   catchUp(w) {
     const P = w.player, v = w.viewer, cand = [];
-    for (const r of [3, 4.5, 6]) for (let k = 0; k < 12; k++) {
+    for (const r of [3, 4.5, 6, 6.5]) for (let k = 0; k < 12; k++) {
       const a = k / 12 * Math.PI * 2, x = P.x + Math.cos(a) * r, y = P.y + Math.sin(a) * r;
       if (!w.nav.walkable(x, y)) continue;
       const hidden = v ? (x - v.x) * v.dirX + (y - v.y) * v.dirY < 0 : true;
       cand.push({x, y, score: (hidden ? 0 : 100) + r});
     }
     cand.sort((a, b) => a.score - b.score);
-    const p = cand[0] || w.nav.nearestWalkable(P.x, P.y, 8) || P;
+    const p=cand.find(c=>c.score<100);if(!p){this.speed=0;this.anim='sit';return false;}
     this.x = p.x; this.y = p.y; this.path = null; this.stuck = 0; this.lastProgress = 0;
     if (this.mode === 'come') this.mode = 'follow';
-    this.emit('caughtUp', {hidden: !!cand[0] && cand[0].score < 100});
+    this.emit('caughtUp', {hidden:true});return true;
   }
 }
 
@@ -258,6 +274,7 @@ export class Missions {
   }
   // Ringo events drive the white-hot mission; returns lines to show the player.
   onCompanion(ev) {
+    if(ev.target?.missionClue)return []; // clue only, never advance the independent token mission
     const out = [], spots = this.data.spots, m = this.data.missions.whitehot;
     if (ev.type === 'scouted' && this.wh.stage === 'scout' && dist(ev.target, spots.scout_point) < 6) {
       this.wh.stage = 'fetch'; this.wh.clue = true; this.save(); out.push(...m.lines.clue);

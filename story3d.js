@@ -316,14 +316,27 @@ export function createStory(api){
     if(retreat)return;
     if(!enemy){let p=null;for(const radius of [2.6,3.5,1.8]){for(let i=0;i<12;i++){const a=t.site.heading+i*Math.PI/6,x=t.x+Math.cos(a)*radius,y=t.y+Math.sin(a)*radius;if(openGround(x,y)&&Math.hypot(x-ctx.x,y-ctx.y)>1.4){p={x,y};break;}}if(p)break;}
       if(!p)return;
-      const model=makeActor((CAST[q.actor]?.look||28)+story.state.work,q.actor==='rival'?'rival':null);model.name='story-scripted-opponent';root.add(model);enemy={...p,z:groundAt(p.x,p.y),model,heading:0};enemyAttack=1.2;
+      const model=makeActor((CAST[q.actor]?.look||28)+story.state.work,q.actor==='rival'?'rival':null);model.name='story-scripted-opponent';root.add(model);enemy={...p,z:groundAt(p.x,p.y),model,heading:0,id:'rival:'+key+':'+story.state.work,ringoHold:0,ringoStun:0};enemyAttack=1.2;
     }
     const e=enemy,dx=ctx.x-e.x,dy=ctx.y-e.y,d=Math.hypot(dx,dy);e.heading=Math.atan2(dy,dx);let speed=0;
-    if(d>1.05&&d<9){const step=Math.min(d-1.05,dt*1.55),nx=e.x+dx/d*step,ny=e.y+dy/d*step;if(openGround(nx,ny)&&Math.hypot(nx-t.x,ny-t.y)<12){e.x=nx;e.y=ny;speed=step/Math.max(.001,dt);}}
+    const distracted=e.ringoHold>0||e.ringoStun>0;e.ringoHold=Math.max(0,e.ringoHold-dt);e.ringoStun=Math.max(0,e.ringoStun-dt);
+    if(!distracted&&d>1.05&&d<9){const step=Math.min(d-1.05,dt*1.55),nx=e.x+dx/d*step,ny=e.y+dy/d*step;if(openGround(nx,ny)&&Math.hypot(nx-t.x,ny-t.y)<12){e.x=nx;e.y=ny;speed=step/Math.max(.001,dt);}}
     e.z=groundAt(e.x,e.y);e.model.position.copy(V(e.x,e.y,e.z));e.model.rotation.y=e.heading-Math.PI/2;e.model.userData.anim?.update(dt,{speed,heading:e.heading,grounded:true,vz:0});
-    enemyAttack-=dt;if(d<1.55&&enemyAttack<=0){enemyAttack=2.1;e.model.userData.anim?.play?.('Punch_Jab',.45);api.encounterHurt?.(5);}
+    enemyAttack-=dt;if(!distracted&&d<1.55&&enemyAttack<=0){enemyAttack=2.1;e.model.userData.anim?.play?.('Punch_Jab',.45);api.encounterHurt?.(5);}
   }
   function activeFight(){const ctx=player(),t=target();return enabled&&story.stage?.type==='fight'&&!!t&&canReach(ctx,t,18);}
+  function companionTarget(){
+    const e=enemy,ctx=player();if(!e||!activeFight()||ctx.driving||story.state.failed||story.stage?.actor!=='rival')return null;
+    const head=e.model.getObjectByName('Head'),face=head?.getWorldPosition?.(new THREE.Vector3()),faceZ=Number.isFinite(face?.y)&&face.y-e.z>1.2&&face.y-e.z<2.1?face.y:e.z+1.62;
+    return {id:e.id,kind:'scripted-rival',adult:true,x:e.x,y:e.y,z:e.z,faceZ,stunned:e.ringoStun};
+  }
+  function holdForRingo(id){if(companionTarget()?.id!==id)return false;enemy.ringoHold=Math.max(enemy.ringoHold,.85);enemyAttack=Math.max(enemyAttack,1.2);return true;}
+  function stunRival(id){
+    if(companionTarget()?.id!==id)return false;
+    enemy.ringoStun=2.4;enemyAttack=Math.max(enemyAttack,2.8);
+    const clips=enemy.model.userData.pedRig?.clips||{};enemy.model.userData.anim?.play?.(clips.Hit_Head?'Hit_Head':'Hit_Chest',.65);
+    return true; // no enemy damage, reward, mission step or knockout here
+  }
   function attack(){
     if(!activeFight())return false;
     const ctx=player(),e=enemy;if(!e||ctx.driving)return true;
@@ -356,5 +369,5 @@ export function createStory(api){
     return '<b>'+esc(story.mission.title)+'</b> · '+(t?.interiorEntrance?'Enter '+esc(plan()?.layout.label||'mission room'):esc(q.text))+(q.type==='work'?' ('+story.state.work+'/'+q.count+')':'')+(q.limit?' · '+clock(q.limit-story.state.elapsed):'')+(q.type==='fight'?' · '+story.state.work+'/'+q.count+' cleared · Unarmed attack (J)':near&&q.type!=='drive'?' · <kbd>E</kbd> '+(t?.interiorEntrance?'enter':'interact'):'')+(q.type==='drive'&&!ctx.driving?' · Drive to marker (vehicle shown cyan on map)':q.type==='drive'&&story.state.vehicle&&ctx.kind!==story.state.vehicle?' · Required: '+esc(story.state.vehicle):'');
   }
   function drawMap(g,toScreen){social.drawMap(g,toScreen);if(!enabled||story.state.failed||story.finished||indoor())return;const t=story.stage?target():nextTarget();if(!t)return;const [x,y]=toScreen([t.x,t.y]);g.save();g.beginPath();g.moveTo(x,y-7);g.lineTo(x+7,y);g.lineTo(x,y+7);g.lineTo(x-7,y);g.closePath();g.fillStyle='#f2c46d';g.strokeStyle='#322710';g.lineWidth=2;g.fill();g.stroke();g.restore();}
-  return {story,cinematic,enable,tick,interact,hud,drawMap,open,close,route,target,advanceWork,workPose,attack,setInteriorRoot,get interiorPlan(){return plan();}, get fighting(){return activeFight();}, get companion(){const m=story.mission,s=story.state;return enabled&&canonical&&s.active&&m?.id>=2&&!(m.id===2&&s.step<1)?'nico':null;}, get encounter(){return enemy?{x:enemy.x,y:enemy.y,z:enemy.z}:null;},get working(){return !!workAction;},get enabled(){return enabled;},get phoneOpen(){return !phone.hidden;},get phone(){return phone;},save:()=>{if(enabled)story.save();}};
+  return {story,cinematic,enable,tick,interact,hud,drawMap,open,close,route,target,advanceWork,workPose,attack,holdForRingo,stunRival,get companionTarget(){return companionTarget();},setInteriorRoot,get interiorPlan(){return plan();}, get fighting(){return activeFight();}, get companion(){const m=story.mission,s=story.state;return enabled&&canonical&&s.active&&m?.id>=2&&!(m.id===2&&s.step<1)?'nico':null;}, get encounter(){return enemy?{x:enemy.x,y:enemy.y,z:enemy.z}:null;},get working(){return !!workAction;},get enabled(){return enabled;},get phoneOpen(){return !phone.hidden;},get phone(){return phone;},save:()=>{if(enabled)story.save();}};
 }

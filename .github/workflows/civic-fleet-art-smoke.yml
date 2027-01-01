@@ -1,0 +1,53 @@
+name: Actual hand-authored civic fleet art
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+concurrency:
+  group: roc-civic-art-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  actual-browser:
+    if: github.head_ref == 'dot/civic-fleet-handcrafted'
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [matched-art, actual-street]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: |
+          python -m pip install playwright
+          if ! command -v google-chrome && ! command -v chromium; then
+            python -m playwright install chromium
+          fi
+      - name: Overlay exact candidate runtime onto complete published map
+        run: |
+          mkdir -p work
+          git clone --single-branch --branch gh-pages --depth 1 https://github.com/cdoherty21/ROC_Bottom.git work/live
+          git -C work/live fetch --depth=1 origin 566ffa484138edbf174a5183c1ed1ce5dc649ded
+          git -C work/live checkout --detach 566ffa484138edbf174a5183c1ed1ce5dc649ded
+          python qa/stage_published_runtime.py
+      - name: Actual previous/new matched renderer and physical support
+        if: matrix.suite == 'matched-art'
+        run: python qa/check_civic_fleet_art.py work/main-fixture civic-fleet-art-output
+      - name: Actual natural school bus movement, stopping, door and public worker activity
+        if: matrix.suite == 'actual-street'
+        run: python qa/check_city_service_polish.py work/main-fixture civic-fleet-art-output
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: civic-fleet-art-${{ matrix.suite }}
+          path: civic-fleet-art-output
+          retention-days: 1
+          if-no-files-found: ignore
