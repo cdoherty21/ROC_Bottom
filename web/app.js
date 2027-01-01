@@ -72,7 +72,7 @@ async function init() {
       const [ox, oy, c, s, wx, wy, wz] = M, x = X+wx, y = Y+wy, z = Z+wz; ps.push(ox+z*c+(x)*-s*1, oy+z*s+x*c, y); ns.push(C*c-A*s, C*s+A*c, B);
       const k = role[r]; let col = k === 0 ? paint : k === 5 ? (r === 'head' ? [225, 228, 226] : [150, 16, 20]) : r === 'plate' ? [214, 206, 176] : k === 2 ? [10, 12, 12] : [to(g.color[j*3]), to(g.color[j*3+1]), to(g.color[j*3+2])]; cs.push(col[0], col[1], col[2], k*32); } };
     const memo = {}, once = (k, f) => memo[k] ??= f();
-    for (const c of meta.cars) { const d = c.x < 50 ? 1 : 0, a = c.deg*Math.PI/180, M = [c.x, c.y, Math.cos(a), Math.sin(a)], car = once(c.body+d, () => buildCar(c.body, {detail: d})), paint = [c.paint >> 16, c.paint >> 8 & 255, c.paint & 255];
+    for (const c of meta.cars) { const d = c.x < 50 ? 1 : 0, a = c.deg*Math.PI/180, M = [c.x, c.y, Math.cos(a), Math.sin(a)], car = once(c.body+d, () => buildCar(c.body, {detail: d, photoAppearance: false})), paint = [c.paint >> 16, c.paint >> 8 & 255, c.paint & 255];
       for (const r in car.groups) if (r in role) put(car.groups[r], r, paint, [...M, 0, 0, 0]);
       const wh = once('w'+c.body+c.wheel+d, () => buildWheel(c.body, {detail: d, style: c.wheel})); for (const w of car.wheels) for (const r in wh) put(wh[r], r, paint, [...M, w.x, w.y, w.z], w.s < 0); }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(ps, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(ns, 3)); geo.setAttribute('col', new THREE.BufferAttribute(new Uint8Array(cs), 4, true));
