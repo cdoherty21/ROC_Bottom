@@ -62,3 +62,15 @@ const second={...lanePoint(a,curve.startS-.1,0,along),id:'car2',kind:'sedan',e:a
 queue.cars=[first,second];
 queue.update(.1,{...ctx,carPathAllowed:()=>true});
 assert.equal(first.turning,true);assert.notEqual(second.turning,true);assert.ok(second.s<=curve.startS);
+
+// A hidden feeder's real connected outgoing road can enter view even if
+// its current edge ending is still outside the camera. Pure ranking; no
+// NPC is inserted in the view or moved to an unconnected road.
+const feederGraph=roadGraph([road('feeder-a',[[-65,0],[0,0]]),road('feeder-b',[[0,0],[0,65]])]);
+const ft=new Traffic(feederGraph,{maxCars:4,maxPeds:0,seed:3,regional:true});
+const fe=feederGraph.edges.find(e=>e.road==='feeder-a'),fs={e:fe,s:50,laneIndex:0,p:lanePoint(fe,50,0,along)};
+const fc={player:{x:0,y:20},viewer:{x:0,y:1},hidden:(x,y)=>x<-1||y<8,carPathAllowed:()=>true,obstacles:[]};
+assert.ok(ft.carFeederScore(fs,fc.player,fc)>0,'connected continuation reveals safe traffic');
+assert.equal(ft.carFeederScore(fs,fc.player,{...fc,carPathAllowed:()=>false}),0);
+assert.equal(ft.pickCarSpot(fc.player,{...fc,hidden:()=>false}),null,'never spawn in view');
+console.log('Connected lane feeder ranking respects hidden spawn and validated continuation.');

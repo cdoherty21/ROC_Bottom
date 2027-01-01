@@ -845,9 +845,12 @@ export class Traffic {
       const front=ctx.viewer?(ctx.viewer.x*(p.x-P.x)+ctx.viewer.y*(p.y-P.y))/d:0;
       // Prefer a real approach which soon enters the view, not an actor
       // placed in sight. If no such continuation exists, retain ordinary trips.
-      const ahead=along(e,Math.min(e.len,s+13),p.side);
-      const arrives=!ctx.hidden(ahead.x,ahead.y)&&ctx.sidewalk?.(ahead.x,ahead.y)===true&&
-        !ctx.blocked?.(ahead.x,ahead.y);
+      let arrives=false;
+      for(const advance of [6,12,18]){const q=along(e,Math.min(e.len,s+advance),p.side);if(ctx.hidden(q.x,q.y)||ctx.sidewalk?.(q.x,q.y)!==true||ctx.blocked?.(q.x,q.y))continue;
+        // Require paved support at each intermediate offset, not a straight
+        // chord across yards or a step into an unverified market interior.
+        let clear=true;for(let k=2;k<advance;k+=2){const mid=along(e,Math.min(e.len,s+k),p.side);if(ctx.sidewalk?.(mid.x,mid.y)!==true||ctx.blocked?.(mid.x,mid.y)){clear=false;break;}}
+        if(clear){arrives=true;break;}}
       const score=local.activity+Math.max(0,approach)*.8+Math.max(-.25,front)*.4+(e.walkway?.4:0)-Math.abs(d-30)/80+(arrives?2.4:0);
       if(!best||score>best.score)best={e,s,p,score};
     }
@@ -876,18 +879,62 @@ export class Traffic {
     return !this.cars.some(c => Math.hypot(c.x - p.x, c.y - p.y) < spacing)
       && !(ctx.obstacles || []).some(o => Math.hypot(o.x - p.x, o.y - p.y) < 5 + (o.r || 0));
   }
+  // Sample the real connected lane ahead, including the most natural single
+  // continuation at a nearby intersection. This is a spawn ranking only;
+  // the same AI subsequently chooses and drives its own actual legal route.
+  carFeederScore(slot,P,ctx) {
+    if(!this.regional||!ctx.viewer)return 0;
+    const {e,s,laneIndex}=slot,remaining=e.len-s;
+    let next=null,best=-Infinity;
+    if(remaining<43){
+      const incoming=bearingIn(e);
+      for(const q of e.to.out){
+        if(q.to===e.from||q.len<4)continue;
+        const turn=Math.cos(along(q,0).heading-incoming),score=turn+((q.name&&q.name===e.name)?.8:0);
+        if(score>best){best=score;next=q;}
+      }
+    }
+    let rank=0;
+    for(const [distance,bonus] of [[12,1],[26,.92],[42,.72]]){
+      const q=distance<=remaining?lanePoint(e,s+distance,laneFor(e,laneIndex),along):next?lanePoint(next,Math.min(next.len,distance-remaining),laneFor(next,laneIndex),along):null;
+      if(!q||Math.hypot(q.x-P.x,q.y-P.y)>100||ctx.hidden(q.x,q.y))continue;
+      if(ctx.carPathAllowed?.(q.x,q.y,q.heading,false)===false)continue;
+      rank=Math.max(rank,bonus);
+    }
+    return rank;
+  }
   pickCarSpot(P, ctx) {
     const {slots, weight} = this.localCarDemand(P);
-    let fallback=null;
-    for (let k = 0; k < 10 && weight; k++) {
-      const slot = weightedPick(slots, weight, this.carRand), d = Math.hypot(slot.p.x - P.x, slot.p.y - P.y);
-      if(d <= (this.regional?30:45) || d >= (this.regional?119:200) || !this.carSpawnClear(slot.p,ctx))continue;
-      if(!this.regional)return slot;
-      fallback ||= slot;
-      const ahead=lanePoint(slot.e,Math.min(slot.e.len,slot.s+25),laneFor(slot.e,slot.laneIndex),along);
-      if(!ctx.hidden(ahead.x,ahead.y))return slot;
+    if(!weight)return null;
+    if(!this.regional||!ctx.viewer){
+      for(let k=0;k<10;k++){const slot=weightedPick(slots,weight,this.carRand),d=Math.hypot(slot.p.x-P.x,slot.p.y-P.y);if(d>(this.regional?30:45)&&d<(this.regional?119:200)&&this.carSpawnClear(slot.p,ctx))return slot;}
+      return null;
     }
-    return fallback;
+    const view=ctx.viewer,angle=Math.round(Math.atan2(view.y,view.x)*12/Math.PI),key=this.carLocal.key+':'+angle;
+    if(this.feederCache?.slots!==slots||this.feederCache?.key!==key){
+      // Cheap view-cone prefilter. Do not run visibility/ground tests over
+      // every local road on every frame; those remain bounded per arrival.
+      const candidates=slots.filter(({p})=>{
+        const dx=p.x-P.x,dy=p.y-P.y,d=Math.hypot(dx,dy);if(d<31||d>118)return false;
+        const ax=dx+Math.cos(p.heading)*30,ay=dy+Math.sin(p.heading)*30,forward=ax*view.x+ay*view.y,lateral=Math.abs(ax*view.y-ay*view.x);
+        return forward>2&&forward<105&&lateral<forward*1.12+12;
+      });
+      this.feederCache={slots,key,candidates,weight:candidates.reduce((n,q)=>n+q.weight,0)};
+    }
+    const feed=this.feederCache;let fallback=null,bestSlot=null,bestScore=-Infinity;
+    for(let k=0;k<16;k++){
+      const useFeed=k<10&&feed.weight>0,slot=weightedPick(useFeed?feed.candidates:slots,useFeed?feed.weight:weight,this.carRand);
+      if(!slot)continue;const {p}=slot,d=Math.hypot(p.x-P.x,p.y-P.y);
+      if(d<=30||d>=119||!this.carSpawnClear(p,ctx))continue;
+      // A whole ordinary body (including a long pickup) must begin hidden;
+      // this never deliberately fills the view using invisible teleportation.
+      if(![-3.2,3.2].every(v=>ctx.hidden(p.x+Math.cos(p.heading)*v,p.y+Math.sin(p.heading)*v)))continue;
+      fallback ||=slot;
+      const score=this.carFeederScore(slot,P,ctx)*2.7-Math.abs(d-47)/100;
+      if(score>bestScore){bestScore=score;bestSlot=slot;}
+      if(bestScore>2.5)break;
+    }
+    return bestSlot||fallback;
   }
   // Service arrivals use a bounded shortlist of the same public-road slots,
   // rather than hoping a regular AADT-weighted arterial arrival is suitable.
@@ -1045,7 +1092,8 @@ export class Traffic {
   pedestrianPersona(ctx={}) {
     if(!Number.isFinite(ctx.hour))return personaFor(this.rand());
     const h=((ctx.hour%24)+24)%24,rush=h>=7&&h<10||h>=16&&h<18.7,lunch=h>=11&&h<15;
-    const weights=[['commuter',rush?8:lunch?3:4],['stroller',ctx.rain?1:lunch?5:2],['phone',2],['talker',ctx.rain?1:lunch?4:2],['jogger',h>=6&&h<9?2:1]];
+    const evening=h>=17.5&&h<21&&!ctx.rain&&(this.localLife?.commerce??0)>.15;
+    const weights=[['commuter',rush?8:lunch||evening?3:4],['stroller',ctx.rain?1:lunch||evening?5:2],['phone',2],['talker',ctx.rain?1:lunch||evening?4:2],['jogger',h>=6&&h<9?2:evening?.65:1]];
     let n=this.rand()*weights.reduce((sum,[,w])=>sum+w,0);
     for(const [k,w] of weights){n-=w;if(n<0)return k;}return 'commuter';
   }
@@ -1319,7 +1367,7 @@ export class Traffic {
       }
       const pedestrian=this.person({id:'ped'+this.nextId++,e,s,state:'walk',flee:0,look:Math.floor(this.rand()*128),...p},ctx);
       if(visitPoint&&this.peds.filter(q=>q.visit).length<2){
-        pedestrian.visit={shop:destination.id,...visitPoint,phase:'approach',routine:destination.routine,left:visitDwell(destination,pedestrian,ctx.rain),timeout:Math.hypot(p.x-visitPoint.x,p.y-visitPoint.y)/.8+6};
+        pedestrian.visit={shop:destination.id,...visitPoint,phase:'approach',routine:destination.routine,left:visitDwell(destination,pedestrian,ctx.rain,ctx.hour),timeout:Math.hypot(p.x-visitPoint.x,p.y-visitPoint.y)/.8+6};
         pedestrian.visitBack=this.t+35;
       }
       this.peds.push(pedestrian);
