@@ -366,7 +366,7 @@ export function createStoryInteriorArt(T,layout){
       const blanket=new T.PlaneGeometry(W*.955,D*.70,15,18).rotateX(-Math.PI/2),ba=blanket.attributes.position;
       for(let j=0;j<ba.count;j++){
         const x=ba.getX(j),z=ba.getZ(j),edge=Math.abs(x)/(W*.4775),hem=Math.abs(z)/(D*.35);
-        const fold=.007*Math.sin(x*22+z*4)+.004*Math.cos(z*17-x*3),drape=.045*Math.max(0,(edge-.79)/.21)**2+.015*Math.max(0,(hem-.86)/.14)**2;
+        const fold=.007*Math.sin(x*22+z*4)+.004*Math.cos(z*17-x*3),drape=.025*Math.max(0,(edge-.79)/.21)**2+.005*Math.max(0,(hem-.86)/.14)**2;
         ba.setY(j,fold-drape);
       }
       blanket.computeVertexNormals();const quilt=new T.Mesh(blanket,mat('fabric'));quilt.position.set(X,Y+.84*H,Z+front*.13*D);quilt.receiveShadow=true;group.add(quilt);

@@ -278,9 +278,9 @@ function shot(plan,list,index,room=null){
   }
   if(style==='establish')return {at:V(.1,1.52,room?3.1:4.75),look:V(0,1.18,-.15),fov:43};
   const p=person.pos,seat=person.pose==='seated',head=seat?1.26:1.61;
-  if(seat&&plan.art==='loss')return {at:V(0,1.72,-.52),look:V(0,1.34,1.02),fov:46};
+  if(seat&&plan.art==='loss')return {at:V(0,1.46,-.52),look:V(0,1.14,1.02),fov:43};
   if(seat)return {at:V(p.x+(person.id==='connor'?.75:-.75),head+.10,p.z-1.25),look:V(p.x,head-.035,p.z),fov:40};
-  if(plan.set==='home'&&list.length===2&&style==='medium-close')return {at:V(0,1.57,2.16),look:V(0,1.31,0),fov:43};
+  if(plan.set==='home'&&list.length===2&&style==='medium-close'&&index===0)return {at:V(0,1.57,2.16),look:V(0,1.31,0),fov:43};
   if(style==='over-shoulder'&&other!==person){const dx=p.x-other.pos.x;
     // Near shoulder is offset to remain readable, never clips the lens.
     return {at:V(other.pos.x-Math.sign(dx)*.25,head+.08,other.pos.z+1.34),look:V(p.x,head-.06,p.z),fov:43};}
