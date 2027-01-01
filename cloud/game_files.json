@@ -17,6 +17,7 @@
   "/drive_hud.mjs": "drive_hud.mjs",
   "/flight_core.mjs": "flight_core.mjs",
   "/aircraft_core.mjs": "aircraft_core.mjs",
+  "/aircraft_art.mjs": "aircraft_art.mjs",
   "/aircraft3d.js": "aircraft3d.js",
   "/wheel_contact3d.js": "wheel_contact3d.js",
   "/airport_core.mjs": "airport_core.mjs",
@@ -30,6 +31,7 @@
   "/outdoor_challenge_core.mjs": "outdoor_challenge_core.mjs",
   "/outdoor_activity.mjs": "outdoor_activity.mjs",
   "/boat_practice.mjs": "boat_practice.mjs",
+  "/watercraft_art.mjs": "watercraft_art.mjs",
   "/boat_activity.mjs": "boat_activity.mjs",
   "/camera_rig.js": "camera_rig.js",
   "/car3d.js": "car3d.js",
@@ -515,6 +517,8 @@
   "/models/cast/wardrobe/female_casualsuit01-normal.jpg": "models/cast/wardrobe/female_casualsuit01-normal.jpg",
   "/models/cast/wardrobe/shoes04-normal.jpg": "models/cast/wardrobe/shoes04-normal.jpg",
   "/models/cast/wardrobe/male_casualsuit06-diffuse.jpg": "models/cast/wardrobe/male_casualsuit06-diffuse.jpg",
+  "/road_verge_core.mjs": "road_verge_core.mjs",
+  "/road_verge3d.js": "road_verge3d.js",
   "/ringo3d.js": "ringo3d.js",
   "/ringo_assist.mjs": "ringo_assist.mjs"
 }

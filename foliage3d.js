@@ -5,45 +5,98 @@ import {grassBudget,grassSample,natureBudget,natureSample,natureKind} from '/veg
 import {waterAt} from '/water3d.js';
 
 export const FOLIAGE_TIME={value:0};
-export const turfScan={value:null};
-export function setGrassScan(texture){turfScan.value=texture;}
-// World-space scan grain breaks up the smooth colour on the LiDAR ground,
-// without painting it over mapped asphalt or replacing the per-tile shade map.
-export function groundGrass(m){
-  if(!turfScan.value)return;
+const neutralTurf=new THREE.DataTexture(new Uint8Array([128,128,128,255]),1,1);neutralTurf.needsUpdate=true;
+export const turfScan={value:neutralTurf};const turfReady={value:0},turfMaterials=new WeakSet();
+export function setGrassScan(texture){turfScan.value=texture;turfReady.value=1;}
+// One existing photographic scan, nonperiodic world-space pigment and
+// gentle scale variation. Install before async scan arrival so already
+// streamed tiles receive the same material without rebuilding terrain.
+export function groundGrass(m,{mapped=false,legacyCrop=false}={}){
+  if(turfMaterials.has(m))return;turfMaterials.add(m);
   const previous=m.onBeforeCompile,key=m.customProgramCacheKey();
   m.onBeforeCompile=(s,r)=>{
     previous?.call(m,s,r);
-    s.uniforms.rocTurfScan=turfScan;s.uniforms.rocTurfSnow=SNOW;
+    s.uniforms.rocTurfScan=turfScan;s.uniforms.rocTurfSnow=SNOW;s.uniforms.rocTurfReady=turfReady;
     s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vTurfWorld;').replace('#include <begin_vertex>','#include <begin_vertex>\nvTurfWorld=(modelMatrix*vec4(position,1.)).xz;');
-    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vTurfWorld; uniform sampler2D rocTurfScan; uniform float rocTurfSnow;').replace('#include <color_fragment>',`#include <color_fragment>
-      vec3 turf=texture2D(rocTurfScan,vTurfWorld*.5).rgb;
+    s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
+      varying vec2 vTurfWorld;uniform sampler2D rocTurfScan;uniform float rocTurfSnow,rocTurfReady;
+      float turfHash(vec2 p){vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+      float turfNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(turfHash(i),turfHash(i+vec2(1.,0.)),f.x),mix(turfHash(i+vec2(0.,1.)),turfHash(i+1.),f.x),f.y);}
+      vec3 turfSample(vec2 p){vec2 drift=vec2(turfNoise(p*.13+13.),turfNoise(p*.12+42.))-.5;return texture2D(rocTurfScan,p*.5+drift*.58).rgb;}
+      vec3 turfPigment(vec2 p){float life=turfNoise(p*.15)*.62+turfNoise(p*.71+30.)*.38;return mix(vec3(1.12,.92,.67),vec3(.88,1.07,.94),smoothstep(.13,.84,life));}
+      `);
+    if(mapped){
+      // Skip the regular map lookup: use one warped world-space source sample
+      // at the same physical scale, then local pigmentation.
+      s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',`#ifdef USE_MAP
+        vec2 turfUV=rocTurfReady>.5?vTurfWorld*.5+(vec2(turfNoise(vTurfWorld*.13+13.),turfNoise(vTurfWorld*.12+42.))-.5)*.58:vMapUv;
+        #define vMapUv turfUV
+        #endif
+        #include <map_fragment>
+        #ifdef USE_MAP
+        #undef vMapUv
+        #endif
+        diffuseColor.rgb*=mix(vec3(1.),turfPigment(vTurfWorld),rocTurfReady*(1.-rocTurfSnow));`);
+    }else s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+      if(rocTurfReady>.5){vec3 turf=${legacyCrop?'texture2D(rocTurfScan,vTurfWorld*.5).rgb':'turfSample(vTurfWorld)'};
       vec3 detail=clamp(turf/vec3(.194,.212,.061),vec3(.48),vec3(1.65));
-      diffuseColor.rgb*=mix(vec3(1.),detail,.64*(1.-rocTurfSnow));`);
-  };m.customProgramCacheKey=()=>key+'|turf-scan-v1';m.needsUpdate=true;
+      diffuseColor.rgb*=mix(vec3(1.),detail${legacyCrop?'':'*turfPigment(vTurfWorld)'},${legacyCrop?'.64':'.84'}*(1.-rocTurfSnow));}`);
+  };m.customProgramCacheKey=()=>key+'|turf-scan-v2'+mapped+legacyCrop;m.needsUpdate=true;
 }
 const areas=new Set();
-export function registerTurf(group,bounds,polygons,sample,{natureOnly=false}={}){
-  if(polygons.length)areas.add({group,bounds,polygons,sample,natureOnly});
+export function registerTurf(group,bounds,polygons,sample,{natureOnly=false,verge=false}={}){
+  if(polygons.length)areas.add({group,bounds,polygons,sample,natureOnly,verge});
 }
-// 6 asymmetric bent blades, shared across the entire local pool. Gradients
-// darken roots and lighten tips; instanced colour spans fresh and dry greens.
+// A single tiny original alpha atlas contains irregular overlapping blades
+// rather than six isolated needles. Three bent crossing cards (12 triangles)
+// give each stable instance denser grass at the same near-camera budget.
+// No additional scene pass, texture download, collider or shadow caster.
+let turfBladeAtlas;
+function bladeAtlas(){
+  if(turfBladeAtlas)return turfBladeAtlas;
+  const width=256,height=128,pixels=new Uint8Array(width*height*4);
+  let seed=80637;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+  for(let i=0;i<28;i++){
+    const x=14+rand()*228,root=4+rand()*8,h=35+rand()*91,w=1.2+rand()*3.7,lean=(rand()-.5)*48,shade=210+rand()*45;
+    // Bottom-up RGBA raster (same UV orientation as the bent blade cards).
+    // Original antialiased silhouettes are generated without a DOM or image
+    // download, including in the real Three.js Node runtime regression.
+    for(let y=Math.floor(root);y<Math.min(height,Math.ceil(root+h));y++){
+      const t=Math.max(0,Math.min(1,(y+.5-root)/h)),center=x+lean*(.25*t+.75*t*t),half=w*.5*Math.pow(1-t,.65);
+      const left=center-half,right=center+half,tip=Math.min(1,(1-t)*18),tone=shade*(.84+.16*t);
+      for(let X=Math.max(0,Math.floor(left));X<Math.min(width,Math.ceil(right));X++){
+        const coverage=Math.max(0,Math.min(X+1,right)-Math.max(X,left))*tip;if(coverage<=0)continue;
+        const k=(y*width+X)*4,old=pixels[k+3]/255,alpha=coverage+old*(1-coverage);
+        const rgb=[tone,Math.min(255,tone+6),tone*(.87+.05*t)];
+        for(let c=0;c<3;c++)pixels[k+c]=Math.round((rgb[c]*coverage+pixels[k+c]*old*(1-coverage))/Math.max(alpha,1e-6));
+        pixels[k+3]=Math.round(alpha*255);
+      }
+    }
+  }
+  const t=new THREE.DataTexture(pixels,width,height,THREE.RGBAFormat,THREE.UnsignedByteType);t.colorSpace=THREE.SRGBColorSpace;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.generateMipmaps=true;t.anisotropy=2;t.needsUpdate=true;
+  turfBladeAtlas=t;return t;
+}
 function tuft(){
-  const p=[],c=[],i=[];const blade=(a,w,h,lean,off)=>{
-    const x=Math.cos(a),z=Math.sin(a),n=-z,q=x,k=p.length/3;
-    const base=[off*x,0,off*z],mid=[base[0]+x*lean*.32,h*.59,base[2]+z*lean*.32],tip=[base[0]+x*lean,h,base[2]+z*lean];
-    for(const [pt,r] of [[base,w],[mid,w*.56]])for(const s of [-1,1])p.push(pt[0]+n*r*s,pt[1],pt[2]+q*r*s);
-    p.push(...tip);for(const k of [.68,.70,.88,.92,1.04])c.push(k,k,k);
-    i.push(k,k+1,k+2,k+1,k+3,k+2,k+2,k+3,k+4);
-  };
-  for(let k=0;k<6;k++)blade(k*2.39996,.012+(k%3)*.003,.68+(k%4)*.105,.10+(k%3)*.14,.022+(k%3)*.026);
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('color',new THREE.Float32BufferAttribute(c,3));g.setIndex(i);g.computeVertexNormals();const normals=g.attributes.normal;for(let n=0;n<normals.count;n++){const x=normals.getX(n)*.38,z=normals.getZ(n)*.38,y=.925;normals.setXYZ(n,x,y,z);}g.computeBoundingSphere();return g;
+  const p=[],c=[],i=[],uv=[];
+  for(let k=0;k<3;k++){
+    const a=k*Math.PI/3+.13*k,x=Math.cos(a),z=Math.sin(a),nx=-z,nz=x,b=p.length/3,w=.22+k*.035,lean=.045+k*.036;
+    for(const [y,r,v,shade] of [[0,w,0,.85],[.52,w*.94,.52,.97],[1,w*.81,1,1.04]]){
+      for(const sign of [-1,1]){
+        p.push(nx*r*sign+x*lean*y*y,y,nz*r*sign+z*lean*y*y);
+        c.push(shade,shade,shade);uv.push(sign<0?0:1,v);
+      }
+    }
+    i.push(b,b+1,b+2,b+1,b+3,b+2,b+2,b+3,b+4,b+3,b+5,b+4);
+  }
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('color',new THREE.Float32BufferAttribute(c,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(i);g.computeVertexNormals();
+  const normals=g.attributes.normal;for(let n=0;n<normals.count;n++)normals.setXYZ(n,normals.getX(n)*.29,.96,normals.getZ(n)*.29);
+  g.computeBoundingSphere();return g;
 }
 let pool,lastX=Infinity,lastY=Infinity,last=0,lastSeason=null;
-const fresh=new THREE.Color(0x84a44e), autumn=new THREE.Color(0xb5a16b);
+const fresh=new THREE.Color(0x829957), autumn=new THREE.Color(0x9f935d),dryGrass=new THREE.Color(0x99945c);
 const mat=new THREE.Matrix4(),pos=new THREE.Vector3(),quat=new THREE.Quaternion(),axis=new THREE.Vector3(0,1,0),scale=new THREE.Vector3(),col=new THREE.Color();
 function makePool(scene,low){
-  const geometry=tuft(),material=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.93,side:THREE.DoubleSide});
+  const geometry=tuft(),material=new THREE.MeshStandardMaterial({color:0xffffff,map:bladeAtlas(),alphaTest:.28,vertexColors:true,roughness:.94,side:THREE.DoubleSide});
   // Grass is tiny. Do not pay for separate grass shadow maps; baked root
   // gradients and existing terrain shading provide contact.
   material.onBeforeCompile=s=>{
@@ -54,7 +107,7 @@ function makePool(scene,low){
       float gust=sin(rocGrassTime*1.9+dot(loc,vec2(.35,.21)))+.35*sin(rocGrassTime*3.2+loc.x*.8);
       transformed.xz+=vec2(.08,.045)*gust*position.y*position.y*(1.+rocGrassWet*.5);`);
   };
-  material.customProgramCacheKey=()=> 'roc-grass-blades-v1';
+  material.customProgramCacheKey=()=> 'roc-grass-blades-v2-dense';
   coat(material,'grass',low);
   const m=new THREE.InstancedMesh(geometry,material,grassBudget(low)); m.count=0;m.frustumCulled=false;m.receiveShadow=!low;m.castShadow=false;m.name='near turf blades'; scene.add(m);return m;
 }
@@ -155,15 +208,17 @@ export function tickGrass(scene,camera,{low,dt,season,enabled=true}){
   const active=[...areas].filter(a=>a.group.parent&&x+range>a.bounds[0]&&x-range<a.bounds[2]&&y+range>a.bounds[1]&&y-range<a.bounds[3]&&a.polygons.some(b=>x+range>b[0]&&x-range<b[2]&&y+range>b[1]&&y-range<b[3]));
   for(const a of active){
     if(a.natureOnly)continue;
-    const [x0,y0,x1,y1]=a.bounds;
-    for(let i=Math.floor(Math.max(x-range,x0)/cell);i<=Math.ceil(Math.min(x+range,x1)/cell);i++)for(let j=Math.floor(Math.max(y-range,y0)/cell);j<=Math.ceil(Math.min(y+range,y1)/cell);j++){
+    const [x0,y0,x1,y1]=a.bounds,seen=a.verge?new Set():null;
+    const boxes=a.verge?a.polygons.filter(b=>x+range>b[0]&&x-range<b[2]&&y+range>b[1]&&y-range<b[3]):[a.bounds];
+    for(const box of boxes)for(let i=Math.floor(Math.max(x-range,x0,box[0])/cell);i<=Math.ceil(Math.min(x+range,x1,box[2])/cell);i++)for(let j=Math.floor(Math.max(y-range,y0,box[1])/cell);j<=Math.ceil(Math.min(y+range,y1,box[3])/cell);j++){
+      if(seen){const key=i+':'+j;if(seen.has(key))continue;seen.add(key);}
       const s=grassSample(i,j,cell);if(!s||s.x<x0||s.x>=x1||s.y<y0||s.y>=y1)continue;
       const d=Math.hypot(s.x-x,s.y-y);if(d>=range)continue;
       const ground=a.sample(s.x,s.y);
-      if(Number.isFinite(ground))candidates.push({...s,d,ground});
+      if(Number.isFinite(ground))candidates.push({...s,d,ground,verge:a.verge});
     }
   }
-  tickNature(scene,active,x,y,range,season||'summer',low);
+  tickNature(scene,active.filter(a=>!a.verge),x,y,range,season||'summer',low);
   if(!candidates.length){if(pool)pool.count=0;return;}
   if(!pool)pool=makePool(scene,low);
   candidates.sort((a,b)=>a.d-b.d);
@@ -171,9 +226,9 @@ export function tickGrass(scene,camera,{low,dt,season,enabled=true}){
   for(const t of selected){
     // Grass fades into its underlying photographic texture at the outer band.
     const fade=Math.max(.12,Math.min(1,(fadeRange-t.d)/2));
-    const h=t.height*fade;pos.set(t.x,t.ground-.008,-t.y);quat.setFromAxisAngle(axis,t.angle);scale.set(t.spread*.70,h,t.spread*.70);
+    const h=t.height*fade*(t.verge?1.10:.88);pos.set(t.x,t.ground-.008,-t.y);quat.setFromAxisAngle(axis,t.angle);scale.set(t.spread*.85,h,t.spread*.85);
     mat.compose(pos,quat,scale);pool.setMatrixAt(n,mat);
-    col.setHex(0x9d9d5b).lerp(fresh,t.hue);
+    col.copy(dryGrass).lerp(fresh,t.hue);if(t.verge)col.lerp(autumn,.08*(1-t.hue));
     if(season==='fall')col.lerp(autumn,.35);
     pool.setColorAt(n,col);n++;
   }
