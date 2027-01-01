@@ -12,6 +12,16 @@ for(const [type,,x,y,h,reg] of C.PARKED){
  assert.ok((x-a.x)*Math.cos(h)+(y-a.y)*Math.sin(h)>7.5&&a.pushback&&a.health===100,reg+' has clear pushback space');
 }
 // Every compatible gate/airframe must have clear low-speed pushback space.
+// Boarding deletes the AI aircraft immediately, not one simulation tick later:
+{
+  const t=C.createTraffic(A), p=t.planes.find(p=>p.state==='parked');
+  assert.ok(p,'a parked AI aircraft exists');
+  t.remove(p);
+  assert.equal(p.state,'gone');
+  assert.equal(p.gone,true,'removed aircraft cannot still collide with the boarder');
+  t.step(.5,12);
+  assert.ok(!t.planes.includes(p),'deferred traffic bookkeeping cleans the removed aircraft');
+}
 const gateTraffic=C.createTraffic(A);
 let gateCases=0;
 for(const stand of A.stands.filter(s=>s.kind==='gate')){
