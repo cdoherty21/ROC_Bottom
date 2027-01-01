@@ -54,22 +54,26 @@ export function registerTurf(group,bounds,polygons,sample,{natureOnly=false,verg
 let turfBladeAtlas;
 function bladeAtlas(){
   if(turfBladeAtlas)return turfBladeAtlas;
-  const cv=document.createElement('canvas');cv.width=256;cv.height=128;const g=cv.getContext('2d');
+  const width=256,height=128,pixels=new Uint8Array(width*height*4);
   let seed=80637;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
   for(let i=0;i<28;i++){
-    const x=14+rand()*228,root=123-rand()*8,h=35+rand()*91,w=1.2+rand()*3.7,lean=(rand()-.5)*48;
-    const tip=x+lean,mx=x+lean*.34,my=root-h*.57,topy=root-h;
-    const shade=Math.round(169+rand()*81);
-    const color=g.createLinearGradient(x,root,tip,topy);
-    color.addColorStop(0,`rgb(${Math.round(shade*.75)},${Math.round(shade*.84)},${Math.round(shade*.69)})`);
-    color.addColorStop(.55,`rgb(${shade},${Math.min(255,shade+6)},${Math.round(shade*.92)})`);
-    color.addColorStop(1,`rgb(${Math.min(255,shade+8)},${Math.min(255,shade+10)},${Math.round(shade*.87)})`);
-    g.fillStyle=color;g.beginPath();g.moveTo(x-w*.5,root);
-    g.quadraticCurveTo(mx-w*.38,my,tip,topy);
-    g.quadraticCurveTo(mx+w*.55,my,x+w*.5,root);g.closePath();g.fill();
-    if(i%6===0){g.strokeStyle='rgba(225,230,195,.25)';g.lineWidth=.5;g.beginPath();g.moveTo(x,root-2);g.quadraticCurveTo(mx,my,tip,topy+2);g.stroke();}
+    const x=14+rand()*228,root=4+rand()*8,h=35+rand()*91,w=1.2+rand()*3.7,lean=(rand()-.5)*48,shade=169+rand()*81;
+    // Bottom-up RGBA raster (same UV orientation as the bent blade cards).
+    // Original antialiased silhouettes are generated without a DOM or image
+    // download, including in the real Three.js Node runtime regression.
+    for(let y=Math.floor(root);y<Math.min(height,Math.ceil(root+h));y++){
+      const t=Math.max(0,Math.min(1,(y+.5-root)/h)),center=x+lean*(.25*t+.75*t*t),half=w*.5*Math.pow(1-t,.65);
+      const left=center-half,right=center+half,tip=Math.min(1,(1-t)*18),tone=shade*(.76+.24*t);
+      for(let X=Math.max(0,Math.floor(left));X<Math.min(width,Math.ceil(right));X++){
+        const coverage=Math.max(0,Math.min(X+1,right)-Math.max(X,left))*tip;if(coverage<=0)continue;
+        const k=(y*width+X)*4,old=pixels[k+3]/255,alpha=coverage+old*(1-coverage);
+        const rgb=[tone,Math.min(255,tone+6),tone*(.87+.05*t)];
+        for(let c=0;c<3;c++)pixels[k+c]=Math.round((rgb[c]*coverage+pixels[k+c]*old*(1-coverage))/Math.max(alpha,1e-6));
+        pixels[k+3]=Math.round(alpha*255);
+      }
+    }
   }
-  const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.generateMipmaps=true;t.anisotropy=2;
+  const t=new THREE.DataTexture(pixels,width,height,THREE.RGBAFormat,THREE.UnsignedByteType);t.colorSpace=THREE.SRGBColorSpace;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.generateMipmaps=true;t.anisotropy=2;t.needsUpdate=true;
   turfBladeAtlas=t;return t;
 }
 function tuft(){
