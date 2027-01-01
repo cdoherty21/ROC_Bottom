@@ -59,6 +59,7 @@ jobs:
       - run: node tests/test_ringo_art.mjs
       - run: node tests/test_gameplay.mjs
       - run: node tests/test_character_rig.mjs
+      - run: node tests/test_human_motion_flow.mjs
       - run: node tests/test_cast_face.mjs
       - run: node tests/test_human_cast.mjs
       - run: node tests/test_reference_wardrobe.mjs

@@ -280,7 +280,7 @@ export function createStory(api){
     return true;
   }
   function workPose(){if(!workAction)return null;const p=Math.min(1,workAction.t/1.15),w=Math.sin(p*Math.PI),t=workAction.target;
-    return {reach:w,pull:w*.35,bend:w*.74,seat:0,step:0,door:0,handle:t.item?V(t.item.x,-t.item.z,t.item.y+.55):V(t.x,t.y,groundAt(t.x,t.y)+.40)};}
+    return {workProgress:p,reach:w,pull:w*.35,bend:w*.74,seat:0,step:0,door:0,handle:t.item?V(t.item.x,-t.item.z,t.item.y+.55):V(t.x,t.y,groundAt(t.x,t.y)+.40)};}
   function visuals(dt){
     const ctx=player(),t=target(),stage=story.stage;
     const visible=enabled&&!!stage&&!!t&&loaded(t.x,t.y)&&Math.hypot(ctx.x-t.x,ctx.y-t.y)<160;

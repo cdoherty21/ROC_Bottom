@@ -95,6 +95,46 @@ export function gaitCyclesPerSecond(speed,weights,durations,stockScale=0){
   // across animation-band boundaries. Limit runaway playback at low speed.
   return Math.min(2.6,Math.max(0,speed*weight/total));
 }
+// Time-scaled envelopes use the requested wall-clock duration, not the
+// source clip duration. Equal duration, compressed gestures, and stretched
+// hit reactions all begin/end at zero and remain in [0,1].
+const smooth01=t=>(t=clamp(t,0,1),t*t*(3-2*t));
+export function shotEnvelope(elapsed,duration){
+  const d=Math.max(.1,Number.isFinite(duration)?duration:.1),t=clamp(elapsed,0,d);
+  return {phase:t/d,weight:Math.min(smooth01(t/Math.min(.085,d*.28)),smooth01((d-t)/Math.min(.14,d*.35))),done:t>=d-1e-9};
+}
+// During very slow turns/settling the collider remains authoritative. Real
+// contacts alternate in world coordinates: one foot supports the body while
+// the other steps to the rotated stance. No full forward-walk cycle in place.
+export class PivotFootwork{
+  constructor(){this.reset();}
+  reset(){this.feet=null;this.step=null;this.previous=null;this.lead=0;this.active=false;}
+  update(dt,{feet,speed,turnRate=0}){
+    if(!feet||feet.length!==2||feet.some(f=>!Number.isFinite(f.x)||!Number.isFinite(f.z)||!Number.isFinite(f.h))||speed>.65){this.reset();return null;}
+    const d=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+    if(this.previous&&(d(feet[0],this.previous[0])>.4||d(feet[1],this.previous[1])>.4)){this.reset();}
+    const turning=Math.abs(turnRate)>.28, prior=this.previous;this.previous=feet.map(f=>({...f}));
+    if(!this.feet){
+      if(!turning||!prior)return null;
+      this.active=true;this.feet=prior.map((f,i)=>Math.abs(f.h-feet[i].h)<.10?{...f}:{...feet[i]});
+    }
+    if(this.feet.some((f,i)=>Math.abs(f.h-feet[i].h)>.10||d(f,feet[i])>.34)){this.reset();return null;}
+    const elapsed=Math.max(0,Math.min(.1,dt));
+    if(!this.step){
+      const errors=this.feet.map((f,i)=>d(f,feet[i])),choice=errors[0]>errors[1]+.025?0:errors[1]>errors[0]+.025?1:this.lead;
+      if(errors[choice]>.036||!turning&&errors[1-choice]>.023){const i=errors[choice]>.023?choice:1-choice;this.step={i,from:{...this.feet[i]},t:0};this.lead=1-i;}
+      else if(!turning&&Math.max(...errors)<.027){this.reset();return null;}
+    }
+    let lift=[0,0];
+    if(this.step){
+      const a=this.step,i=a.i;a.t+=elapsed;const p=clamp(a.t/.22,0,1),u=smooth01(p);
+      this.feet[i]={x:a.from.x+(feet[i].x-a.from.x)*u,z:a.from.z+(feet[i].z-a.from.z)*u,h:feet[i].h};
+      lift[i]=Math.sin(Math.PI*p)*.05;
+      if(p>=1){this.feet[i]={...feet[i]};this.step=null;}
+    }
+    return this.feet.map((p,i)=>{let dx=p.x-feet[i].x,dz=p.z-feet[i].z,n=Math.hypot(dx,dz);if(n>.16){dx*=.16/n;dz*=.16/n;}return {dx,dz,lift:lift[i],support:lift[i]<.001};});
+  }
+}
 // Body pitch is visual only. Clamp acceleration to avoid launch/stop lurches.
 export function naturalBodyPitch(accel,speed){
   return clamp(accel*.008,-.055,.07)*clamp(speed/.8,0,1);

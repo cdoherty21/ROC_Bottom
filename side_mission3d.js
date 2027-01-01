@@ -85,7 +85,7 @@ export function createSideMissions(api){
   if(w.t>=.85){work=null;complete(ctx,w.target);}
   return true;
  }
- function workPose(){if(!work)return null;const p=Math.min(1,work.t/.85),w=Math.sin(Math.PI*p),t=work.target;return {reach:w,pull:w*.3,bend:w*.6,seat:0,step:0,door:0,handle:V(t.x,t.y,t.z+.35)}}
+ function workPose(){if(!work)return null;const p=Math.min(1,work.t/.85),w=Math.sin(Math.PI*p),t=work.target;return {workProgress:p,reach:w,pull:w*.3,bend:w*.6,seat:0,step:0,door:0,handle:V(t.x,t.y,t.z+.35)}}
  function showActor(id,t,dt,ctx){
   if(!id||!t||!makeActor){if(actor)actor.visible=false;return}
   if(actorId!==id){if(actor){group.remove(actor);actor.traverse(x=>x.skeleton?.dispose());}actor=makeActor(63+SIDE_MISSIONS.findIndex(m=>m.id===id));actorId=id;if(actor){actor.name='side-contact-'+id;group.add(actor);}}
