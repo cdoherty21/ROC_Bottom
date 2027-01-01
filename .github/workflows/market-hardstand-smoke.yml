@@ -1,0 +1,53 @@
+name: Actual Public Market hardstand pilot
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+concurrency:
+  group: roc-market-pilot-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  market-browser:
+    if: github.head_ref == 'dot/public-market-hardstand'
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [before, after]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: |
+          python -m pip install playwright
+          if ! command -v google-chrome && ! command -v chromium; then
+            python -m playwright install chromium
+          fi
+      - run: node tests/test_market_hardstand.mjs
+      - name: Overlay exact candidate on reviewed published map
+        run: |
+          mkdir -p work
+          git clone --single-branch --branch gh-pages --depth 1 https://github.com/cdoherty21/ROC_Bottom.git work/live
+          git -C work/live fetch --depth=1 origin 4ea0b7e83982d81a501d004e3d6b464b7698d8f8
+          git -C work/live checkout --detach 4ea0b7e83982d81a501d004e3d6b464b7698d8f8
+          python qa/stage_published_runtime.py
+          if [ "${{ matrix.mode }}" = before ]; then
+            printf 'export const applyMarketHardstand=(id,streets)=>streets;export const marketRoutineStops=()=>[];\n' > work/main-fixture/market_hardstand.js
+          fi
+      - name: Actual browser walk and pedestrian activity
+        run: python qa/check_market_hardstand.py work/main-fixture market-qa-output ${{ matrix.mode }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: market-pilot-${{ matrix.mode }}
+          path: market-qa-output
+          retention-days: 1
+          if-no-files-found: ignore

@@ -63,6 +63,7 @@ import {treeTrunkRadius,inferredLandscapeTree,landscapeTreeGround} from '/vegeta
 import {mergedPoints, observedAt, candidates as signalCandidates} from '/street_asset_core.mjs';
 import {regionalPoleCandidates, ordinaryRoadType} from '/regional_poles.mjs';
 import {groundCover,groundSquare} from '/groundcover3d.js';
+import {applyMarketHardstand} from '/market_hardstand.mjs';
 import {registerTurf,tickGrass,setGrassScan,groundGrass} from '/foliage3d.js';
 import {registerCrops,unregisterCrops,tickCrops,cropGroundMaterial,cropStats,setCropsEnabled} from '/crop3d.js';
 import {turfNeedsConform} from '/vegetation_core.mjs';
@@ -1364,7 +1365,7 @@ function buildChunk(id, features, d, streets) {
   let grassAreas=[],bikePaint=null;
   if (streets) {
     const parking = new Builder(), bike = new Builder(), grass = new Builder();
-    const plaza = new Builder();
+    const plaza = new Builder(), marketBrick=new Builder(), marketStone=new Builder();
     const builders = {parking, sidewalk:walks, road:roads, white, yellow, bike, grass, plaza, crosswalk:white};
     const lift = {parking:.12, sidewalk:.28, road:.16, white:.19, yellow:.19, bike:.18, grass:.07, plaza:.04, crosswalk:.195};
     const roadRings = streets.filter(s => s.kind === 'road').map(s => s.rings.map(r => r.map(([x, y]) => [x + x0, y + y0])));
@@ -1434,11 +1435,11 @@ function buildChunk(id, features, d, streets) {
           const m=[(a[0]+b[0])/2,(a[1]+b[1])/2]; draw(a,m,c); draw(m,b,c); return;
         }
         if((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])<0) [b,c]=[c,b];
-        const xyz=pt=>V(...pt,meshHeight(...pt)+(surface.lift??lift[surface.kind])), uv=pt=>paved?flagUV(pt[0],pt[1],turn):pt.map(v=>v/(surface.kind==='grass'?2:4));
+        const xyz=pt=>V(...pt,meshHeight(...pt)+(surface.lift??lift[surface.kind])), uv=pt=>surface.marketSurface==='brick'?flagUV(pt[0],pt[1],turn).map(v=>v*2.5):paved?flagUV(pt[0],pt[1],turn):pt.map(v=>v/(surface.kind==='grass'?2:4));
         // On steep terrain, intersect the pavement with the very same diagonal
         // terrain mesh; otherwise thin road triangles cut into the grassy bank.
         let pieces=[[a,b,c]];
-        if(terrain&&['road','sidewalk','parking','white','yellow','bike','crosswalk'].includes(surface.kind)){
+        if(terrain&&(['road','sidewalk','parking','white','yellow','bike','crosswalk'].includes(surface.kind)||surface.marketSurface)){
           const heights=[a,b,c].map(pt=>meshHeight(...pt)),grid=terrain.grid*terrain.meshStep;
           if(Math.max(...heights)-Math.min(...heights)>.32||terrainNeedsSeamConform(terrain,[a,b,c]))pieces=conformTerrainTriangle([a,b,c],x0,y0,grid,terrain);
         }else if(terrain&&surface.kind==='grass'&&(turfNeedsConform([a,b,c],meshHeight,surface.lift??lift.grass)||terrainNeedsSeamConform(terrain,[a,b,c]))){
@@ -1446,7 +1447,8 @@ function buildChunk(id, features, d, streets) {
           // gorge bank, exposing dark facets. Split only risky grass triangles.
           pieces=conformTerrainTriangle([a,b,c],x0,y0,terrain.grid*terrain.meshStep,terrain);
         }
-        for(const [p,q,r] of pieces)builders[surface.kind]?.tri(xyz(p),xyz(q),xyz(r),up,uv(p),uv(q),uv(r));
+        const builder=surface.marketSurface==='brick'?marketBrick:surface.marketSurface==='stone'?marketStone:builders[surface.kind];
+        for(const [p,q,r] of pieces)builder?.tri(xyz(p),xyz(q),xyz(r),up,uv(p),uv(q),uv(r));
       };
       for(const tri of triangles) draw(...tri.map(i=>pts[i]));
     }
@@ -1541,6 +1543,8 @@ function buildChunk(id, features, d, streets) {
       }
     }
     roadDetailLayers.push({mesh:support(live(add(parking.geometry(),made(ROAD,'lot'),false,true,true),ROAD),'parking'),kind:'parking'}); bikePaint=bike.geometry(); support(live(add(grass.geometry(),made(GRASS,'lawn'),false,true,true),GRASS),'grass'); support(add(plaza.geometry(),PLAZA,false,true,true),'plaza');
+    if(marketBrick.p.length)support(add(marketBrick.geometry(),paverMaterial(),false,true,true),'plaza');
+    if(marketStone.p.length)support(add(marketStone.geometry(),PLAZA,false,true,true),'plaza');
   } else for (const f of features) {
     if(f.kind!=='road') continue;
     const tags=f.tags||{}, hw=tags.highway;
@@ -2449,7 +2453,7 @@ function buildChunk(id, features, d, streets) {
   renderer.shadowMap.needsUpdate = true;
   coatScene(group,LOW,true);
   const collisionCells=spatialCells(colliders,b=>b.box,16,.4);
-  const surfaceCells=streets?spatialCells(streets.filter(s=>['sidewalk','road','parking'].includes(s.kind)),s=>bbox(s.rings[0])):null;
+  const surfaceCells=streets?spatialCells(streets.filter(s=>['sidewalk','road','parking'].includes(s.kind)||s.marketSurface),s=>bbox(s.rings[0])):null;
   return {group, colliders, collisionCells, surfaceCells, supportLayers, disposables,lampReceivers, detail: !!d.data && !d.data.coarseTerrain, coarseTerrain: !!d.data?.coarseTerrain, photo: !!d.texture, exported: exportedIds.size, scans:d.game?.scans?.length||0, reviewed:(d.reviewed||[]).filter(Boolean).length, handMatched};
 }
 
@@ -2507,6 +2511,7 @@ function syncChunks() {
       }
       const evidence=applyNeighborhoodEvidence(id,data.streets,d.data?.trees,data.features);
       if(evidence.streets!==data.streets)data.streets=evidence.streets;
+      data.streets=applyMarketHardstand(id,data.streets,data.features);
       if(d.data&&evidence.trees!==d.data.trees)d.data={...d.data,trees:evidence.trees};
       if (data.streets && !data.streets.some(s => s.forecourt)) data.streets.push(...photorealPaving(id));
       for (const f of photorealUnmapped(id)) if (!data.features.some(q => q.id === f.id)) data.features.push(f);
@@ -2856,17 +2861,18 @@ function groundSurfaceAt(x,y,kindOnly=false){
   const rendered=renderedSupport(built)?.height(x,y);
   if(!kindOnly&&rendered)return FLIGHT?Math.max(rendered.z,h+FLIGHT.lift(x,y)):rendered.z;
   const surfaces=built?.surfaceCells?cellItems(built.surfaceCells,...local):stream.cache.get(id)?.streets||[];
-  let lift=0,hole=false;
+  let lift=0,hole=false,marketLift=0;
   for(const surface of surfaces){
-    if(!['sidewalk','road','parking'].includes(surface.kind))continue;
+    if(!['sidewalk','road','parking'].includes(surface.kind)&&!surface.marketSurface)continue;
     const [outer,...holes]=surface.rings;
     if(!insideRing(...local,outer))continue;
-    if(!holes.some(r=>insideRing(...local,r))) lift=Math.max(lift,surface.kind==='sidewalk'?.28:surface.kind==='road'?.16:.12);
+    if(!holes.some(r=>insideRing(...local,r))){if(surface.marketSurface)marketLift=Math.max(marketLift,surface.lift);else lift=Math.max(lift,surface.kind==='sidewalk'?.28:surface.kind==='road'?.16:.12);}
     else if(surface.kind==='sidewalk') hole=true; // a lawn set in paving (drawn at .25; buildings in holes have their own collision)
   }
   // Pedestrian paths use the actual renderer's walk polygons, not estimated road
   // widths. No pavement layer yet means unknown, rather than a negative observation.
-  if(kindOnly) { const kind=rendered?.kind; return lift>=.28?'sidewalk':lift>0?'vehicle':kind==='sidewalk'||kind==='curb'||kind==='plaza'?'sidewalk':kind==='road'||kind==='parking'?'vehicle':hole?'other':(stream.cache.get(id)?.streets?.length?'other':null); }
+  if(kindOnly) { const kind=rendered?.kind; return lift>=.28?'sidewalk':lift>0?'vehicle':marketLift>0||kind==='sidewalk'||kind==='curb'||kind==='plaza'?'sidewalk':kind==='road'||kind==='parking'?'vehicle':hole?'other':(stream.cache.get(id)?.streets?.length?'other':null); }
+  lift=Math.max(lift,marketLift);
   if(hole&&lift===0) lift=.25;
   const surfaceZ=h+lift;
   return FLIGHT?Math.max(surfaceZ,h+FLIGHT.lift(x,y)):surfaceZ;
