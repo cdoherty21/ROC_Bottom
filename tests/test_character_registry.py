@@ -91,7 +91,8 @@ class CharacterRegistry(unittest.TestCase):
     def test_motion_order_rejected(self):
         d = self.candidate()
         motion = d["characters"][0]["motion"]
-        motion["walkMps"] = motion["jogMps"]  # Always violate the strict ordering, regardless of tuned speeds.
+        # Keep both values inside their schema ranges while violating the strict order.
+        motion["walkMps"] = motion["jogMps"] = 2.0
         self.assertIn("walk < jog < sprint", " ".join(self.errors(d)))
 
     def test_inverted_blink_rejected(self):
