@@ -107,6 +107,7 @@
   "/tire_fx_core.mjs": "tire_fx_core.mjs",
   "/open_world.js": "open_world.js",
   "/highway_visual_core.mjs": "highway_visual_core.mjs",
+  "/highway_traffic.mjs": "highway_traffic.mjs",
   "/highway_visuals3d.js": "highway_visuals3d.js",
   "/collectibles3d.js": "collectibles3d.js",
   "/collectibles_core.mjs": "collectibles_core.mjs",

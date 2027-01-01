@@ -10,4 +10,8 @@ Owner brief, January 1, 2027. 1 unit = 1 metre. Code: `highway_visual_core.mjs` 
 
 Sidewalks and kerbs that the older street data put beside expressways are not drawn. Trees do not stand on the shoulders. Posts, trusses, girders, lights and plates are instanced.
 
-Open: banked bridge decks (ramp decks are level across), walls where LiDAR shows a slope but a real wall is vertical, sign lettering is a standard sans (no Highway Gothic font in the repository), the I-590 north lane sign at the split has no clear spot for its legs, highway traffic.
+**Traffic** (`highway_traffic.mjs`, tests/test_highway_traffic.mjs): cars keep the mapped limit (55, 45 or 40 mph; advisory speeds on ramps), follow at about a second and a quarter, slow for bends, pass, and merge nearest first into the outer lane. They take only exits that lead to more expressway. Up to 18 cars on Low, 34 otherwise, fewer at night; numbers are not counts. City cars (`roadLimit` in gameplay.js) keep each street's posted limit, or a typical one where no sign is mapped (30 mph in the city).
+
+**Banking:** `deckBank` in road_grade_core.mjs tilts expressway decks up to 6 % in curves, for the picture and the wheels alike. The slope is a standard value, not measured.
+
+Open: cars briefly overlap at a few busy merges, walls where LiDAR shows a slope but a real wall is vertical, sign lettering is a standard sans (no Highway Gothic font in the repository), the I-590 north lane sign at the split has no clear spot for its legs.

@@ -375,6 +375,13 @@ const controlCells=new Map(),controlKey=(x,y)=>Math.floor(x/64)+':'+Math.floor(y
 for(const p of [...OSM_JUNCTION_CONTROLS,...MAPILLARY_SIGNAL_HEADS.map(p=>({...p,kind:'head'}))]){
  const k=controlKey(p.x,p.y);if(!controlCells.has(k))controlCells.set(k,[]);controlCells.get(k).push(p);
 }
+// The speed cars keep on a street, metres per second: the posted limit where the map has one; otherwise typical limits for its kind
+// (New York's city limit is 30 mph; main roads well outside Rochester run faster). An estimate wherever no sign is mapped.
+export function roadLimit(r) {
+  const t = r.driveTags || {}, kind = String(r.highway || '').replace('_link', ''), posted = parseInt(t.maxspeed), mph = posted > 4 && posted < 70 ? posted : 0, p = r.points?.[0], out = p ? Math.hypot(p[0] + 700, p[1] - 550) : 0, rural = out > 9000;
+  const typical = {primary: rural ? 45 : out > 5500 ? 35 : 30, secondary: rural ? 40 : 30, tertiary: rural ? 35 : 30, unclassified: 30, residential: 27, living_street: 15, service: 11, trunk: 50, motorway: 55}[kind] || 25;
+  return (mph || typical) * .44704 * (/_link$/.test(r.highway) ? .75 : 1);
+}
 export function roadGraph(roads,{controlPoints=[]}={}) {
   const key = ([x, y]) => `${Math.round(x)}:${Math.round(y)}`, nodes = new Map(), edges = [];
   const node = p => { const k = key(p); if (!nodes.has(k)) nodes.set(k, {k, x: p[0], y: p[1], out: [], in: []}); return nodes.get(k); };
@@ -391,7 +398,7 @@ export function roadGraph(roads,{controlPoints=[]}={}) {
     const a = node(r.points[0]), b = node(r.points.at(-1)), pts = r.points;
     const len = pts.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]), 0);
     if (len < 4) continue;
-    const base = {road: r.id, aadt:r.aadt, name: r.name || '', highway: r.highway, speed: ROAD_SPEED[r.highway.replace('_link', '')] || 8, half: ROAD_HALF[r.highway] || 4.5, len, oneway: !!r.oneway, driveTags:r.driveTags};
+    const base = {road: r.id, aadt:r.aadt, name: r.name || '', highway: r.highway, speed: roadLimit(r), classSpeed: ROAD_SPEED[r.highway.replace('_link', '')] || 8, half: ROAD_HALF[r.highway] || 4.5, len, oneway: !!r.oneway, driveTags:r.driveTags};
     const e1 = {...base, id: edges.length, from: a, to: b, pts};
     edges.push(e1); a.out.push(e1); b.in.push(e1);
     if (!r.oneway) { const e2 = {...base, id: edges.length, from: b, to: a, pts: pts.slice().reverse(),reversed:true}; edges.push(e2); b.out.push(e2); a.in.push(e2); }
@@ -942,7 +949,7 @@ export class Traffic {
   pickServiceSpot(P,ctx){
     if(!this.regional||this.cars.filter(c=>c.service).length>=2)return null;
     const active=this.cars.map(c=>c.service),{slots}=this.localCarDemand(P),sites=(this.serviceSites||[]).filter(q=>Math.hypot(q.x-P.x,q.y-P.y)<320);
-    const incident=this.cars.find(c=>!c.bus&&!c.service&&!c.gregJob&&(c.fuelLitres<=0||c.shaken>1.4)&&Math.hypot(c.x-P.x,c.y-P.y)<160);
+    const incident=this.cars.find(c=>!c.bus&&!c.hw&&!c.service&&!c.gregJob&&(c.fuelLitres<=0||c.shaken>1.4)&&Math.hypot(c.x-P.x,c.y-P.y)<160);
     let best=null;
     for(const slot of slots){
       const {p,e,s}=slot,d=Math.hypot(p.x-P.x,p.y-P.y);
@@ -1076,7 +1083,7 @@ export class Traffic {
         const px=ax-P.x,py=ay-P.y,b=(px*dx+py*dy)/L,disc=b*b-(px*px+py*py-R*R);
         if(disc<=0)continue;
         const root=Math.sqrt(disc),span=Math.max(0,Math.min(L,-b+root)-Math.max(0,-b-root));
-        length+=span;majorLength+=span*(e.speed>=11?1:e.speed>=10?.65:0);
+        length+=span;majorLength+=span*(e.classSpeed>=11?1:e.classSpeed>=10?.65:0);
       }
     }
     for(const n of this.g.nodes.values()){
@@ -1246,7 +1253,9 @@ export class Traffic {
     this.events.push({type: 'knocked', id: p.id, x: p.x, y: p.y, strength}); return true;
   }
   // A traffic car hit by the player: stops dead, the driver is shaken, then leans on the horn.
-  bump(c, strength = 5) { c.speed = 0; c.shaken = Math.min(4, 1 + strength * .15); c.wait = 0; this.events.push({type: 'bumped', id: c.id, x: c.x, y: c.y, strength}); }
+  bump(c, strength = 5) { if (this.t < (c.bumpFree || 0)) return; c.bumpFree = this.t + 7; /* shoved again and again it still gets to drive off */
+    if (c.hw) { c.speed *= strength > 9 ? .25 : .75; c.shaken = Math.min(3, strength > 9 ? 2.5 : .4); c.wait = 0; this.events.push({type: 'bumped', id: c.id, x: c.x, y: c.y, strength}); return; } // at highway speed a tap does not stop a car dead
+    c.speed = 0; c.shaken = Math.min(4, 1 + strength * .15); c.wait = 0; this.events.push({type: 'bumped', id: c.id, x: c.x, y: c.y, strength}); }
   nextEdge(e) {
     const out = e.to.out.filter(n => n.to !== e.from || e.to.out.length === 1);
     return out.length ? out[Math.floor(this.rand() * out.length)] : null;
@@ -1270,7 +1279,7 @@ export class Traffic {
       if(ctx.sidewalk)ctx={...ctx,ambientShops:[...(ctx.ambientShops||[]),...this.routineCache.sites]};
     }
     // Spawn out of view, despawn far away: populations stay capped around the player.
-    this.cars = this.cars.filter(c => Math.hypot(c.x - P.x, c.y - P.y) < (c.bus ? 420 : 260));
+    this.cars = this.cars.filter(c => c.hw || Math.hypot(c.x - P.x, c.y - P.y) < (c.bus ? 420 : 260)); // c.hw: expressway cars are run by highway_traffic.mjs
     const dens = ctx.density || {cars: 1, peds: 1};
     const busTarget = dens.cars < .25 ? 0 : dens.cars < .6 ? Math.ceil(this.maxBuses / 2) : this.maxBuses;
     const excessBus = this.buses.length > busTarget && this.buses.find(c => c.state !== 'stop' && Math.hypot(c.x - P.x, c.y - P.y) > 90 && ctx.hidden(c.x, c.y));
@@ -1299,7 +1308,7 @@ export class Traffic {
       park:this.localLife.park,commerce:this.localLife.commerce,homes:this.localLife.homes,rain:ctx.rain}):
       Math.min(this.maxPeds,Math.max(1,Math.round(this.maxPeds*dens.peds*activity)));
     this.populationTarget={cars:maxCars,peds:maxPeds};
-    let carCount = this.cars.reduce((n, c) => n + !c.bus, 0);
+    let carCount = this.cars.reduce((n, c) => n + (!c.bus && !c.hw), 0);
     if(this.regional&&gregSnowActive(ctx)&&ctx.gregDriveAllowed&&carCount<Math.max(1,ctx.carCap??this.maxCars)&&this.t>=(this.gregNext||0)){
       this.gregNext=this.t+15+this.carRand()*23;
       const active=this.cars.filter(c=>c.gregJob),cap=Math.min(2,ctx.gregCap??1);
@@ -1317,7 +1326,7 @@ export class Traffic {
     // Never remove a car the player can see, or remove them all on one frame.
     if ((carCount > maxCars || this.regional&&carCount>=maxCars) && this.maxCars > 0 && this.t >= (this.nextRetire || 0)) {
       this.nextRetire=this.t+.5;
-      const retiring = this.cars.find(c=>!c.bus&&!c.gregJob&&c.service&&!serviceOnDuty(c.service,this.hour,ctx.season,ctx.weather)&&!c.serviceDwell&&Math.hypot(c.x-P.x,c.y-P.y)>65&&ctx.hidden(c.x,c.y))||this.cars.find(c => !c.bus && !c.gregJob && Math.hypot(c.x - P.x, c.y - P.y) > (carCount>maxCars?100:165) && ctx.hidden(c.x, c.y));
+      const retiring = this.cars.find(c=>!c.bus&&!c.gregJob&&c.service&&!serviceOnDuty(c.service,this.hour,ctx.season,ctx.weather)&&!c.serviceDwell&&Math.hypot(c.x-P.x,c.y-P.y)>65&&ctx.hidden(c.x,c.y))||this.cars.find(c => !c.bus && !c.hw && !c.gregJob && Math.hypot(c.x - P.x, c.y - P.y) > (carCount>maxCars?100:165) && ctx.hidden(c.x, c.y));
       if (retiring) { this.cars.splice(this.cars.indexOf(retiring), 1); this.nextRetire = this.t + 1.2; }
     } else if (carCount < maxCars && this.t >= (this.nextCarSpawn || 0)) {
       this.nextCarSpawn = this.t + .35;
@@ -1326,7 +1335,7 @@ export class Traffic {
         const {e, s, p, laneIndex} = spot;
         const serial=this.nextId++,id='car'+serial,service=spot.role||null,kind=service?CITY_SERVICE[service].kind:TRAFFIC_MIX[serial%TRAFFIC_MIX.length];
         this.cars.push({id,kind,service,serviceIncident:!!spot.incident,serviceNext:this.t+8,fuelLitres:initialFuel(kind,this.fuelSeed+':'+id),e,s,laneIndex,speed:Math.min(5,e.speed*.5),
-          pace: .85 + this.carRand() * .15, wait: 0, ...p, color: Math.floor(this.carRand() * 20)});
+          pace: .9 + this.carRand() * .2, wait: 0, ...p, color: Math.floor(this.carRand() * 20)});
       }
     }
     this.pedRetireT=Math.max(0,(this.pedRetireT||0)-dt);
@@ -1374,13 +1383,14 @@ export class Traffic {
       }
       this.peds.push(pedestrian);
     }
-    const obstacles = [...ctx.obstacles, ...this.peds.map(p => ({x: p.x, y: p.y, r: .4})), ...this.cars.map(c => ({x: c.x, y: c.y, r: c.bus||c.service==='school' ? 3 : 1.6, id: c.id, heading: c.heading, vehicle: true, bus: c.bus||c.service==='school'}))];
+    const obstacles = [...ctx.obstacles, ...this.peds.map(p => ({x: p.x, y: p.y, r: .4})), ...this.cars.map(c => ({x: c.x, y: c.y, r: c.bus||c.service==='school' ? 3 : 1.6, id: c.id, heading: c.heading, vehicle: true, speed: c.speed, bus: c.bus||c.service==='school'}))];
     // Reserve a mapped junction while a car is physically traversing its
     // connector. Conflicting approaches wait outside the intersection instead
     // of meeting nose-to-nose on mutually blocking curves.
     const turnOwners=new Map();
     for(const c of this.cars)if(c.turning&&c.plan?.curve&&!turnOwners.has(c.e.to.k))turnOwners.set(c.e.to.k,c.id);
     for (const c of this.cars) {
+      if (c.hw) continue;
       if(c.gregJob){
         const j=c.gregJob,prior={...c};
         // If the snow stops, cancel the forward pass and back safely out.
@@ -1400,7 +1410,7 @@ export class Traffic {
       c.kind ||= c.bus?'bus':TRAFFIC_MIX[(Number(String(c.id).replace(/\D/g,''))||0)%TRAFFIC_MIX.length];
       initializeFuel(c,this.fuelSeed+':'+c.id);const beforeSpeed=c.speed;
       const lane=laneFor(c.e,c),remaining=c.e.len-c.s;
-      if((!c.plan&&remaining<Math.max(25,c.speed*2.5))||(c.plan&&!c.plan.curve&&c.plan.next&&this.t>=c.plan.retry)){
+      if((!c.plan&&remaining<Math.max(25,12+c.speed+c.speed*c.speed/5))||(c.plan&&!c.plan.curve&&c.plan.next&&this.t>=c.plan.retry)){
         const preferred=c.plan?.next||(c.bus?this.busEdge(c.e):this.nextCarEdge(c.e));
         // A mapped turn can legitimately be unsuitable for the chosen lane
         // (narrow curb, bike strip, unloaded tile). Prefer a feasible through
@@ -1422,8 +1432,8 @@ export class Traffic {
       const junctionKey=c.e.to.k,owner=turnOwners.get(junctionKey),reserved=!!curve&&!c.turning&&owner!==undefined&&owner!==c.id;
       const holdS=curve?Math.min(curve.startS-.4,c.e.len-(c.e.to.out.reduce((m,o)=>Math.max(m,o.half),0)+1.5)-(c.bus?5:2.2)):c.e.len-1;
       // Look ahead along the lane: stop for anything in a 2.4 m corridor up to 10 m ahead.
-      const ahead = 3 + Math.max(4, c.speed * 1.4), fx = Math.cos(c.heading), fy = Math.sin(c.heading);
-      let block = Infinity;
+      const ahead = 6 + Math.max(4, c.speed * 1.3 + c.speed * c.speed / 5.6), fx = Math.cos(c.heading), fy = Math.sin(c.heading);
+      let block = Infinity, leadSpeed = 0;
       for (const o of obstacles) {
         if (o.id === c.id) continue;
         const dx = o.x - c.x, dy = o.y - c.y, f = dx * fx + dy * fy, side = Math.abs(-dx * fy + dy * fx);
@@ -1432,7 +1442,7 @@ export class Traffic {
         const parallel = (o.vehicle||o.bike) && Math.abs(Math.cos(o.heading - c.heading)) > .85;
         const halfWidth = o.bike?.38:o.bus ? 1.4 : 1.05;
         if (f > 1 && f < ahead + 2.5 && side < (parallel ? 1.1 + halfWidth : 1.2 + (o.r || 0)))
-          block = Math.min(block, f - (o.r || 0));
+          if (f - (o.r || 0) < block) { block = f - (o.r || 0); leadSpeed = o.vehicle || o.bike ? Math.max(0, (o.speed || 0) * Math.cos((o.heading || 0) - c.heading)) : 0; }
       }
       if(curve){
         const aheadS=c.turning?c.turnS:Math.max(0,c.s-curve.startS),pre=c.turning?0:Math.max(0,curve.startS-c.s);
@@ -1445,7 +1455,7 @@ export class Traffic {
             // and conventional headway still stop for genuine conflicts.
             const parallel=(o.vehicle||o.bike)&&Math.abs(Math.cos(o.heading-p.heading))>.85;
             if(parallel&&Math.abs((o.x-p.x)*Math.sin(p.heading)-(o.y-p.y)*Math.cos(p.heading))>1.2+(o.bike?.23:o.bus?.65:.35))continue;
-            block=Math.min(block,pre+d-(o.r||0));
+            if(pre+d-(o.r||0)<block){block=pre+d-(o.r||0);leadSpeed=0;}
           }
         }
       }
@@ -1489,9 +1499,9 @@ export class Traffic {
       }
       const cruise = c.e.speed * (c.pace || 1) * (ctx.rain ? .86 : 1);
       const clearance = (c.bus||c.service==='school' ? 7 : 4) + c.speed * (this.regional ? (ctx.rain ? 1.65 : 1.1) : (ctx.rain ? .75 : .45));
-      let want = c.bus ? Math.min(cruise, c.toStop < 25 ? 4 : 11) : cruise;
+      let want = c.bus ? Math.min(cruise, c.toStop < 30 ? Math.max(4, Math.sqrt(2 * 1.3 * Math.max(0, c.toStop))) : cruise * .93) : cruise;
       if(c.serviceStop){want=Math.min(want,approachSpeed(c.serviceStop.s-c.s,0,3));c.held=true;}
-      if (block < Infinity) want = Math.min(want, Math.max(0, (block - clearance) * 1.2));
+      if (block < Infinity) want = Math.min(want, block > clearance ? Math.sqrt(leadSpeed * leadSpeed + 2 * 2.6 * (block - clearance)) : Math.max(0, leadSpeed + (block - clearance) * .7)); // follow at about a second's distance, close in gently
       if(curve){
         const turnSpeed=curve.maxSpeed*(ctx.rain?.78:1);
         want=Math.min(want,c.turning?turnSpeed:approachSpeed(curve.startS-c.s,turnSpeed,c.bus?2:3));
@@ -1507,9 +1517,9 @@ export class Traffic {
       // full stop at stop signs, then go when the junction is clear (first come, first served).
       const ctl = junction(c.e.to), line = c.e.len - c.s - (c.e.to.out.reduce((m, o) => Math.max(m, o.half), 0) + 1.5) - (c.bus||c.service==='school' ? 5 : 2.2);
       c.held = reserved||!!c.serviceStop;
-      if (!c.turning&&ctl && line > -1 && line < 60) {
+      if (!c.turning&&ctl && line > -1 && line < 110) {
         let stop = false;
-        if (ctl.kind === 'signal') { const st = signalFor(c.e, this.t); stop = st === 'red' || (st === 'yellow' && c.speed * c.speed / 10 < line - 1); }
+        if (ctl.kind === 'signal') { const st = signalFor(c.e, this.t); stop = st === 'red' || (st === 'yellow' && c.speed * c.speed / 7.6 + c.speed * .5 < line); }
         else if (stopsApproach(ctl,c.e)&&!c.stopDone) {
           const yieldOnly=approachControl(ctl,c.e)==='yield';
           const busy = this.cars.some(o => o !== c && o.speed > 1 && Math.hypot(o.x - c.e.to.x, o.y - c.e.to.y) < 13);
@@ -1520,7 +1530,7 @@ export class Traffic {
             if (c.stopWait > .9 && !busy) { c.stopDone = true; stop = false; }
           }
         }
-        if (stop) { want = Math.min(want, Math.sqrt(Math.max(0, 2 * 4.5 * Math.max(0, line)))); c.held = line < 8; }
+        if (stop) { want = Math.min(want, Math.sqrt(Math.max(0, 2 * 2.9 * Math.max(0, line)))); c.held = line < 8; }
       }
       // Emergency vehicles with sirens nearby: pull over to the kerb and stop until they pass.
       const siren = !c.bus && ctx.sirens?.some(sv => Math.hypot(sv.x - c.x, sv.y - c.y) < 32);
@@ -1534,9 +1544,10 @@ export class Traffic {
       const prior={x:c.x,y:c.y,heading:c.heading,s:c.s,e:c.e,stopDone:c.stopDone,stopWait:c.stopWait,turning:c.turning,turnS:c.turnS,plan:c.plan,speed:c.speed};
       // Ordinary drivers accelerate and brake progressively; retain service-
       // brake authority for close obstacles and the existing traffic signal.
-      const desired=Math.min(want,c.e.speed),difference=desired-c.speed;
-      const brake=block<clearance+1||c.held?9:c.bus?4:5;
-      c.speed+=Math.max(-brake*dt,Math.min((c.bus?1.5:2.4)*dt,difference));
+      const desired=Math.min(want,c.e.speed*1.12),difference=desired-c.speed;
+      const pull=c.bus?1.15:c.service?1.5:2.5*(1-.62*Math.min(1,c.speed/Math.max(6,cruise))); // brisk off the line, easing toward cruising speed
+      const brake=block<4+c.speed*.45?8.5:c.bus?3:4.2;
+      c.speed+=Math.max(-brake*dt,Math.min(pull*dt,difference));
       c.wait = c.speed < .2 && !c.held ? c.wait + dt : 0;
       let travel=Math.max(0,c.speed*dt);if(c.serviceStop)travel=Math.min(travel,Math.max(0,c.serviceStop.s-c.s));
       if(curve&&(c.turning||!reserved&&c.pull<=.04&&travel>0&&c.s+travel>=curve.startS)){

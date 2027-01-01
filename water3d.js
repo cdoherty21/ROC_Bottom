@@ -5,7 +5,7 @@
 // a low rumble near the falls. Physics: swimming with buoyancy, drag and river current
 // (strong enough on falling water to carry you over High Falls), walkable bridge decks with
 // railings. Bridge looks keyed in world_water.BRIDGE_LOOKS are approximations from photos.
-import {spanProjection, reachableDeck, bridgeNormal, densifyBridge as densify, BridgeSpatialIndex, levelDeck, joinDecks, insideOtherDeck, railStops} from '/road_grade_core.mjs';
+import {spanProjection, reachableDeck, bridgeNormal, densifyBridge as densify, BridgeSpatialIndex, levelDeck, joinDecks, insideOtherDeck, railStops, deckBank} from '/road_grade_core.mjs';
 import {bridgeVisualJoints} from '/highway_visual_core.mjs';
 import * as THREE from '/vendor/three.module.min.js';
 import {FX} from '/facade_fx.js';
@@ -273,6 +273,7 @@ export function buildBridges(hydro, chunkBox, deckMaterials) {
     const slab = mat(look.deck || '#9d988e', .85); if (!slab.userData.fill) { slab.userData.fill = true; skyFill(slab, .28); }
     // One profile per bridge: the one collision uses (registerBridges), so every chunk draws the same deck.
     const pts = densify(spans.get(b.id)?.pts || b.points, 3), top = [], sides = [], lines = [], windows=[], metal=[], roof=[], joints=[], jointEdges=[];
+    const tilt = deckBank(pts, !!spans.get(b.id)?.bank); pts.forEach((p, i) => { p[4] = tilt[i]; });
     const posts = new Members(), rails = new Members(), truss = new Members(), bents = new Members();
     // A road on steel girders: a 23 cm slab on I-beams 2.4 m apart, about a metre deep (typical for the expressway bridges here; sizes are estimates).
     const girders = b.kind === 'road' && b.style === 'beam' && !look.bare && !look.steel && w > 6 && !b.points.some(p => underArches(p[0], p[1])) && !b.points.some(p => onAqueduct(p[0], p[1])), beams = new Members(), caps = new Members();
@@ -285,8 +286,8 @@ export function buildBridges(hydro, chunkBox, deckMaterials) {
       if (!owns((ax + bx) / 2, (ay + by) / 2)) continue;
       const L = Math.hypot(bx - ax, by - ay) || 1, nx = -(by - ay) / L, ny = (bx - ax) / L;
       const na=bridgeNormal(pts,i-1),nb=bridgeNormal(pts,i);
-      const edge=(p,n,off,dz=0)=>V(p[0]+n[0]*off,p[1]+n[1]*off,p[2]+dz);
-      const c = (x,y,z,sgn,dz=0)=>edge([x,y,z],x===ax&&y===ay?na:nb,half*sgn,dz);
+      const edge=(p,n,off,dz=0)=>V(p[0]+n[0]*off,p[1]+n[1]*off,p[2]+dz+(p[4]||0)*off);
+      const c = (x,y,z,sgn,dz=0)=>edge([x,y,z,0,x===ax&&y===ay?pts[i-1][4]:pts[i][4]],x===ax&&y===ay?na:nb,half*sgn,dz);
       top.push([c(ax, ay, az, 1), c(ax, ay, az, -1), c(bx, by, bz, -1), c(bx, by, bz, 1)]);
       if(skyway){
         // Real mapped building-to-building pedestrian corridor. Its exact glazing/height
@@ -319,7 +320,7 @@ export function buildBridges(hydro, chunkBox, deckMaterials) {
       for (const sgn of [1, -1]) {
         sides.push([c(ax, ay, az, sgn), c(bx, by, bz, sgn), c(bx, by, bz, sgn, -thick), c(ax, ay, az, sgn, -thick)]);
         const r = half - .08;
-        const pa = [ax + nx * r * sgn, az, -(ay + ny * r * sgn)], pb = [bx + nx * r * sgn, bz, -(by + ny * r * sgn)];
+        const pa = [ax + nx * r * sgn, az + tilt[i - 1] * r * sgn, -(ay + ny * r * sgn)], pb = [bx + nx * r * sgn, bz + tilt[i] * r * sgn, -(by + ny * r * sgn)];
         const ox = (ax + bx) / 2 + nx * (half + .9) * sgn, oy = (ay + by) / 2 + ny * (half + .9) * sgn, out = railGround ? railGround(ox, oy) : null;
         if (merged(sgn)) { /* another deck carries on here: the road is one surface */ }
         else if (out !== null && Math.abs(out - (az + bz) / 2) < .55) { /* level ground beside the deck: nothing to fall off */ }
@@ -367,7 +368,7 @@ export function buildBridges(hydro, chunkBox, deckMaterials) {
       if (!owns(px, py) || underArches(px, py) || onAqueduct(px, py)) continue;
       const at = pts.reduce((best, p) => Math.abs(p[3] - s) < Math.abs(best[3] - s) ? p : best, pts[0]);
       const i = Math.max(1, pts.indexOf(at)), [ax, ay] = pts[i - 1], [bx, by] = pts[i], L = Math.hypot(bx - ax, by - ay) || 1;
-      const tx = (bx - ax) / L, ty = (by - ay) / L, nx = -ty, ny = tx, deck = at[2] - thick - (b.style === 'truss_trestle' ? 3.6 : girders ? 1.02 : 0);
+      const tx = (bx - ax) / L, ty = (by - ay) / L, nx = -ty, ny = tx, deck = at[2] - thick - (b.style === 'truss_trestle' ? 3.6 : girders ? 1.02 : 0) - Math.abs(at[4] || 0) * half;
       if (b.style === 'truss_trestle' || b.style === 'trestle') {
         const spread = (deck - ground) / 7, legs = [];
         for (const sn of [1, -1]) for (const st of [1, -1]) {
@@ -439,11 +440,13 @@ export function nearDeck(x, y, margin = 2) {
 }
 // Highest bridge deck under (x, y) reachable from height z (walking onto it, not from far below).
 const spans = new Map(),spanIndex=new BridgeSpatialIndex(); // stable physical bridge profiles + local query index
+// Expressway decks without a cross street name, a hand-made model or an arch: those are the ramps and flyovers that tilt in a curve.
+const banked = b => b.kind === 'road' && b.style === 'beam' && !b.look?.bare && (!b.name || /Expressway|Inner Loop|Outer Loop|Parkway/.test(b.name)) && !b.points.some(p => underArches(p[0], p[1]) || onAqueduct(p[0], p[1]));
 export function registerBridges(hydro) {
  const added=[];
  for(const b of hydro?.bridges||[])if(!spans.has(b.id)){
   const level=b.kind==='road'?levelDeck(b.points):b.points;
-  const sp={half:b.width/2,pts:level,level,kind:b.kind,ids:b.id.split('+'),rail:b.kind==='path'||!!b.look?.rail};
+  const sp={half:b.width/2,pts:level,level,kind:b.kind,ids:b.id.split('+'),rail:b.kind==='path'||!!b.look?.rail,bank:banked(b)};
   spans.set(b.id,sp);spanIndex.add(sp);added.push(sp);
  }
  for(const sp of added)if(sp.kind==='road')for(const end of [0,1]){ // decks that meet in mid-air share one height

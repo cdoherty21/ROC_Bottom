@@ -46,6 +46,17 @@ export function densifyBridge(points,step=3){
  }
  return out;
 }
+// Banking (superelevation) of an expressway deck in a curve, in metres of height per metre to the left: a left turn lowers the left side. Up to 6 %, the most
+// New York State uses where roads ice over; eased in over 30 m and gone at both ends, where the deck meets the next road. Takes densified points.
+export function deckBank(pts,curved=true){
+ const n=pts.length,out=new Array(n).fill(0);if(!curved||n<8)return out;
+ const run=pts.map((p,i)=>p[3]??i*3),total=run[n-1];if(total<36)return out;
+ const at=s=>{let i=1;while(i<n-1&&run[i]<s)i++;const t=(s-run[i-1])/((run[i]-run[i-1])||1);return [pts[i-1][0]+(pts[i][0]-pts[i-1][0])*t,pts[i-1][1]+(pts[i][1]-pts[i-1][1])*t];};
+ for(let i=0;i<n;i++){const s=run[i],a=at(Math.max(0,s-15)),b=at(s),c=at(Math.min(total,s+15)),h1=Math.atan2(b[1]-a[1],b[0]-a[0]),h2=Math.atan2(c[1]-b[1],c[0]-b[0]);if(s<2||s>total-2)continue;
+  const k=Math.atan2(Math.sin(h2-h1),Math.cos(h2-h1))/Math.max(8,(Math.min(total,s+15)-Math.max(0,s-15))/2);out[i]=-Math.sign(k)*Math.min(.06,Math.max(0,Math.abs(k)-.0008)*9);}
+ for(let pass=0;pass<6;pass++){const q=out.slice();for(let i=1;i<n-1;i++)out[i]=(q[i-1]+q[i]*2+q[i+1])/4;}
+ return out.map((e,i)=>e*Math.min(1,run[i]/30,(total-run[i])/30));
+}
 const strips=new WeakMap(), bounds=new WeakMap();
 function spanBounds(sp){
  let box=bounds.get(sp);if(!box){
@@ -57,9 +68,9 @@ function spanBounds(sp){
 const contains=(box,x,y)=>x>=box[0]-1e-7&&x<=box[2]+1e-7&&y>=box[1]-1e-7&&y<=box[3]+1e-7;
 function stripTriangles(sp){
  let mesh=strips.get(sp);if(mesh)return mesh;
- const pts=densifyBridge(sp.pts),edges=pts.map((p,i)=>{
-  const [nx,ny]=bridgeNormal(pts,i),h=sp.half;
-  return [[p[0]+nx*h,p[1]+ny*h,p[2]],[p[0]-nx*h,p[1]-ny*h,p[2]]];
+ const pts=densifyBridge(sp.pts),tilt=deckBank(pts,!!sp.bank),edges=pts.map((p,i)=>{
+  const [nx,ny]=bridgeNormal(pts,i),h=sp.half,e=tilt[i]*h;
+  return [[p[0]+nx*h,p[1]+ny*h,p[2]+e],[p[0]-nx*h,p[1]-ny*h,p[2]-e]];
  });
  const triangles=[];
  function add(a,b,c){

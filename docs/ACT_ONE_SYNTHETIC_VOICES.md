@@ -52,3 +52,38 @@ hash, codec, channels, sample rate and duration. Speech playback is mutually
 exclusive, advances on actual media completion, honors mute/pause/hidden-tab
 state, and falls back to readable captions rather than replaying an older
 actor for a failed new cue. Incomplete banks remain inactive.
+
+## Temporary Connor voice recast and eventual original human cast
+
+Connor selected the original fictional D performance for the browser
+prototype: replace only his existing 121 cue recordings and their validated
+duration/SHA metadata. The three spoken occurrences of DiLeo use the intended
+pronunciation **dih-LAY-oh**, with canonical written subtitles unchanged.
+Retain all stable cue IDs, speaker IDs, URI paths, other unaffected named and
+NPC clips, and automatic runtime flow. D is not the real person's recording
+or a clone. It was produced locally using [MIT-licensed Chatterbox
+Turbo](https://huggingface.co/ResembleAI/chatterbox-turbo/tree/749d1c1a46eb10492095d68fbcf55691ccf137cd),
+with the fixed, original synthetic reference approved in the audition.
+The built-in Perth audio watermark remains on Turbo-generated speech.
+A targeted same-actor Qwen Base pronunciation edit changes the two Connor
+DiLeo mentions and one Pete mention without altering the surrounding canonical
+recordings or other actors. The 0.86 embedding similarity review flag remains:
+D selected as nearest identity in every held-out mission (margin 0.082–0.098);
+the aggregate cross-anchor NPC11 similarity 0.876 is an imperfect acoustic
+classifier warning, not evidence of duplicate files. Human perceptual review
+is still warranted; all 321 named and 144 NPC files are hash-distinct.
+Model weights, synthetic
+reference recordings and embeddings are private authoring dependencies.
+
+For the eventual real cast, record dry original performances from consenting
+performers and preserve commercial-use permissions privately. Prefer 48 kHz,
+24-bit mono source WAVs and natural delivery of the exact canonical cue words.
+Export runtime 24 kHz mono MP3 at 96 kb/s, match approximately 0.10 dialogue
+RMS and peak no higher than 0.8 without pitch or timing alterations. Keep
+the existing cue IDs and URI paths; verify every actual performance and
+update only its measured duration and SHA256 in the cue registry. The
+existing scene director automatically uses those durations. No rewriting
+of missions or cutscenes is necessary; retain source recordings, retakes
+and performer agreements in the private production workspace. Run the
+full named bank decode checks and actual story playback after replacing
+an actor's complete validated cue set.

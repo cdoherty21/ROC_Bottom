@@ -193,7 +193,7 @@ STATIC = {"/studio_viewer.js":("studio_viewer.js","application/javascript; chars
           "/tire_fx3d.js":("tire_fx3d.js","application/javascript; charset=utf-8"),
           "/tire_fx_core.mjs":("tire_fx_core.mjs","application/javascript; charset=utf-8"),
           "/open_world.js":("open_world.js","application/javascript; charset=utf-8"),
-          "/highway_visual_core.mjs":("highway_visual_core.mjs","application/javascript; charset=utf-8"),"/highway_visuals3d.js":("highway_visuals3d.js","application/javascript; charset=utf-8"),
+          "/highway_traffic.mjs":("highway_traffic.mjs","application/javascript; charset=utf-8"),"/highway_visual_core.mjs":("highway_visual_core.mjs","application/javascript; charset=utf-8"),"/highway_visuals3d.js":("highway_visuals3d.js","application/javascript; charset=utf-8"),
           "/collectibles3d.js":("collectibles3d.js","application/javascript; charset=utf-8"),"/collectibles_core.mjs":("collectibles_core.mjs","application/javascript; charset=utf-8"),"/collectibles_data.mjs":("collectibles_data.mjs","application/javascript; charset=utf-8"),
           "/act_one_voice.mjs":("act_one_voice.mjs","application/javascript; charset=utf-8"),
           "/story_interior_core.mjs":("story_interior_core.mjs","application/javascript; charset=utf-8"),
