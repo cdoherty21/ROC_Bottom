@@ -125,7 +125,7 @@ function archetype(seed, kind) {
   const palette = rng(seed * 4099);
   for (const spray of sprays) spray.tone = Math.floor(palette() * 256);
   for (const {p, dir, size, tone} of sprays) {
-    const s = V3().crossVectors(dir, V3(J(1.6), 1, J(1.6))).normalize(), up = V3().crossVectors(s, dir).normalize(), w = size * (hb.airy?.43:hb.evergreen?.40:.52), b = P.length, fold = size * .16;
+    const s = V3().crossVectors(dir, V3(J(1.6), 1, J(1.6))).normalize(), up = V3().crossVectors(s, dir).normalize(), w = size * (hb.airy?.49:hb.evergreen?.40:.63), b = P.length, fold = size * .16;
     for (let j = 0; j <= 2; j++) for (let i = -1; i <= 1; i++) { const f = j / 2; P.push(p.clone().addScaledVector(dir, size * (f - .12)).addScaledVector(s, w * i).addScaledVector(up, (i ? fold : 0)).add(V3(0, -size * .22 * f * f, 0))); U.push([.25 + i * .248, (hb.evergreen?0:.5)+.003+f*.494]); }
     for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { const k = b + j * 3 + i; I.push(k, k + 1, k + 4, k, k + 4, k + 3); }
     // A smaller off-axis spray on every fifth twig disrupts the obvious
@@ -137,10 +137,22 @@ function archetype(seed, kind) {
   // Far: groups of sprays drawn as one clump. Right half of the atlas. The distant version has fewer, larger clumps covering about the same area.
   const clumps = (every, grow) => {
     const Pf = [], Uf = [], If = [], Tf = [], picks = sprays.filter((_, i) => i % every === 0);
-    for (const {p, size, tone} of picks) { Tf.push(tone,tone,tone,tone); const s = V3(J(2), J(.7), J(2)).normalize(), up = V3().crossVectors(s, V3(J(1), J(.5), J(1)).normalize()).normalize(), w = grow * size * (hb.airy?1.01:hb.evergreen?1.05:1.17), b = Pf.length; for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { Pf.push(p.clone().addScaledVector(s, w * i).addScaledVector(up, w * j)); Uf.push([.75 + i * .247, (hb.evergreen?.25:.75)+j*.247]); } If.push(b, b + 1, b + 2, b, b + 2, b + 3); }
+    for (const {p, size, tone} of picks) {
+      Tf.push(tone,tone,tone,tone);
+      // Broadleaf crowns have more depth than almost-horizontal cards.
+      // Rotate each source spray around a distinct azimuth, with a modest
+      // tilt in both axes; keep twig centres and measured instance scales.
+      const origS=V3(J(2),J(.7),J(2)).normalize(),origUp=V3().crossVectors(origS,V3(J(1),J(.5),J(1)).normalize()).normalize();
+      const az=tone*.02454369+seed*.21,tilt=(tone%19-9)*.045;
+      const s=hb.evergreen?origS:V3(Math.cos(az),tilt,Math.sin(az)).normalize();
+      const up=hb.evergreen?origUp:V3().crossVectors(s,V3(-Math.sin(az),.50*Math.sin(az*2.3),Math.cos(az))).normalize();
+      const w=grow*size*(hb.airy?1.13:hb.evergreen?1.05:1.26),b=Pf.length;
+      for(const [i,j] of [[-1,-1],[1,-1],[1,1],[-1,1]]){Pf.push(p.clone().addScaledVector(s,w*i).addScaledVector(up,w*j));Uf.push([.75+i*.247,(hb.evergreen?.25:.75)+j*.247]);}
+      If.push(b,b+1,b+2,b,b+2,b+3);
+    }
     return shadeGeo(Pf, Uf, If, Tf);
   };
-  const out = {near: {wood: mergeGeometries(near.slice(nearStemCount)), stem:mergeGeometries(near.slice(0,nearStemCount)), leaves: shadeGeo(P, U, I, tones, true)}, far: {wood: mergeGeometries(far), leaves: clumps(5, 1)}, dist: {wood: mergeGeometries([limb(axis(0), axis(hb.trunk), rad(0) * 1.2, rad(hb.trunk), 3), limb(axis(hb.trunk), axis(.8), rad(hb.trunk), rad(.8), 3)]), leaves: clumps(30, 1.75)}};
+  const out = {near: {wood: mergeGeometries(near.slice(nearStemCount)), stem:mergeGeometries(near.slice(0,nearStemCount)), leaves: shadeGeo(P, U, I, tones, true)}, far: {wood: mergeGeometries(far), leaves: clumps(hb.evergreen?5:4, 1)}, dist: {wood: mergeGeometries([limb(axis(0), axis(hb.trunk), rad(0) * 1.2, rad(hb.trunk), 3), limb(axis(hb.trunk), axis(.8), rad(hb.trunk), rad(.8), 3)]), leaves: clumps(hb.evergreen?30:20, 1.75)}};
   let R = 0; for (const s of sprays) R = Math.max(R, Math.hypot(s.p.x, s.p.z)); const H = top + .05;
   for (const v of [out.near, out.far, out.dist]) for (const g of [v.wood, v.stem, v.leaves].filter(Boolean)) g.scale(1 / H, 1 / H, 1 / H);
   // Bound the maximum local displacement in weather.js before applying

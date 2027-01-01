@@ -2486,7 +2486,7 @@ function buildChunk(id, features, d, streets) {
     colliders.push({group:COLLISION_GROUPS.VEHICLE,id:o.name,rings:[ring],box:bbox(ring),base:h-.3,top:h+dims.height+.15,parked:true});
     (group.userData.marioLawnCars??=[]).push({x,y,model,contacts});
   }
-  let vergePlan=[],vergeNatural=null,vergeGround=null,vergeRoad=null,supportIndex=null;
+  let vergePlan=[],vergeNatural=null,vergeGround=null,vergeRoad=null,lawnNatural=null,supportIndex=null;
   if(terrain&&streets&&!field&&pavementSampler?.count){
     // Use the final actual support triangles, including curbs and garden walks.
     // The same index is retained for collision/sole queries; no decorative grade.
@@ -2511,11 +2511,24 @@ function buildChunk(id, features, d, streets) {
       return !photo||!!turfAt(x,y);
     };
     vergeGround=(x,y)=>{const h=hAt(x,y);return h&&['terrain','grass'].includes(h.kind)?h.z:NaN;};
+    // Aerial classification supplies actual unpaved lawn candidates even
+    // where no OSM grass polygon exists. Reject uncertain shadows, crops,
+    // source-confirmed woods, built surfaces and exact support obstacles.
+    if(seen&&!photo&&rawLand)lawnNatural=(x,y)=>{
+      if(x<=x0+.28||x>=x1-.28||y<=y0+.28||y>=y1-.28)return null;
+      const i=landIndex(x,y),q=rawLand[i+1];
+      if(rawLand[i]||cropTile?.raw[i]||q===255||d.data.landcover.schema===2&&q>=128||q>60)return null;
+      if(seen.paved(x,y)>.22||seen.paved(x+.28,y)>.34||seen.paved(x-.28,y)>.34||seen.paved(x,y+.28)>.34||seen.paved(x,y-.28)>.34)return null;
+      if(sourceBlocked(x,y)||cellItems(hardBins,x-x0,y-y0).some(v=>insideSurface(x-x0,y-y0,v.rings)))return null;
+      const h=hAt(x,y);if(!h||h.kind!=='terrain')return null;
+      return h.z;
+    };
+
     const vrings=[...streets.filter(s=>s.kind==='road').map(s=>s.rings[0].map(([x,y])=>[x+x0,y+y0])),...vergeShoulders];
     const verges=addRoadVerges(group,{rings:vrings,features,bounds:[x0,y0,x1,y1],low:LOW,roadAt:vergeRoad,groundAt:vergeGround,naturalAt:vergeNatural,blocked:sourceBlocked});
     vergePlan=verges.plan;if(verges.mesh){disposables.push(verges.mesh.geometry);lampReceivers.push(verges.mesh);}
   }
-  if(QUALITY.trees&&(grassAreas.length||woodSources||vergePlan.length)){
+  if(QUALITY.trees&&(grassAreas.length||woodSources||vergePlan.length||lawnNatural)){
     const masks=grassAreas.map(a=>({rings:a.rings,box:bbox(a.rings[0]),lift:a.lift??.07}));
     const blocked=(streets||[]).filter(s=>['road','sidewalk','parking','plaza','bike'].includes(s.kind));
     const blockCells=spatialCells(blocked,s=>bbox(s.rings[0]));
@@ -2537,6 +2550,18 @@ function buildChunk(id, features, d, streets) {
         if(!vergeNatural(x,y)||vergeRoad(x,y)||cellItems(buildCells,x,y).some(c=>insideSurface(x,y,c.rings))||masks.some(m=>x-x0>=m.box[0]&&x-x0<=m.box[2]&&y-y0>=m.box[1]&&y-y0<=m.box[3]&&insideSurface(x-x0,y-y0,m.rings)))return null;
         return cellItems(bins,x,y,8).some(v=>vergeContains(v,x,y))?vergeGround(x,y):null;
       },{verge:true});
+    }
+    // Newly detailed residential lawns: separate bounded pool so grass at
+    // mapped parks and verges retains its existing budget. Exact rendered
+    // terrain, no colliders, no new paths, no invented planting coordinates.
+    if(lawnNatural){
+      const bins=spatialCells(vergePlan,v=>v.box,8),parked=colliders.filter(c=>c.parked&&c.rings?.length),parkedBins=spatialCells(parked,c=>c.box,16,.35);
+      const mappedBins=spatialCells(masks,m=>m.box);
+      registerTurf(group,[x0,y0,x1,y1],[[x0,y0,x1,y1]],(x,y)=>{
+        const a=x-x0,b=y-y0;
+        if(cellItems(mappedBins,a,b).some(m=>insideSurface(a,b,m.rings))||cellItems(bins,x,y,8).some(v=>vergeContains(v,x,y))||cellItems(buildCells,x,y).some(c=>insideSurface(x,y,c.rings))||cellItems(parkedBins,x,y).some(c=>insideSurface(x,y,c.rings)))return null;
+        return lawnNatural(x,y);
+      },{lawn:true});
     }
     // Reuse the existing globally capped nature pool in source-confirmed
     // woodland. No extra dense lawn blades, no per-tree draw or collider.
