@@ -1010,7 +1010,7 @@ export class ClipAnimator {
       if(spine)spine.rotateZ(-.011*Math.sin(this.breath*Math.PI)*idle);
       for (const [k, cl] of this.clav.entries()) if (cl) cl.rotateOnAxis(new THREE.Vector3(0, 0, 1), (k ? 1 : -1) * .012 * br * idle);
     }
-    if (Math.abs(this.lookYaw) + Math.abs(this.lookPitch) + Math.abs(this.lean)+Math.abs(this.pitchLean) < 1e-3) return;
+    if (Math.abs(this.lookYaw) + Math.abs(this.lookPitch) + Math.abs(this.lean)+Math.abs(this.pitchLean) < 1e-3 && !(this.w.Walk_Loop+this.w.Jog_Fwd_Loop+this.w.Sprint_Loop>.01)) return;
     this.rig.root.parent.updateMatrixWorld(true);
     const up = new THREE.Vector3(0, 1, 0), turn = (bone, axis, angle) => {
       if (!bone?.parent) return;
@@ -1024,6 +1024,17 @@ export class ClipAnimator {
     turn(head, side, -this.lookPitch * .7);
     for(const eye of this.eyes){turn(eye,up,Math.max(-.12,Math.min(.12,this.lookYaw*.13)));turn(eye,side,Math.max(-.08,Math.min(.08,-this.lookPitch*.2)));}
     turn(spine, fwd, this.lean);
+    // Life in the walk: the library walk holds the arms and chest still. Each arm swings against the leg on its own side, the shoulders
+    // turn against the hips, and a run stands taller than the library's hunched sprint.
+    if(free&&this.canAnchorFeet&&!o.talking&&!this.wasAction){
+      const stroll=(this.w.Walk_Loop||0),jog=(this.w.Jog_Fwd_Loop||0),dash=(this.w.Sprint_Loop||0),A=new THREE.Vector3(),B=new THREE.Vector3();
+      const reach=this.legs.map(l=>{l.hip.getWorldPosition(A);l.knee.getWorldPosition(B);B.sub(A);return Math.atan2(B.dot(fwd),-B.y);});
+      if(reach.length===2){
+        for(let i=0;i<2;i++){turn(this.arms[i],side,(reach[i]-(reach[0]+reach[1])/2)*(.85*stroll+.12*jog));}
+        const twist=(reach[0]-reach[1])*(.13*stroll+.1*jog);turn(this.chest,up,twist);turn(neck,up,-twist);
+      }
+      if(dash+jog>.01){const tall=.17*dash+.05*jog;turn(this.chest,side,-tall);turn(neck,side,tall*.45);}
+    }
     turn(spine,side,this.pitchLean);
   }
 }
