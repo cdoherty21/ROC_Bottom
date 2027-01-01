@@ -3438,6 +3438,24 @@
     720
    ],
    "quality": "low"
+  },
+  "aqueductbridge-dusk": {
+   "note": "The aqueduct and the riverfront towers at night",
+   "x": -1085,
+   "y": 140,
+   "h": 7,
+   "yaw": 20,
+   "pitch": 6,
+   "fov": 66,
+   "hour": 20.3,
+   "time": "night",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
   }
  },
  "parcel-five-turf": {

@@ -22,5 +22,5 @@ Test pictures: `ground-lyell-air`, `ground-lyell-walk`, `ground-clinton-air`, `g
 
 Whole map read January 1, 2027: 9,441 squares, 63 MB, none missing (branch `ground-cover`, run time about 2.5 hours).
 
-- Ground hidden under crowns is filled in smoothly, real edges jump within a metre or two. The shader counts a smooth in-between value as paved only when nearly everything round it is. In leafy village centers (Fairport) it still shows too much pavement between houses. A better reader would take yards from the parcels.
+- Ground hidden under crowns is filled in smoothly, real edges jump within a metre or two. The shader counts a smooth in-between value as paved only when nearly everything round it is. Since January 1, 2027 (second read): ground in shade or under a crown counts as grass within 21 m of a house-sized building and under crowns in general, and as paved on a mapped lot, unless plain sight says otherwise. Checked against the State aerial in Fairport.
 - Bare ground on farmland (crop map, or warm color) is brown soil, not asphalt.

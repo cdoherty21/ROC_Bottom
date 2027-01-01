@@ -7,9 +7,9 @@ import fs from 'fs'; import zlib from 'zlib'; import assert from 'assert/strict'
   const wall = src('photoreal3d.js'), bounce = wall.slice(wall.indexOf('const BOUNCE ='), wall.indexOf('const SHADE ='));
   assert.match(bounce, /#ifdef PR_METROPOLITAN[\s\S]*smoothstep\(2\., 46\., max\(0\., prHeight\)\)[\s\S]*prKind\.x < \.01[\s\S]*prNight \* wash \* vec3\(\.014, \.048, \.040\)[\s\S]*#endif/);
   assert.match(wall, /if \(metropolitan\) m\.defines\.PR_METROPOLITAN = 1;/);
-  assert.match(wall, /name === 'glass' \? glassMaterial\(e\.ao, e\.meta\.dark\) : wallMaterial\(name, e\.ao, e\.key === 'metropolitan'\)/);
-  assert.match(wall, /#ifdef PR_METROPOLITAN\s+prHeight = position\.y;\s+#endif/);
-  assert.match(wall, /'roc-photoreal-6'\+low\+flaked\+metropolitan/);
+  assert.match(wall, /name === 'glass' \? glassMaterial\(e\.ao, e\.meta\.dark\) : wallMaterial\(name, e\.ao, e\.key === 'metropolitan', e\.key in CROWNS \? e\.key : ''\)/);
+  assert.match(wall, /prHeight = position\.y;/); assert.match(wall, /PR_CROWN_LIGHT', crown \? CROWNS\[crown\] : ''/); assert.match(bounce, /#ifdef PR_CROWN\s[\s\S]*lamp \* smoothstep\(\.25, \.9, prNight\)/, 'tower lights only at night');
+  assert.match(wall, /'roc-photoreal-\d+'\+low\+flaked\+metropolitan\+crown/);
   assert(!bounce.includes('vec3(.012, .30, .27)'), 'overbright constant wash returned');
 }
 const own = fs.readdirSync(new URL('../tools/photoreal/sites/', import.meta.url)).filter(f => f.endsWith('.py')).map(f => f.slice(0, -3)), ownData = Object.fromEntries(own.map(k => [k, JSON.parse(src(`tools/photoreal/sites/${k}.json`))]));

@@ -4,7 +4,7 @@ Made by `python3 tools/photoreal/status.py`; do not edit by hand. The same mark 
 
 | Mark | Meaning | Count |
 |---|---|---|
-| Built from real pictures | At least the main front follows photographs or video of that building | 132 buildings, 0 homes |
+| Built from real pictures | At least the main front follows photographs or video of that building | 134 buildings, 0 homes |
 | Estimate | Real outline, style, year and size from public records; no picture was used for its looks | 9541 homes |
 | Invented | Made for the story | 1 |
 | Plain map shape | Not built yet | everything else |
@@ -928,6 +928,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Academy Building (`academy`) | Carving is simplified. The sides, the rear tower and the roof of the back wing are estimates. |
 | Alliance Building (`alliance`) | nothing noted |
 | Anthology (`anthology`) | The East Avenue front carries the corner’s pattern round and is an estimate, with no shop signs because no current shop was confirmed. The north end and back are estimates. |
+| Aqueduct Building (`aqueduct`) | The back of the Broad Street wing, low roofs and small sizes are estimates. Mercury is simplified. |
 | Atrium Building (`atrium`) | The sloping roof glass and the rear are estimates. |
 | Auditorium Theatre (`auditorium`) | West side, back and details behind the tree are estimates. |
 | Bausch & Lomb Public Library (`bauschlib`) | the hidden south and east walls of the blocks behind are estimates. |
@@ -936,6 +937,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Big Momma Rose Groceries (`bigmomma`) | North and west sides are estimates. |
 | Blue Cross Arena at the War Memorial (`arena`) | Court Street side, window places on the long walls and the plan of the drum are estimates. |
 | Bonnie & Clyde (`bonnieclyde`) | The north side is assumed to match the south and the back is an estimate. |
+| Broad Street Aqueduct (`aqueductbridge`) | Inside simplified, graffiti left out. |
 | Charlotte Square on the Loop (`charlotteloop`) | The two back walls are estimates. |
 | Charlotte Square row houses (`charlotterow`) | The order of the middle houses is approximate. The court side is an estimate. |
 | Charlotte Square, 50 Charlotte Street (`charlottesq`) | The alley side is simplified and the west end is an estimate. |

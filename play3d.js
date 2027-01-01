@@ -1589,6 +1589,7 @@ function buildChunk(id, features, d, streets) {
   // Mapped lights and furniture over the river stand on the bridge, not on the riverbed below it.
   const overRiver = (x, y) => { if (!hydro?.wet) return false; const i = Math.round((x - hydro.x0) / hydro.grid), j = Math.round((y - hydro.y0) / hydro.grid); return i >= 0 && j >= 0 && i < hydro.n && j < hydro.n && hydro.level[j * hydro.n + i] === hydro.level[j * hydro.n + i]; };
   const standAt = (x, y) => { const g = meshHeight(x, y), deck = Water.deckAt(x, y, 1e4); return deck !== null && deck > g + 2.5 && overRiver(x, y) ? deck : g + .28; };
+  for (let i = seenLamps.length; i--;) if (overRiver(seenLamps[i].x, seenLamps[i].y) && Water.deckAt(seenLamps[i].x, seenLamps[i].y, 1e4) === null) seenLamps.splice(i, 1); // mapped a few metres off, in open water
   if (seenLamps.length) { lamps.length = 0; for (const f of seenLamps) lamps.push([f.x, f.y]); }
   // Orientation: the nearest mapped carriageway within 25 m. Rochester street kit props (props3d isKit) face
   // traffic with their +Z (Blender -Y); benches, bins and racks turn to face the walk, as in tools/roc_street.

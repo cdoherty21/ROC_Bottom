@@ -2710,6 +2710,45 @@
    ],
    "next_step": "Owner review.",
    "owner_reviewed": false
+  },
+  {
+   "id": "aqueduct",
+   "name": "Aqueduct Building",
+   "district": "downtown-core",
+   "osm_id": "osm-way-108358311",
+   "map_names": [
+    "Aqueduct Building"
+   ],
+   "model": "photographic model (photoreal/aqueduct)",
+   "published_height_m": null,
+   "current_status": "Headquarters of Constellation Brands, open.",
+   "sources": [
+    "https://cjsarchitects.com/work/project:aqueduct-district-redevelopment-constellation-brands-corporate-headquarters/",
+    "https://www.wxxinews.org/local-news/2024-05-28/go-inside-constellation-brands-new-downtown-hq-and-learn-what-surprise-awaits-with-its-marquee",
+    "https://aol.com/iconic-marquees-statues-sculptures-defined-082652112.html",
+    "https://historypointer.com/nris/resource/100007212"
+   ],
+   "next_step": "Owner review.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "aqueductbridge",
+   "name": "Broad Street Aqueduct",
+   "district": "downtown-core",
+   "osm_id": "osm-way-594354996",
+   "map_names": [
+    "Broad Street Aqueduct"
+   ],
+   "model": "photographic model (photoreal/aqueductbridge)",
+   "published_height_m": null,
+   "current_status": "Road bridge in use.",
+   "sources": [
+    "https://www.eriecanal.org/Rochester-2.html",
+    "https://npgallery.nps.gov/AssetDetail/NRIS/76001228",
+    "https://en.wikipedia.org/wiki/Broad_Street_Bridge_(Rochester,_New_York)"
+   ],
+   "next_step": "Owner review.",
+   "owner_reviewed": false
   }
  ]
 }

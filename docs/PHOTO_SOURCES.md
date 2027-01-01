@@ -342,3 +342,13 @@ Links to the reference photos, so any building can be checked again. **No photo 
 | `crescent` | Not linked: listing photographs of a private home | | street front, front door |
 
 **Rochester airport** (`airport3d.js`, December 30, 2026): not built from photographs. Layout from the FAA airport diagram and OpenStreetMap outlines; facades are estimates. See `docs/AIRPORT.md`.
+| `aqueduct` | River side with the tower | Sent by the owner of this game, December 31, 2026 (looked at only) |
+| `aqueduct` | [Entrance court, factory front, roof terrace](https://cjsarchitects.com/work/project:aqueduct-district-redevelopment-constellation-brands-corporate-headquarters/) | CJS Architects (looked at only) |
+| `aqueduct` | [Broad Street and river fronts with the roof sign](https://rbj.net/2024/05/28/constellation-brands-re-hangs-a-familiar-star-in-the-rochester-skyline/) | Rochester Business Journal (looked at only) |
+| `aqueduct` | [From the air, north side](https://13wham.com/news/local/constellation-brands-opens-new-global-headquarters-in-downtown-rochester-aqueduct-building-beer-wines-spirits-liquor-alcohol-victor-east-broad-street) | 13WHAM (looked at only) |
+| `aqueduct` | [Tower and roof](https://www.costar.com/article/2132283453/riverfront-office-topped-by-statue-of-mercury-wins-new-york-state-architecture-award) | CoStar (looked at only) |
+| `aqueduct` | [Mercury up close](https://www.loc.gov/item/2018700833/) | Carol M. Highsmith, Library of Congress (looked at only) |
+| `aqueductbridge` | [South side, all arches](https://en.wikipedia.org/wiki/Broad_Street_Bridge_(Rochester,_New_York)) | Wikimedia Commons, 2002 (looked at only) |
+| `aqueductbridge` | [South side from the west bank](https://historicbridges.org/bridges/browser/?bridgebrowser=newyork/aqueductdowntown/) | HistoricBridges.org (looked at only) |
+| `aqueductbridge` | [West arches close up](https://rbj.net/2024/05/28/constellation-brands-re-hangs-a-familiar-star-in-the-rochester-skyline/) | Rochester Business Journal (looked at only) |
+| night lights (`CROWNS` in photoreal3d.js) | four dusk photographs sent by the owner, December 31, 2026 | looked at only, not stored |
