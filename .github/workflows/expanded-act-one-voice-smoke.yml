@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [campaign, scene-1, scene-2, scene-3, scene-4, scene-5]
+        suite: [campaign, m2-main, m2-candidate, scene-1, scene-2, scene-3, scene-4, scene-5]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -37,6 +37,25 @@ jobs:
           if ! command -v google-chrome && ! command -v chromium; then python -m playwright install chromium; fi
           node tests/test_expanded_named_voice.mjs
           node tests/test_story.mjs
+      - name: Stage unchanged current public-source main for exact M2 comparison
+        if: matrix.suite == 'm2-main'
+        run: |
+          git worktree add --detach work/base-source cb3a9d422152ab21e93b363e9311d4adb568409a
+          mkdir -p work/base-source/work
+          ln -s "$PWD/work/live" work/base-source/work/live
+          cd work/base-source
+          python qa/stage_published_runtime.py
+      - name: Reproduce same ordinary M2 mapped drive on unchanged main and candidate
+        if: startsWith(matrix.suite, 'm2-')
+        env:
+          ROC_QA_DRIVE_ONLY: '1'
+          ROC_QA_RESUME: qa/expanded-act-one-completed-m1-synthetic-save.json
+          ROC_QA_RESUME_SOURCE: exact actual V3 mission 1 test checkpoint
+        run: |
+          SUITE='${{ matrix.suite }}'
+          FIXTURE=work/main-fixture
+          if [ "$SUITE" = 'm2-main' ]; then FIXTURE=work/base-source/work/main-fixture; fi
+          python -u qa/check_act_one_browser.py "$FIXTURE" qa-expanded-output
       - name: Decode every original named clip and verify exact SHA
         if: matrix.suite == 'campaign'
         run: |
@@ -44,9 +63,9 @@ jobs:
           python tools/check_named_voice_audio.py
       - name: Actual entire campaign, save/replay, automatic wake and optional return dialogue
         if: matrix.suite == 'campaign'
-        run: ROC_QA_EXPANDED=1 python -u qa/check_act_one_browser.py work/main-fixture qa-expanded-output
+        run: ROC_QA_EXPANDED=1 ROC_QA_RESUME=qa/expanded-act-one-completed-m1-synthetic-save.json ROC_QA_RESUME_SOURCE='Exact actual V3 M1 save; same production runtime and 321 clips' python -u qa/check_act_one_browser.py work/main-fixture qa-expanded-output
       - name: Every exact named cue naturally played through real production director
-        if: matrix.suite != 'campaign'
+        if: startsWith(matrix.suite, 'scene-')
         run: |
           SUITE='${{ matrix.suite }}'
           python -u qa/check_expanded_named_scene_browser.py work/main-fixture qa-expanded-output "${SUITE#scene-}"

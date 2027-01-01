@@ -126,9 +126,9 @@ def drive_target(t):
  # mapped road approach 18–26m from objective, not inside its 14m arrival radius.
  skipped=[]
  for attempt in range(6):
-  park=page.evaluate('''async ({t,skip})=>{const r=roc3d,o=r.ow(),c=o.car,m=r.me,{hullRing}=await import('./collision_core.js');const shape=o.vehicleCollisionShapes(c.x,c.y,c.z??m.z,null,true).find(v=>v.physicsKey==='own');const dims=shape?.physicsPose?.dims;if(!dims)throw Error('Holder dimensions unavailable');const z0=m.z;
-  const ok=(x,y,h,span)=>{let z=r.vehicleGroundAt(x,y,z0+.6);if(!Number.isFinite(z)||r.water.waterAt(x,y))return false;for(let i=0;i<=span;i+=2){const X=x+Math.cos(h)*i,Y=y+Math.sin(h)*i,g=r.vehicleGroundAt(X,Y,z+.6);if(!Number.isFinite(g)||Math.abs(g-z)>.8||r.vehicleHullHit(hullRing(X,Y,h,dims),g+.05,g+(dims.height||1.53)))return false;z=g;}return true;};
-  for(const reverse of [0,Math.PI])for(const d of [20,22,24,18,26])for(const off of [1.8,-1.8,0,2.8,-2.8]){const h=t.site.heading+reverse,x=t.x-Math.cos(h)*d+Math.sin(h)*off,y=t.y-Math.sin(h)*d-Math.cos(h)*off,z=r.vehicleGroundAt(x,y,z0+.6);if(!ok(x,y,h,d-8))continue;for(const side of [1,-1]){if(skip.some(q=>Math.hypot(q.x-x,q.y-y)<.1&&Math.abs(q.h-h)<.01&&q.side===side))continue;const q=dims.width/2+1.25,a=x-Math.sin(h)*q*side,b=y+Math.cos(h)*q*side,g=r.walkGround(a,b,z+.6);if(!Number.isFinite(g)||Math.abs(g-z)>.6||r.characterSolid(a,b,g,{includeOccupied:true}))continue;Object.assign(c,{x,y,z,heading:h,speed:0,vx:0,vy:0,r:0});Object.assign(m,{x:a,y:b,z:g,drawZ:g,vx:0,vy:0,vz:0,speed:0,grounded:true,heading:h-side*Math.PI/2});r.cam.yaw=m.heading-Math.PI/2;r.rig.touched(performance.now());r.keys.clear();return {d:Math.hypot(x-t.x,y-t.y),x,y,z,h,player:[a,b],side,token:c.storyToken};}}throw Error('No collision-safe short drive fixture near authored road: '+t.site.label); }''',{'t':t,'skip':skipped})
+  park=page.evaluate('''async ({t,skip})=>{const r=roc3d,o=r.ow(),c=o.car,m=r.me,{hullRing}=await import('./collision_core.js'),{footprint,vehicleGroundContact}=await import('./vehicle_physics.js');const shape=o.vehicleCollisionShapes(c.x,c.y,c.z??m.z,null,true).find(v=>v.physicsKey==='own');const dims=shape?.physicsPose?.dims;if(!dims)throw Error('Holder dimensions unavailable');const z0=m.z;
+  const env={loaded:(a,b)=>r.chunks.get('256:'+Math.floor(a/256)+':'+Math.floor(b/256))?.group!=null,vehicleGroundAt:r.vehicleGroundAt,railBlocks:r.water.railBlocks,waterAt:r.water.waterAt,colliderHit:r.colliderHit};const ok=(x,y,h,span)=>{let z=r.vehicleGroundAt(x,y,z0+.6);if(!Number.isFinite(z)||r.water.waterAt(x,y))return false;for(let i=0;i<=span;i+=1){const X=x+Math.cos(h)*i,Y=y+Math.sin(h)*i,g=r.vehicleGroundAt(X,Y,z+.6),origin={x:X,y:Y,z:g};if(!Number.isFinite(g)||Math.abs(g-z)>.6||footprint(X,Y,h,dims,.06).some(([a,b])=>vehicleGroundContact(a,b,origin,env))||r.vehicleHullHit(hullRing(X,Y,h,dims),g+.05,g+(dims.height||1.53)))return false;z=g;}return true;};
+  for(const reverse of [0,Math.PI])for(const d of [22,20,24,18,26])for(const off of [0,1.8,-1.8,2.8,-2.8]){const h=t.site.heading+reverse,x=t.x-Math.cos(h)*d+Math.sin(h)*off,y=t.y-Math.sin(h)*d-Math.cos(h)*off,z=r.vehicleGroundAt(x,y,z0+.6);if(!ok(x,y,h,d-8))continue;for(const side of [1,-1]){if(skip.some(q=>Math.hypot(q.x-x,q.y-y)<.1&&Math.abs(q.h-h)<.01&&q.side===side))continue;const q=dims.width/2+1.25,a=x-Math.sin(h)*q*side,b=y+Math.cos(h)*q*side,g=r.walkGround(a,b,z+.6);if(!Number.isFinite(g)||Math.abs(g-z)>.6||r.characterSolid(a,b,g,{includeOccupied:true}))continue;Object.assign(c,{x,y,z,heading:h,speed:0,vx:0,vy:0,r:0});Object.assign(m,{x:a,y:b,z:g,drawZ:g,vx:0,vy:0,vz:0,speed:0,grounded:true,heading:h-side*Math.PI/2});r.cam.yaw=m.heading-Math.PI/2;r.rig.touched(performance.now());r.keys.clear();return {d:Math.hypot(x-t.x,y-t.y),x,y,z,h,player:[a,b],side,token:c.storyToken};}}throw Error('No collision-safe short drive fixture near authored road: '+t.site.label); }''',{'t':t,'skip':skipped})
   page.wait_for_timeout(350);close_phone();key('e')
   try:
    wait('roc3d.ow().driving&&roc3d.ow().car.engine',25000);break
@@ -145,9 +145,11 @@ def drive_target(t):
   wait('roc3d.ow().story.inlineVoice?.voiceTime>.04',45000);wait('roc3d.ow().story.story.state.voiceProgress?.drive===4',150000);record('canonicalReturnVoice',page.evaluate('roc3d.ow().story.story.state.voiceProgress'))
  if before['index']>=1 and not (before['index']==1 and before['step']==0):
   wait('roc3d.scene.getObjectByName("story-passenger-nico")?.visible===true',10000)
- start=page.evaluate('()=>({x:roc3d.ow().car.x,y:roc3d.ow().car.y})');
+ start=page.evaluate('()=>({x:roc3d.ow().car.x,y:roc3d.ow().car.y,z:roc3d.ow().car.z})');progress({'driveStart':park,'position':start})
  page.keyboard.down('w')
  try:wait('t=>Math.hypot(roc3d.ow().car.x-t.x,roc3d.ow().car.y-t.y)<13.0||roc3d.ow().story.story.stage?.type!=="drive"',45000,arg=t)
+ except Exception:
+  detail=page.evaluate('''t=>{const r=roc3d,o=r.ow(),c=o.car;return {target:[t.x,t.y],car:{x:c.x,y:c.y,z:c.z,heading:c.heading,speed:c.speed,health:c.health,engine:c.engine},distance:Math.hypot(c.x-t.x,c.y-t.y),ground:r.vehicleGroundAt(c.x,c.y,c.z+.6),surface:r.audioSurfaceAt(c.x,c.y,c.z),keys:[...r.keys],state:o.story.story.state,phone:o.story.phoneOpen,driving:o.driving,colliders:o.vehicleCollisionShapes(c.x,c.y,c.z,null,true).filter(q=>q.physicsKey!=='own').map(q=>({key:q.physicsKey,pose:q.physicsPose})).slice(0,8)}}''',t);progress({'driveFailure':detail});shot('drive-failure');raise
  finally:page.keyboard.up('w')
  page.keyboard.down(' ')
  try:
@@ -278,6 +280,7 @@ try:
      elif typ=='work' and old['work']==0:shot(f'm{mid}-work-{old["step"]}')
      advanced(old)
     p=info()['state'];assert not page.evaluate('roc3d.ow().story.cinematic.active');progress({'mission':mid,'step':old['step'],'work':old['work'],'type':typ,'next':p['step'],'index':p['index']})
+    if os.environ.get('ROC_QA_DRIVE_ONLY')=='1':assert mid==2 and old['step']==0 and p['step']==1 and not errors;record('result','PASS');browser.close();sys.exit(0)
     if not checkpoint_done and p['active'] and (indoor_active() or mid==4 and p['step']>=2):
      checkpoint_done=True;before=p.copy();inside_before=room_position() if indoor_active() else None;room_id=page.evaluate('roc3d.storyInterior().id') if inside_before else None
      page.evaluate('roc3d.writeSave()');reload_title(mid);after=info()['state'];assert (before['index'],before['step'],before['work'],before.get('vehicleToken'))==(after['index'],after['step'],after['work'],after.get('vehicleToken'));record(f'checkpointReload{mid}',after)
