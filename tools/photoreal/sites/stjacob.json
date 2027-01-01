@@ -1,0 +1,91 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2026-12-31",
+  "use": "Corner shop with flats, boarded at street level",
+  "address": "740 Hudson Avenue",
+  "built": "",
+  "about": "An old corner store with flats and box bays above, at St. Jacob Street.",
+  "tenants": [
+   {
+    "name": "Empty shop",
+    "kind": "Shop",
+    "where": "ground floor",
+    "status": "boarded in the photograph; confirm on site"
+   }
+  ],
+  "evidence": "Both street sides from a photograph. North and east sides are estimates.",
+  "sources": [
+   "https://www.openstreetmap.org/way/777146554"
+  ],
+  "signs": {}
+ },
+ "photos": [
+  {
+   "credit": "Sent by the owner of this game, December 31, 2026 (looked at only)",
+   "shows": "Both street sides"
+  },
+  {
+   "url": "https://orthos.its.ny.gov/arcgis/rest/services/wms/Latest/MapServer",
+   "credit": "NYS ITS Geospatial Services (looked at only)",
+   "shows": "Roofs from the air"
+  }
+ ],
+ "evidence": "One photograph, OSM outline, LiDAR height, State aerial.",
+ "views": {
+  "stjacob-corner": {
+   "note": "As in the photograph",
+   "x": -155,
+   "y": 2782,
+   "h": 1.7,
+   "yaw": 318,
+   "pitch": 8,
+   "fov": 74,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "stjacob-side": {
+   "note": "Along St. Jacob Street",
+   "x": -131,
+   "y": 2784,
+   "h": 1.7,
+   "yaw": 15,
+   "pitch": 10,
+   "fov": 84,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "stjacob-air": {
+   "note": "From the air",
+   "x": -160,
+   "y": 2778,
+   "h": 20,
+   "yaw": 315,
+   "pitch": -30,
+   "fov": 66,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

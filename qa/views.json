@@ -3060,6 +3060,96 @@
     720
    ],
    "quality": "low"
+  },
+  "ground-lyell-air": {
+   "note": "Broken lot and field at Lyell Avenue and Sherman Street, from the air",
+   "x": -3215,
+   "y": 1352,
+   "h": 62,
+   "yaw": 0,
+   "pitch": -48,
+   "fov": 70,
+   "hour": 12,
+   "time": "day",
+   "weather": "sun",
+   "season": "summer",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "ground-lyell-walk": {
+   "note": "Edge of the same lot, on foot",
+   "x": -3221,
+   "y": 1408,
+   "h": 1.7,
+   "yaw": 8,
+   "pitch": -8,
+   "fov": 75,
+   "hour": 12,
+   "time": "day",
+   "weather": "sun",
+   "season": "summer",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "ground-hudson-air": {
+   "note": "Blocks round Hudson Avenue and St. Jacob Street, from the air",
+   "x": -150,
+   "y": 2700,
+   "h": 95,
+   "yaw": 0,
+   "pitch": -38,
+   "fov": 70,
+   "hour": 12,
+   "time": "day",
+   "weather": "sun",
+   "season": "summer",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "ground-clinton-air": {
+   "note": "Blocks round North Clinton Avenue and Siebert Place, from the air",
+   "x": -1290,
+   "y": 2110,
+   "h": 75,
+   "yaw": 0,
+   "pitch": -38,
+   "fov": 70,
+   "hour": 12,
+   "time": "day",
+   "weather": "sun",
+   "season": "summer",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "ground-clinton-walk": {
+   "note": "Yards beside North Clinton Avenue, on foot",
+   "x": -1283,
+   "y": 2158,
+   "h": 1.7,
+   "yaw": 75,
+   "pitch": -6,
+   "fov": 75,
+   "hour": 12,
+   "time": "day",
+   "weather": "sun",
+   "season": "summer",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
   }
  },
  "parcel-five-turf": {

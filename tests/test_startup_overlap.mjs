@@ -63,7 +63,7 @@ test('required detail reads overlap photoreal cell lookup, but build input waits
     fetch:u=>{events.push(u);return Promise.resolve({ok:true,json:async()=>u.includes('facades')?[]:u.includes('game-buildings')?{materials:[]}:{map:'input'},arrayBuffer:async()=>new ArrayBuffer(4)});},
     loader:{loadAsync:u=>{events.push(u);return Promise.resolve(dummyTex);}},
     THREE:{SRGBColorSpace:'srgb',ClampToEdgeWrapping:'clamp'},anisotropy:4,
-    surfaceAvailable:()=>true,defectsInfo:{},reliefInfo:{},LOW:true,window:{ROC:{web:true}},detailSet:new Set(['256:-3:1'])
+    surfaceAvailable:()=>true,groundSquare:async()=>null,defectsInfo:{},reliefInfo:{},LOW:true,window:{ROC:{web:true}},detailSet:new Set(['256:-3:1'])
   });
   vm.runInContext(select('async function detailFor(id) {','const trimMaterial'),c);
   let settled=false;const task=vm.runInContext("detailFor('256:-3:1')",c).then(v=>{settled=true;return v;});

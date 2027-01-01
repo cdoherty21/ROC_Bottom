@@ -7,7 +7,7 @@
 Matches records/parcels.json.gz (records.py) to the mapped outlines. Homes that are already modelled, that have no record, or whose outline is too odd are left as they were.
 areas/look.json overrides guesses for one home, by its map id: {"osm-way-1": {"siding": "white", "door": "burgundy", "garage": "left"}}. See docs/HOUSES.md."""
 import collections, functools, gzip, hashlib, json, math, pathlib, re, sys
-HERE = pathlib.Path(__file__).resolve().parent; AREAS = HERE/'areas'; MAP = HERE.parents[1]/'.cloud/map'
+HERE = pathlib.Path(__file__).resolve().parent; AREAS = HERE/'areas'; MAP = HERE.parents[1]/'.cloud/map'; MORE = HERE.parents[1]/'.cloud/region-extension/additions'
 STYLE = {'Old style': 'Old', 'Colonial': 'Colonial', 'Ranch': 'Ranch', 'Cape cod': 'Cape', 'Split level': 'Split', 'Raised ranch': 'Raised', 'Bungalow': 'Bungalow', 'Cottage': 'Bungalow', 'Duplex': '', 'Contemporary': '', 'Other style': '', 'Mansion': 'Old', '': ''}
 SOURCE = 'https://nysgeohub.ny.gov/arcgis/rest/services/Parcels/NYS_Tax_Parcel_Centroid_Points/FeatureServer/0'
 read = lambda f: json.load(gzip.open(f))
@@ -44,7 +44,10 @@ def trade_lot(c, near):
     return trade < 30 and (trade+4 < home or trade <= home+.5)
 
 
-def plan(area, x, y, r, town='Fairport', square=None):
+WIDE = {(-2, 2), (-1, 2)}                                                        # squares that also use the wider region's outlines (about 25 KB a home on the published site)
+
+
+def plan(area, x, y, r, town='Fairport', square=None, more=False):
     from house import rects
     import terrain
     B, roads, H = {}, {}, {}; far = lambda f, m: math.hypot((int(f.name.split('_')[1])+.5)*256-x, (int(f.name.split('.')[0].split('_')[2])+.5)*256-y) > r+m
@@ -53,6 +56,8 @@ def plan(area, x, y, r, town='Fairport', square=None):
         for q in read(f)['features']:
             if q['kind'] == 'building': B[q['id']] = q
             elif q['kind'] == 'road' and (q.get('name') or q['tags'].get('name')) and q['tags'].get('highway') in ('residential', 'unclassified', 'tertiary', 'secondary', 'primary', 'living_street'): roads.setdefault(q.get('name') or q['tags']['name'], []).append(q['points'])
+    for f in MORE.glob('256_*.json.gz') if square in WIDE or more else ():       # outlines that only the wider region file has; their heights are not measured
+        if not far(f, 400): [B.setdefault(q['id'], {**q, 'tags': q.get('tags') or {}}) for q in read(f) if q['kind'] == 'building']
     for f in (MAP/'detail').glob('*.json.gz'):
         if not far(f, 400): H.update(read(f).get('heights') or {})
     done = set()
@@ -131,6 +136,19 @@ def squares(x0, y0, x1, y1):
     print(total, 'homes')
 
 
+# City colours read off photographs of streets round North Clinton and Hudson Avenue, sent by the owner of this game on December 31, 2026: mint and pale blue on the old frame houses, navy, olive and maroon on the newest ones.
+# Which house gets which is a guess. Used for the homes of the wider outlines only, so blocks that are already lit stay as they are (house.py itself is unchanged).
+CITY = {'mint': '7d9c88', 'sky': '8196a3', 'navy': '2e3845', 'olive': '4a4b3b', 'maroon': '55282d'}
+
+
+def city(k, h):
+    from house import dice
+    if not k.startswith('msft-global') or h['style'] == 'Garage' and not h.get('of', '').startswith('msft-global'): return {}
+    d = dice(h.get('of', k), 'city')
+    if h['built'] >= 1994: return {'siding': ('navy', 'olive', 'maroon', 'grey', 'tan')[int(d*4.99)]}
+    return {'siding': ('mint', 'sky', 'sky')[int(d/.3*2.99)]} if h['built'] < 1940 and d < .3 else {}
+
+
 @functools.lru_cache(None)
 def areas(): return [json.loads(f.read_text()) for f in sorted(AREAS.glob('*.json')) if f.stem != 'look']
 
@@ -145,14 +163,15 @@ def floor(s, H):
 
 def sites():
     """What gamepack.py needs: key -> SITE, and the shared palette."""
-    from house import street, palette
+    from house import street, palette, SIDING
     import scene as sc
+    SIDING.update(CITY)
     shared = palette('home'); [(sc.MAT.__setitem__(n, len(sc.MATS)), sc.MATS.append(n)) for n in sorted({*shared[0], *shared[1]}) if n not in sc.MAT]
     code = (HERE/'house.py').read_text()                                       # with the records, the fingerprint that lets an unchanged block be skipped without building it
     look = json.loads((AREAS/'look.json').read_text()) if (AREAS/'look.json').exists() else {}; out = {}
     for a in areas():
-        d = {k: {**v, 'look': look.get(k, {})} for k, v in a['homes'].items()}
-        for b in a['blocks']: s = street(b['key'], d, b['ids'], b['name'])[0]; s['rays'] = ('1', '32', '64'); s['light'] = 'homes1'; s['fine'] = .72; low = floor(s, [d[i] for i in b['ids']]); s['quick'] = hashlib.sha1(json.dumps([code, s['base'], s['feet'], b['ids'], [d[i] for i in b['ids']]]+low, sort_keys=True).encode()).hexdigest()[:16]; out[b['key']] = s
+        d = {k: {**v, 'look': {**city(k, v), **look.get(k, {})}} for k, v in a['homes'].items()}
+        for b in a['blocks']: s = street(b['key'], d, b['ids'], b['name'])[0]; s['rays'] = ('1', '32', '64'); s['light'] = 'homes1'; s['fine'] = .72; low = floor(s, [d[i] for i in b['ids']]); s['quick'] = hashlib.sha1(json.dumps([code, s['base'], s['feet'], b['ids'], [d[i] for i in b['ids']]]+low+([CITY] if any(d[i]['look'].get('siding') in CITY for i in b['ids']) else []), sort_keys=True).encode()).hexdigest()[:16]; out[b['key']] = s
     return out, shared
 
 

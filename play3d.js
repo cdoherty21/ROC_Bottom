@@ -62,6 +62,7 @@ import {streetFixtureStyle,fixtureLampHeads} from '/street_fixture_style.mjs';
 import {treeTrunkRadius,inferredLandscapeTree,landscapeTreeGround} from '/vegetation_core.mjs';
 import {mergedPoints, observedAt, candidates as signalCandidates} from '/street_asset_core.mjs';
 import {regionalPoleCandidates, ordinaryRoadType} from '/regional_poles.mjs';
+import {groundCover,groundSquare} from '/groundcover3d.js';
 import {registerTurf,tickGrass,setGrassScan,groundGrass} from '/foliage3d.js';
 import {registerCrops,unregisterCrops,tickCrops,cropGroundMaterial,cropStats,setCropsEnabled} from '/crop3d.js';
 import {turfNeedsConform} from '/vegetation_core.mjs';
@@ -1131,10 +1132,11 @@ async function detailFor(id) {
     hasDetail = detailSet.has(id),
     dataReady = hasDetail ? fetch('/api/detail/chunk?id='+encodeURIComponent(id)).then(r=>r.ok?r.json():null).catch(()=>null) : null,
     textureReady = hasDetail ? loader.loadAsync('/api/detail/ortho?id='+encodeURIComponent(id)).catch(()=>null) : null,
+    groundReady = groundSquare(id),
     reliefReady = hasDetail && surfaceAvailable(reliefInfo,id) && (!LOW || window.ROC?.web) ? fetch('/api/detail/relief?id='+encodeURIComponent(id)).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null) : null;
-  const [, reviewed, game, defects, data, texture, relief] = await Promise.all([photorealReady,facadeReady,gameReady,defectsReady,dataReady,textureReady,reliefReady]);
+  const [, reviewed, game, defects, data, texture, relief, ground] = await Promise.all([photorealReady,facadeReady,gameReady,defectsReady,dataReady,textureReady,reliefReady,groundReady]);
   if(texture){texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=anisotropy;texture.wrapS=texture.wrapT=THREE.ClampToEdgeWrapping;}
-  return {data,texture,game,reviewed,relief,defects};
+  return {data,texture,game,reviewed,relief,defects,ground};
 }
 
 const trimMaterial = new THREE.MeshStandardMaterial({color:0xaaa599,roughness:.65});
@@ -1237,6 +1239,11 @@ function buildChunk(id, features, d, streets) {
     disposables.push(photo, d.texture);
   }
   const surface = photo || (terrain ? lawnMaterial(features, d.data?.trees || [], x0, y0, size, disposables, d.data?.landcover) : GROUND_PLAIN);
+  // What the ground is made of comes from public-domain aerial photographs (groundcover3d.js): lawn, lots and streets of this square.
+  const seen = !photo && d.ground, made = (m, kind) => { if (!seen) return m; const c = m.clone(); c.color = m.color; c.map = m.map; c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; c.userData = {...m.userData}; disposables.push(c); return groundCover(c, seen, kind); };
+  // Weather and late textures change the shared material; its copies follow.
+  const live = (mesh, m) => { if (mesh && mesh.material !== m) mesh.onBeforeRender = () => { const c = mesh.material; c.roughness = m.roughness; c.metalness = m.metalness; if (c.map !== m.map) { c.map = m.map; c.needsUpdate = true; } }; return mesh; };
+  if (seen) { disposables.push(seen.texture); if (surface !== GROUND_PLAIN) groundCover(surface, seen, 'lawn'); }
   // Capture native terrain sampling through a closure; no crop collision or
   // separate terrain interpolation. The same surface as the road/foliage uses.
   const cropTile=terrain&&d.data?.crops?registerCrops(group,x0,y0,d.data.crops,(x,y)=>meshHeight(x,y)):null;
@@ -1533,7 +1540,7 @@ function buildChunk(id, features, d, streets) {
         }
       }
     }
-    roadDetailLayers.push({mesh:support(add(parking.geometry(),ROAD,false,true,true),'parking'),kind:'parking'}); bikePaint=bike.geometry(); support(add(grass.geometry(),GRASS,false,true,true),'grass'); support(add(plaza.geometry(),PLAZA,false,true,true),'plaza');
+    roadDetailLayers.push({mesh:support(live(add(parking.geometry(),made(ROAD,'lot'),false,true,true),ROAD),'parking'),kind:'parking'}); bikePaint=bike.geometry(); support(live(add(grass.geometry(),made(GRASS,'lawn'),false,true,true),GRASS),'grass'); support(add(plaza.geometry(),PLAZA,false,true,true),'plaza');
   } else for (const f of features) {
     if(f.kind!=='road') continue;
     const tags=f.tags||{}, hw=tags.highway;
@@ -1712,7 +1719,7 @@ function buildChunk(id, features, d, streets) {
     }
   }
   roadDetailLayers.push({mesh:support(add(walks.geometry(),WALK,false,true,true),'sidewalk'),kind:'walk'},
-    {mesh:support(add(roads.geometry(),ROAD,false,true,true),'road'),kind:'road'});
+    {mesh:support(live(add(roads.geometry(),made(ROAD,'road'),false,true,true),ROAD),'road'),kind:'road'});
   // Decorative, photo-sourced surface art clipped onto the actual paved
   // triangles. No new collisions, underground records or artificial slopes.
   const paintCells=spatialCells((streets||[]).filter(s=>['white','yellow','bike','crosswalk'].includes(s.kind)),s=>bbox(s.rings[0]));
@@ -2424,14 +2431,14 @@ function buildChunk(id, features, d, streets) {
     registerTurf(group,[x0,y0,x1,y1],localBoxes,(x,y)=>{
       const a=x-x0,b=y-y0;
       const m=masks.find(m=>a>m.box[0]+.09&&a<m.box[2]-.09&&b>m.box[1]+.09&&b<m.box[3]-.09&&insideSurface(a,b,m.rings));
-      if(!m||depotCleared(x,y)||Water.waterAt(x,y)||photorealCovers(x,y)||cellItems(blockCells,a,b).some(s=>insideSurface(a,b,s.rings))||cellItems(buildCells,x,y).some(c=>insideSurface(x,y,c.rings)))return null;
+      if(!m||seen&&seen.paved(x,y)>.45||depotCleared(x,y)||Water.waterAt(x,y)||photorealCovers(x,y)||cellItems(blockCells,a,b).some(s=>insideSurface(a,b,s.rings))||cellItems(buildCells,x,y).some(c=>insideSurface(x,y,c.rings)))return null;
       // Keep every blade's root on the same mapped terrain as the grass surface.
       return meshHeight(x,y)+m.lift;
     });
     // Reuse the existing globally capped nature pool in source-confirmed
     // woodland. No extra dense lawn blades, no per-tree draw or collider.
     if(woodSources&&woodSources.some((v,i)=>i%2&&v>=178&&v!==255))registerTurf(group,[x0,y0,x1,y1],[[x0,y0,x1,y1]],(x,y)=>{
-      if(depotCleared(x,y)||!mappedWoodAt(x,y)||Water.waterAt(x,y)||photorealCovers(x,y)||cellItems(blockCells,x-x0,y-y0).some(s=>insideSurface(x-x0,y-y0,s.rings))||cellItems(buildCells,x,y).some(c=>insideSurface(x,y,c.rings)))return null;
+      if(seen&&seen.paved(x,y)>.6||depotCleared(x,y)||!mappedWoodAt(x,y)||Water.waterAt(x,y)||photorealCovers(x,y)||cellItems(blockCells,x-x0,y-y0).some(s=>insideSurface(x-x0,y-y0,s.rings))||cellItems(buildCells,x,y).some(c=>insideSurface(x,y,c.rings)))return null;
       // Skip existing turf polygons so park lawns/accents don't duplicate.
       if(masks.some(m=>x-x0>=m.box[0]&&x-x0<=m.box[2]&&y-y0>=m.box[1]&&y-y0<=m.box[3]&&insideSurface(x-x0,y-y0,m.rings)))return null;
       return meshHeight(x,y)+.025;
@@ -3628,7 +3635,7 @@ async function start() {
   try {
     const data = gameplayData;
     if (data && qs.get('openworld') !== '0') OW = createOpenWorld({scene, camera, renderer, physics, physicsDrive:new RapierDriveAdapter(physics,preparePhysics), me, cam, keys, input, colliderHit, characterSolid, vehicleHullHit, walkGroundAt, vehicleGroundAt, groundAt, loaded, Water, hero, gps, toast, shake: a => rig.shake(a), cinematic: () => { rig.cinematic = !rig.cinematic; toast(rig.cinematic ? 'Cinematic camera' : 'Chase camera'); },
-      saveNow:writeSave, storyInterior, gregNear:()=>gregDoorNear(me.x,me.y), gregEntry:()=>gregDoorNear(me.x,me.y)&&storyInterior.enter({layout:STORY_INTERIORS.greg},{x:me.x,y:me.y,z:me.z,heading:me.heading}), wardrobeReady:()=>actorWardrobeSettled, stream: () => stream, sidewalkAt:(x,y)=>groundSurfaceAt(x,y,true), audioSurfaceAt:(x,y,z)=>surfaceAt(x,y,z), data, demoCar:driveDemo, low: LOW, firstPerson: () => rig.first, review:!!REVIEW, reviewFlying:()=>reviewControls?.flying, storage:reviewStorage, storyPreview, busy: () => controlsLocked()||!!impactBody||inspector.open||!!SHELL?.paused||!!FLIGHT?.active, playing:()=>!!SHELL?.playing&&!SHELL?.paused&&!controlsLocked(), failureActive:()=>failure.active, failure:(kind,reset)=>kind==='flatlined'?failure.TriggerFlatlined(reset):failure.TriggerCuffed(reset), storyStart:site=>{if(!site?.walk)return false;return respawnAt({x:site.walk[0],y:site.walk[1],name:site.label},['DAY ONE','Morning Shift & Commercial Freight'],()=>{storyInterior.requestWake();OW?.story?.route();writeSave();},{strict:true});}, storyTime:(day,hour)=>{if(CLOCK&&Number.isFinite(hour)){CLOCK.hour=hour;CLOCK.day=Math.max(CLOCK.day,day-1);WEATHER?.setSky(skyAt(hour));skyT=2;}}, storyWeather:winter=>{if(WEATHER&&SHELL){const settings=SHELL.settings;WEATHER.set(winter?{...settings,season:'winter',weather:'snow'}:settings);}}, anim: () => heroAnim, respawn, respawnAt, knock:physicalKnock,
+      saveNow:writeSave, storyInterior, gregNear:()=>gregDoorNear(me.x,me.y), gregEntry:()=>gregDoorNear(me.x,me.y)&&storyInterior.enter({layout:STORY_INTERIORS.greg},{x:me.x,y:me.y,z:me.z,heading:me.heading}), wardrobeReady:()=>actorWardrobeSettled, stream: () => stream, serviceFixtures:(x,y,r)=>[...chunks.values()].flatMap(c=>c.group?.userData?.surveyObjects||[]).filter(f=>['mailbox_home','post_box','bin'].includes(f.k)&&Math.hypot(f.x-x,f.y-y)<r).sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y)).slice(0,48), sidewalkAt:(x,y)=>groundSurfaceAt(x,y,true), audioSurfaceAt:(x,y,z)=>surfaceAt(x,y,z), data, demoCar:driveDemo, low: LOW, firstPerson: () => rig.first, review:!!REVIEW, reviewFlying:()=>reviewControls?.flying, storage:reviewStorage, storyPreview, busy: () => controlsLocked()||!!impactBody||inspector.open||!!SHELL?.paused||!!FLIGHT?.active, playing:()=>!!SHELL?.playing&&!SHELL?.paused&&!controlsLocked(), failureActive:()=>failure.active, failure:(kind,reset)=>kind==='flatlined'?failure.TriggerFlatlined(reset):failure.TriggerCuffed(reset), storyStart:site=>{if(!site?.walk)return false;return respawnAt({x:site.walk[0],y:site.walk[1],name:site.label},['DAY ONE','Morning Shift & Commercial Freight'],()=>{storyInterior.requestWake();OW?.story?.route();writeSave();},{strict:true});}, storyTime:(day,hour)=>{if(CLOCK&&Number.isFinite(hour)){CLOCK.hour=hour;CLOCK.day=Math.max(CLOCK.day,day-1);WEATHER?.setSky(skyAt(hour));skyT=2;}}, storyWeather:winter=>{if(WEATHER&&SHELL){const settings=SHELL.settings;WEATHER.set(winter?{...settings,season:'winter',weather:'snow'}:settings);}}, anim: () => heroAnim, respawn, respawnAt, knock:physicalKnock,
       world: () => ({day: CLOCK?.day ?? 0, hour: CLOCK?.hour ?? 19, rain: WEATHER?.kind === 'rain', weather: WEATHER?.kind, season: WEATHER?.season, night: NIGHT.value, density: density(CLOCK?.hour ?? 19)})});
   } catch (e) { console.warn('Open-world layer unavailable', e); }
   try {
