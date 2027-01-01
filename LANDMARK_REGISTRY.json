@@ -2618,6 +2618,22 @@
    "owner_reviewed": false
   },
   {
+   "id": "mlkpark",
+   "name": "Martin Luther King Jr. Memorial Park, Chestnut Street edge",
+   "district": "downtown-core",
+   "osm_id": "osm-way-108282593",
+   "map_names": [],
+   "model": "photographic model (photoreal/mlkpark)",
+   "published_height_m": null,
+   "current_status": "City park, open. Murals and the space frame \"Tribute to Man\" are artworks and are left out.",
+   "sources": [
+    "https://www.tclf.org/manhattan-square-park-dr-martin-luther-king-jr-memorial-park",
+    "https://www.rochesterfirst.com/news/local-news/what-will-become-of-parks-space-frame/"
+   ],
+   "next_step": "Owner review.",
+   "owner_reviewed": false
+  },
+  {
    "id": "lyell392",
    "name": "392 Lyell Avenue",
    "district": "remaining-city",

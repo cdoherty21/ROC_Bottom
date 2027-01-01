@@ -1,0 +1,109 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2026-12-31",
+  "use": "City park",
+  "address": "353 Court Street",
+  "built": "1974",
+  "about": "A park by Lawrence Halprin with a sunken concrete plaza, opened as Manhattan Square Park and renamed for Dr. King in 2013.",
+  "tenants": [
+   {
+    "name": "Dr. Martin Luther King Jr. Memorial Park",
+    "kind": "Park",
+    "where": "whole block",
+    "status": "open"
+   }
+  ],
+  "evidence": "Chestnut Street edge from three photographs. Murals and the steel space frame are artworks and are left out.",
+  "sources": [
+   "https://www.tclf.org/manhattan-square-park-dr-martin-luther-king-jr-memorial-park",
+   "https://www.rochesterfirst.com/news/local-news/what-will-become-of-parks-space-frame/"
+  ],
+  "signs": {
+   "l1": {
+    "text": "City of Rochester",
+    "style": "letters",
+    "fg": "#4d3d2b",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "l2": {
+    "text": "Martin Luther King, Jr. Memorial Park",
+    "style": "letters",
+    "fg": "#4d3d2b",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   }
+  }
+ },
+ "photos": [
+  {
+   "credit": "Sent by the owner of this game, December 31, 2026 (looked at only)",
+   "shows": "Wall, plaza edge, skylights, benches"
+  },
+  {
+   "url": "https://orthos.its.ny.gov/arcgis/rest/services/wms/Latest/MapServer",
+   "credit": "NYS ITS Geospatial Services (looked at only)",
+   "shows": "Places from the air"
+  }
+ ],
+ "evidence": "Three photographs, State aerial, LiDAR ground.",
+ "views": {
+  "mlkpark-wall": {
+   "note": "From across Chestnut Street",
+   "x": -573,
+   "y": 97,
+   "h": 1.7,
+   "yaw": 268,
+   "pitch": 7,
+   "fov": 70,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "mlkpark-plaza": {
+   "note": "Skylights, railing and benches, as in the photograph",
+   "x": -570,
+   "y": 112,
+   "h": 1.7,
+   "yaw": 272,
+   "pitch": 4,
+   "fov": 74,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "mlkpark-air": {
+   "note": "From the air",
+   "x": -580,
+   "y": 84,
+   "h": 24,
+   "yaw": 300,
+   "pitch": -26,
+   "fov": 66,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

@@ -4,7 +4,7 @@ Made by `python3 tools/photoreal/status.py`; do not edit by hand. The same mark 
 
 | Mark | Meaning | Count |
 |---|---|---|
-| Built from real pictures | At least the main front follows photographs or video of that building | 131 buildings, 0 homes |
+| Built from real pictures | At least the main front follows photographs or video of that building | 132 buildings, 0 homes |
 | Estimate | Real outline, style, year and size from public records; no picture was used for its looks | 9541 homes |
 | Invented | Made for the story | 1 |
 | Plain map shape | Not built yet | everything else |
@@ -985,6 +985,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Loft building on East Avenue (`eastlofts`) | The west side, back and rest of the top floor are estimates. |
 | M. Dolores Denman Courthouse (`appellate`) | The Cutler Building front is only seen at a steep angle, so its window spacing and shop fronts are estimates. The rear is an estimate. |
 | Main Street Armory (`armory`) | Back, west side and hall walls are estimates. |
+| Martin Luther King Jr. Memorial Park entrance (`mlkpark`) | nothing noted |
 | Monroe Building (`monroe`) | the west side and roof are estimates. |
 | Monroe County Crime Laboratory (`crimelab`) | The south and east sides, the roof and small sizes are estimates. |
 | Monroe County Jail and Public Safety Building (`jail`) | Court, south and plaza sides, and the exact place of the door along Plymouth Avenue, are estimates; |

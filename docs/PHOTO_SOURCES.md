@@ -317,6 +317,7 @@ Links to the reference photos, so any building can be checked again. **No photo 
 | `chestnut131` | South and east sides from Broad and Chestnut | Owner of this game, December 31, 2026, looked at only |
 | `chestnut131` | [Roofs from the air](https://orthos.its.ny.gov/arcgis/rest/services/wms/Latest/MapServer) | NYS ITS Geospatial Services, looked at only |
 | `rpizza` | [Storefront in 2009](http://rochesternypizza.blogspot.com/2009/09/r-pizzeria-north.html) | The Rochester NY Pizza Blog, looked at only |
+| `mlkpark` | photographs sent by the owner, December 31, 2026 | looked at only, not stored |
 | `auditorium` | [Both fronts from the air](https://rbtl.org/venue-info/directions-parking/), [about 1930](https://rbtl.org/about/history/), [straight on](https://michaelminn.net/theatres/new_york_state/rochester_auditorium_theatre/index.html) | RBTL, Michael Minn, looked at only |
 | `lyell392` | [Front](https://www.loopnet.com/Listing/392-Lyell-Ave-Rochester-NY/5227577/), east side from the owner | GENRIS via LoopNet, owner, looked at only |
 | `stjacob`, `bigmomma` | photographs sent by the owner, December 31, 2026 | looked at only, not stored |
