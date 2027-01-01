@@ -486,7 +486,7 @@ export function createOpenWorld(api) {
 
   const css = document.createElement('style');
   css.textContent = `#ow-status{position:fixed;right:14px;bottom:64px;max-width:330px;background:#111a20d9;color:#e8eef0;border:1px solid #34474f;border-radius:9px;padding:9px 12px;font:13px/1.45 system-ui;z-index:5}
-#ow-status b{color:#f2c46d}#ow-heat{height:6px;background:#333;border-radius:3px;margin-top:5px;overflow:hidden}#ow-heat i{display:block;height:100%;background:linear-gradient(90deg,#3a86ff,#ffbe0b,#fb5607)}
+#ow-status b{color:#f2c46d}#ow-status #mission-fast-travel{display:block;width:100%;margin-top:7px;min-height:42px;border:1px solid #d8ab62;border-radius:6px;background:#59431f;color:#fff1ce;cursor:pointer;font:600 13px system-ui}#ow-status #mission-fast-travel:disabled{opacity:.6;cursor:default}#ow-status #mission-fast-travel:focus-visible{outline:2px solid white}#ow-status #mission-fast-travel small{display:block;font-weight:400}#ow-heat{height:6px;background:#333;border-radius:3px;margin-top:5px;overflow:hidden}#ow-heat i{display:block;height:100%;background:linear-gradient(90deg,#3a86ff,#ffbe0b,#fb5607)}
 #ow-ringo-btn{position:fixed;right:14px;top:350px;top:min(350px,calc(100dvh - 100px));z-index:5;background:#e08a3c;color:#1b130b;border:0;border-radius:8px;padding:8px 12px;font:600 13px system-ui;cursor:pointer}
 #ow-menu,#ow-wheel,#ow-talk{position:fixed;z-index:9;color:#eef3f5;font:14px/1.5 system-ui}
 #ow-menu{right:14px;top:390px;top:clamp(42px,calc(100dvh - 354px),390px);background:#111a20f0;border:1px solid #e08a3c;border-radius:10px;padding:10px 14px;box-sizing:border-box;min-width:min(240px,calc(100vw - 28px));max-width:calc(100vw - 28px);max-height:calc(100vh - 54px);max-height:calc(100dvh - 54px);overflow-y:auto;overscroll-behavior:contain}
@@ -538,6 +538,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
   const el = (tag, id, html = '') => { const e = document.createElement(tag); e.id = id; e.innerHTML = html; document.body.append(e); return e; };
   const scopeOverlay = el('div','ow-scope'); scopeOverlay.hidden=true;
   const vitals = el('div', 'ow-vitals'), hurtFx = el('div', 'ow-hurt'), status = el('div', 'ow-status'), btn = el('button', 'ow-ringo-btn', 'Ringo · C'), menu = el('div', 'ow-menu'), wheel = el('div', 'ow-wheel'), talk = el('div', 'ow-talk'), cross = el('div', 'ow-cross'), shopEl = el('div', 'ow-shop');
+  status.addEventListener('click',e=>{if(e.target.closest?.('#mission-fast-travel'))requestMissionTravel();});
   // Keep the five-star row mounted even at level zero; only changed states
   // touch the DOM. It is independent of health, cash, and the minimap.
   const star = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5 14.9 8.7 21.7 9.5 16.7 14.2 18 21 12 17.5 6 21 7.3 14.2 2.3 9.5 9.1 8.7Z"/></svg>';
@@ -743,6 +744,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       if(k==='z'&&!e.repeat){slowmo=!slowmo;store.setItem(SLOWKEY,slowmo?'1':'0');renderWheel();}
       return;
     }
+    if(k==='t'&&!e.repeat&&requestMissionTravel()){e.preventDefault();e.stopImmediatePropagation();return;}
     if (k === 'tab') { if(!driving && !boarding&&!entering&&!shopOpen&&menu.hidden){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)openWheel('key');} return; }
     if (k === 'c' && !e.repeat && !driving) { setRingoMenu(true); e.stopImmediatePropagation(); return; }
     if(k==='j'&&!e.repeat&&storyLayer?.fighting&&!driving){if(arsenal.current!=='unarmed')arsenal.equip('unarmed');punch();e.preventDefault();e.stopImmediatePropagation();return;}
@@ -1288,6 +1290,59 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     archiveOwnedRide();stopCar();pendingCar=null;carColor=kind==='pickup'?0x79c7d0:kind==='van'?0xf3f0e9:kind==='plow'?0xd9641a:0x5e6872;
     setCarBody(kind,carColor,0);Object.assign(car,createVehicle(kind,best.x,best.y,best.heading),{z:best.z,storyToken:token,placed:true,engine:false,lights:false,signal:0,fuelLitres:initialFuel(kind,'assigned:'+best.x+':'+best.y,.65,.98),fuelEmptyNotified:false});carMesh.visible=true;wreckSaid=false;return true;
   }
+  // Locate the *current* authored destination on a legal loaded public road.
+  // Reuse the same footprint, hull, ground, vehicle and pedestrian checks as
+  // ordinary story loans. Never mutate the holder during a failed search.
+  function missionLanding(offer){
+    if(!driving||!car.placed||boarding||occupant||!offer)return null;
+    if(storyLayer.story.mission?.id!==offer.mission||storyLayer.story.state.step!==offer.step||storyLayer.story.stage?.transit!==true||storyLayer.story.state.failed||police.wanted.stars)return null;
+    refreshRoads();let best=null;
+    const dims=carDims;
+    for(const e of graph.edges){
+      const tags=e.driveTags||{};
+      if(!['residential','primary','secondary','tertiary','unclassified','living_street','service'].includes(e.highway)||e.half<dims.width/2+.5||[tags.access,tags.motor_vehicle,tags.vehicle].some(v=>['private','no','permit','restricted','military','customers','destination'].includes(v))||['driveway','parking_aisle'].includes(tags.service)||tags.bridge&&tags.bridge!=='no'||tags.tunnel&&tags.tunnel!=='no'||Number(tags.layer)||tags.indoor==='yes')continue;
+      for(let i=1;i<e.pts.length;i++){
+        const [x,y]=e.pts[i-1],[u,v]=e.pts[i],len=Math.hypot(u-x,v-y),margin=dims.len/2+.35;
+        if(len<margin*2||Math.min(Math.hypot(x-offer.x,y-offer.y),Math.hypot(u-offer.x,v-offer.y))>len+15)continue;
+        const dx=(u-x)/len,dy=(v-y)/len,along=Math.max(margin,Math.min(len-margin,(offer.x-x)*dx+(offer.y-y)*dy)),heading=Math.atan2(dy,dx);
+        const offset=e.oneway?0:Math.min(LANE,e.half-dims.width/2-.25);
+        for(const shift of [0,-3,3,-6,6,-9,9]){
+          const k=along+shift;if(k<margin||k>len-margin)continue;
+          const a=x+dx*k+dy*offset,b=y+dy*k-dx*offset,d=Math.hypot(a-offer.x,b-offer.y);
+          if(d>12||!loaded(a,b)||api.contains?.(a,b)===false||Water.waterAt(a,b))continue;
+          const score=d+Math.abs(Math.atan2(Math.sin(heading-offer.heading),Math.cos(heading-offer.heading)))*.3;
+          if(best&&score>=best.score)continue;
+          const z=vehicleGroundAt(a,b);if(!Number.isFinite(z))continue;
+          const p={x:a,y:b,z,heading},hull=hullRing(a,b,heading,dims,.08),top=z+(dims.height||1.53);
+          if(footprint(a,b,heading,dims,.12).some(([px,py])=>!loaded(px,py)||api.contains?.(px,py)===false||api.sidewalkAt?.(px,py)!=='vehicle'||Water.waterAt(px,py)||Math.abs(vehicleGroundAt(px,py,z+.6)-z)>.55||carSolid(px,py,p))||vehicleHullHit(hull,z+.05,top)||vehicleCollisionShapes(a,b,z,car,true).some(q=>polygonHitsPrism(hull,z+.05,top,q)))continue;
+          if(traffic.peds.some(q=>vehicleContains(p,dims,q.x,q.y,.65))||cyclists.actors.some(q=>vehicleContains(p,dims,q.x,q.y,.65)))continue;
+          // At least one real door-side open walk point on the same grade.
+          const room=dims.width/2+1.05;if(![-1,1].some(side=>{const px=a-dy*room*side,py=b+dx*room*side;return nav.walkable(px,py)&&Math.abs(walkGroundAt(px,py)-z)<.8;}))continue;
+          best={...p,score};
+        }
+      }
+    }
+    return best;
+  }
+  function commitMissionLanding(p,offer){
+    if(!p||!driving||boarding||occupant||storyLayer.story.mission?.id!==offer.mission||storyLayer.story.state.step!==offer.step||storyLayer.story.state.failed)return false;
+    // Same vehicle object/body, seats, fuel, title, cargo and story token.
+    tireFX.breakTrail();Object.assign(car,p,{speed:0,vx:0,vy:0,vz:0,r:0,steer:0,pitch:0,roll:0,pv:0,rv:0});delete car.score;
+    playerDrive.reset(car,p.z);
+    Object.assign(me,{x:car.x,y:car.y,z:(car.chassisZ??car.z)+.3,heading:car.heading,vx:0,vy:0,vz:0,speed:0,grounded:true,drawZ:null});
+    if(ringo.mode==='riding'){ringo.x=car.x;ringo.y=car.y;}
+    cam.yaw=car.heading-Math.PI/2;roadsT=0;return true;
+  }
+  function missionTravelOffer(){
+    if(api.review||api.demoCar||api.failureActive?.()||api.busy?.()||api.playing?.()===false||!driving||boarding||entering||occupant||!car.placed||!(car.fuelLitres>0)||!car.engine||police.wanted.stars||storyLayer.phoneOpen||gps?.opened||shopOpen||!menu.hidden||wheelOpen||sideLayer.core.state.active||job||me.action||me.swimming||Math.abs(car.pitch||0)>.25||Math.abs(car.roll||0)>.3)return null;
+    return storyLayer.transitOffer?.()||null;
+  }
+  function requestMissionTravel(){
+    const offer=missionTravelOffer();if(!offer)return false;
+    if(chassisSpeed(car)>.45){toast('Stop safely before fast travelling.');return true;}
+    if(!loaded(car.x,car.y)||api.sidewalkAt?.(car.x,car.y)!=='vehicle'){toast('Stop on a clear paved road before fast travelling.');return true;}
+    return !!api.storyTransit?.(offer);
+  }
   const sideSafeWalk=(x,y)=>loaded(x,y)&&nav.walkable(x,y)&&api.sidewalkAt?.(x,y)!=='vehicle';
   const sideLayer=createSideMissions({root,store,gps,say,toast,loaded,groundAt:walkGroundAt,makeActor:pedModel,
     safeWalk:sideSafeWalk,resolveWalk:(x,y)=>{if(sideSafeWalk(x,y))return{x,y};for(let r=.5;r<=3;r+=.5)for(let j=0;j<12;j++){const a=x+Math.cos(j*Math.PI/6)*r,b=y+Math.sin(j*Math.PI/6)*r;if(sideSafeWalk(a,b))return{x:a,y:b};}return null;},
@@ -1544,7 +1599,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     get tireFX(){return tireFX.stats();},
     get occupiedOnFoot(){return !!(boarding?.occupied||boarding?.reactionLeft>0);}, get occupiedEntry(){return {seated:!!occupant,active:!!boarding?.occupied,progress:boarding?.occupied?boarding.preT/OCCUPIED_ACTION_SECONDS:0};}, get driving() { return driving; }, get carLinearSpeed(){return chassisSpeed(car);}, get carCenterZ(){return (car.chassisZ??car.z??me.z)+(carDims.tune?.h??CLASSES[car.kind]?.h??.55);}, get carAction(){return boarding?.pose||storyLayer.workPose()||sideLayer.workPose()||null;}, get boardingView(){return boarding?{kind:boarding.kind,side:boarding.stand.side,x:car.x,y:car.y,z:car.z,heading:car.heading,progress:boarding.t/CAR_ACTION_SECONDS,occupantScene:boarding.landing||null}:null;}, get equipProgress(){return equipMotion>0?1-equipMotion/.52:null;}, cancelInteraction, get seat() { const e = carBody?.userData.eye; return e && [e[0], e[1] - .3, e[2]]; }, get aiming() { return !driving && !boarding && arsenal.current !== 'unarmed'; }, get timeScale() { return wheelOpen && slowmo ? .25 : 1; },
     weaponPose, viewWeapon, get sights(){return sights;}, get wheelOpen(){return wheelOpen;}, pistol, get pistolStance() { return pistol.stance; },
-    ringo, missions, story:storyLayer, npcVoices:voicedPeds, personalProgression, sideMissions:sideLayer, explorer, car, traffic, cyclists, arsenal, nav, targets, command, enterCar, exitCar, releaseAt, vehicleCollisionShapes, interact, fire, items, openWheel, closeWheel, police, junctions3d, graph: () => graph, punch, inReach, strike,
+    missionLanding,commitMissionLanding,requestMissionTravel,ringo, missions, story:storyLayer, npcVoices:voicedPeds, personalProgression, sideMissions:sideLayer, explorer, car, traffic, cyclists, arsenal, nav, targets, command, enterCar, exitCar, releaseAt, vehicleCollisionShapes, interact, fire, items, openWheel, closeWheel, police, junctions3d, graph: () => graph, punch, inReach, strike,
     hurt: (amount, why) => police.hurt(amount, why),
     save: clock => {ringo.persist();return makeSave({me:boarding?{...me,...boarding.safe}:me, car:car.placed?garageCurrent():pendingCar?{...pendingCar,placed:true}:garageCurrent(), driving:driving||(!car.placed&&pendingCar?.resumeDriving===true), clock, health:police.health, garage});},
     // Restore a save (play3d calls this once the world around the saved spot has loaded).
@@ -1631,6 +1686,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
         else if(entering.t>7 || me.swimming || me.action || Math.hypot(me.x-car.x,me.y-car.y)>carDims.len+5){entering=null;ow.autoMove=null;toast('Could not reach the driver’s door.');}
       } else ow.autoMove=null;
       if (!driving) return false;
+      if(!modalBusy&&input?.takePressed('drive','fastTravel')&&requestMissionTravel()&&!me.ready)return true;
       const ai = ow.autopilot?.(car, dt); // test hook: analog inputs {throttle, brake, steer, handbrake} from a script
       const thr = ai ? ai.throttle : Math.min(1, (keys.has('w') || keys.has('arrowup') ? 1 : 0) + pad('drive', 'forward'));
       const brk = ai ? ai.brake : Math.min(1, (keys.has('s') || keys.has('arrowdown') ? 1 : 0) + pad('drive', 'backward'));
@@ -1913,6 +1969,10 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       const nearCar = !driving && car.placed && Math.hypot(me.x - car.x, me.y - car.y) < 3.2;
       const bits = [];
       const campaignHud=storyLayer.hud();if(campaignHud)bits.push(campaignHud);
+      const trip=missionTravelOffer(),stop=chassisSpeed(car)>.45;
+      if(trip){const binding=input?.settings?.bindings?.drive?.fastTravel,button=globalThis.ROCControls?.label?.(binding)||'D-pad ↑';
+        bits.push('<button id="mission-fast-travel" type="button" '+(stop?'disabled':'')+'>Fast travel to next location<small>'+ (stop?'Stop safely first':Math.round(trip.distance/160.934)/10+' mi · T / '+esc(button))+'</small></button>');}
+
       const sideHud=sideLayer.hud();if(sideHud)bits.push(sideHud);
       const explorerHud=explorer.hud();if(explorerHud)bits.push(explorerHud);
       if (obj) bits.push(`<b>${esc(obj.id === 'plate' ? DATA.missions.plate.title : DATA.missions.whitehot.title)}</b> · ${esc(obj.text)}`);
