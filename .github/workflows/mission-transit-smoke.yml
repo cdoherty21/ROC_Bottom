@@ -1,0 +1,52 @@
+name: Actual story transit fast travel
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+concurrency:
+  group: roc-mission-transit-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  # Full fresh Act I and replay passed on f631ab2 (run 53165874289);
+  # final release test repeats all directly affected transit paths.
+  actual:
+    if: github.head_ref == 'dot/mission-transit'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [m1-return, m2-home, m3-estate, m3-return, m4-mario, m5-casino, required, completed]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: |
+          python -m pip install playwright
+          if ! command -v google-chrome && ! command -v chromium; then
+            python -m playwright install chromium
+          fi
+      - run: node tests/test_mission_transit.mjs
+      - name: Overlay exact candidate on current complete published map
+        run: |
+          mkdir -p work
+          git clone --single-branch --branch gh-pages --depth 1 https://github.com/cdoherty21/ROC_Bottom.git work/live
+          git -C work/live fetch --depth=1 origin 1ad0b970115cb7ec81851caa1cb42af145af62d5
+          git -C work/live checkout --detach 1ad0b970115cb7ec81851caa1cb42af145af62d5
+          python qa/stage_published_runtime.py
+      - name: Actual story transit via game UI
+        run: python qa/check_mission_transit.py work/main-fixture qa-mission-transit ${{ matrix.case }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mission-transit-${{ matrix.case }}
+          path: qa-mission-transit
+          retention-days: 1
+          if-no-files-found: ignore

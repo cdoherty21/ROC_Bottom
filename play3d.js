@@ -10,7 +10,7 @@ import {interiors} from '/interiors.js';
 import {GREG_DEPOT,depotCleared,gregDoorNear,buildGregDepot} from '/greg_depot.mjs';
 import {STORY_INTERIORS} from '/story_interior_core.mjs';
 import {createStoryInteriorRuntime} from '/story_interior_runtime.js';
-import {ACT_ONE_SITES} from '/story_act_one.mjs';
+import {ACT_ONE_SITES,MARIO_LAWN} from '/story_act_one.mjs';
 import {createSubway} from '/subway3d.js';
 import {createFictionalSewers} from '/sewer_scene.js';
 import {UtilityStreetscape} from '/utility3d.js';
@@ -2456,6 +2456,33 @@ function buildChunk(id, features, d, streets) {
     return !woodSources[k]&&q>=128+50&&q!==255;
   };
   buildGregDepot(THREE,{bounds:[x0,y0,x1,y1],ground:meshHeight,group,addSupport:support,disposables,colliders,roadMaterial:ROAD,snowify,low:LOW,makePlow:(paint,i)=>carModel('plow',paint,i,{low:LOW,parked:true,far:LOW}),makeYardMaterial:map=>{const m=new THREE.MeshStandardMaterial({map,color:0x8e8d87,roughness:.97});pave(m,'asphalt',LOW);snowify(m,.48);return m;}});
+  // Fictional front-lawn car display on the mapped Rossman Drive house site.
+  // No house remodeling, no road/sidewalk changes. Only vehicles with clear,
+  // gently graded wheel support and solid collision enter the owning chunk.
+  if(features.some(f=>f.id===MARIO_LAWN.footprint))for(const [i,p] of MARIO_LAWN.cars.entries()){
+    const {x,y,heading,model,paint}=p;
+    if(x<x0||y<y0||x>=x1||y>=y1)continue;
+    const o=carModel(model,paint,i,{low:LOW,parked:true,far:LOW}),dims=o.userData.dims,ring=hullRing(x,y,heading,dims,.06);
+    const cs=Math.cos(heading),sn=Math.sin(heading);
+    const samples=o.userData.wheels.map(w=>{const lx=w.position.x,lz=w.position.z;return {lx,lz,h:meshHeight(x+lz*cs-lx*sn,y+lz*sn+lx*cs)};});
+    const mean=(a,k)=>a.reduce((sum,v)=>sum+v[k],0)/a.length;
+    const sides=[samples.filter(w=>w.lx>0),samples.filter(w=>w.lx<0)];
+    const ends=[samples.filter(w=>w.lz>0),samples.filter(w=>w.lz<0)];
+    if(samples.length!==4||sides.some(a=>!a.length)||ends.some(a=>!a.length)||samples.some(v=>!Number.isFinite(v.h)))continue;
+    const h=mean(samples,'h'),sx=(mean(sides[0],'h')-mean(sides[1],'h'))/(mean(sides[0],'lx')-mean(sides[1],'lx')),sz=(mean(ends[0],'h')-mean(ends[1],'h'))/(mean(ends[0],'lz')-mean(ends[1],'lz'));
+    const spread=Math.max(...samples.map(v=>Math.abs(v.h-h-sx*v.lx-sz*v.lz)));
+    if(Math.hypot(sx,sz)>.18||spread>.13||colliders.some(c=>polygonHitsPrism(ring,h-.3,h+dims.height+.3,c)))continue;
+    const right=new THREE.Vector3(-sn,sx,-cs).normalize(),forward=new THREE.Vector3(cs,sz,-sn).normalize(),up=forward.clone().cross(right).normalize();
+    right.copy(up).cross(forward).normalize();
+    o.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(right,up,forward));
+    o.position.set(x,h,-y);o.name='mario-fictional-lawn-car-'+i;
+    o.updateMatrixWorld(true);
+    const contacts=o.userData.wheels.map(w=>{const v=new THREE.Vector3();w.getWorldPosition(v);v.y-=dims.wheelR;return v.y-meshHeight(v.x,-v.z);});
+    if(contacts.some(v=>!Number.isFinite(v)||Math.abs(v)>.18))continue;
+    group.add(o);
+    colliders.push({group:COLLISION_GROUPS.VEHICLE,id:o.name,rings:[ring],box:bbox(ring),base:h-.3,top:h+dims.height+.15,parked:true});
+    (group.userData.marioLawnCars??=[]).push({x,y,model,contacts});
+  }
   let vergePlan=[],vergeNatural=null,vergeGround=null,vergeRoad=null,supportIndex=null;
   if(terrain&&streets&&!field&&pavementSampler?.count){
     // Use the final actual support triangles, including curbs and garden walks.
@@ -2796,7 +2823,17 @@ const failure=new FailureStateManager({
 const failureAudio={lowPass:failureLowPass,impact:kind=>soundCue(kind==='cuffed'?'cuffed':'flatlined',{bus:'ui',gain:.9,cooldown:.4})};
 function controlsLocked(){return failure.active||!!TRAVEL;}
 for(const ev of ['keydown','keyup','mousedown','mouseup','mousemove','wheel','pointerdown','pointermove','pointerup','click','contextmenu']){
-  addEventListener(ev,e=>{if(!controlsLocked())return;e.stopImmediatePropagation();if(e.cancelable)e.preventDefault();},{capture:true,passive:false});
+  addEventListener(ev,e=>{
+    if(!controlsLocked())return;
+    // Keep the world locked, but allow the single explicit cancellation UI.
+    // The capture guard otherwise swallows events before the button receives them.
+    if(!failure.active&&TRAVEL?.mission&&!TRAVEL.returning){
+      const cancelTarget=e.target?.closest?.('#cancel-story-travel');
+      if(ev==='keydown'&&(e.key==='Escape'||cancelTarget&&(e.key==='Enter'||e.key===' ')))cancelMissionTravel();
+      else if(cancelTarget&&['pointerdown','pointerup','mousedown','mouseup','click'].includes(ev))return;
+    }
+    e.stopImmediatePropagation();if(e.cancelable)e.preventDefault();
+  },{capture:true,passive:false});
 }
 function placeFailureCamera(){
   const shot=failure.sample(),f=failureCamera;if(!shot||!f)return;
@@ -3291,6 +3328,18 @@ function fastTravelWaypoint(point,name,{fromMap=false}={}) {
   if(!world?.chunks?.some(c=>c.id===stream.id(x,y)))return false;
   const accepted=respawnAt({x,y,name:name||'Waypoint'},[name||'Waypoint','Fast travel complete'],()=>writeSave(),{strict:true});if(accepted)globalThis.rocUISound?.('travel');return accepted;
 }
+// Story trips reuse the strict fade/stream pipeline; the single live
+// vehicle stays seated and unchanged until a validated arrival commits.
+function storyTransit(offer){
+  if(!offer||storyInterior.active||FLIGHT?.active||subway.active||!me.ready||!stream||controlsLocked()||REVIEW||SHELL?.paused||!OW?.driving||OW.carAction||OW?.police?.wanted?.stars||!Number.isFinite(offer.x)||!Number.isFinite(offer.y)||regionMap&&!regionMap.contains(offer.x,offer.y)||!world?.chunks?.some(c=>c.id===stream.id(offer.x,offer.y)))return false;
+  const accepted=respawnAt({x:offer.x,y:offer.y,name:offer.name},[offer.name,'Arrived · continue the mission'],()=>writeSave(),{strict:true,mission:offer});
+  if(accepted)globalThis.rocUISound?.('travel');return accepted;
+}
+function cancelMissionTravel(){
+  const T=TRAVEL;if(!T?.mission||T.returning)return false;
+  Object.assign(T,{x:T.origin.x,y:T.origin.y,t:0,returning:true,name:'Travel cancelled',lines:['Travel cancelled','Returning to your parked vehicle and current objective.'],done:null});
+  travelEl.querySelector('#cancel-story-travel')?.remove();return true;
+}
 function safeWaypointSpawn(tx,ty) {
   let best=null;
   for(const chunk of stream.cache.values())for(const f of chunk.features){
@@ -3317,10 +3366,11 @@ function respawnAt(site, lines = [], done = null, options = {}) {
   if(storyInterior.active){storyInterior.exit({force:true,saveNow:false,silent:true});storyInterior.clearPending();}
   finishImpact();
   if(regionMap&&!regionMap.contains(site.x,site.y)){if(options.strict)return false;site={x:spawnPoint[0],y:spawnPoint[1],name:'Liberty Pole'};lines=['Liberty Pole','Destination outside the story region; returned to the city.'];}
-  OW?.cancelInteraction?.();
+  if(!options.mission)OW?.cancelInteraction?.();
   const door=!options.strict&&Number.isFinite(site.door?.x)&&Number.isFinite(site.door?.y)?site.door:null; // the jail lets you out at its own door
-  TRAVEL = {x: door?.x??site.x, y: door?.y??site.y, name: site.name, lines, done, t: 0,serial:++travelSerial,strict:!!options.strict,spot:options.spot||null,door,origin:options.strict?{x:me.x,y:me.y,z:me.z,heading:me.heading}:null};
+  TRAVEL = {x: door?.x??site.x, y: door?.y??site.y, name: site.name, lines, done, t: 0,serial:++travelSerial,strict:!!options.strict,spot:options.spot||null,mission:options.mission||null,door,origin:options.strict?{x:me.x,y:me.y,z:me.z,heading:me.heading}:null};
   me.ready = false; me.action = null; me.vz = 0; me.speed = 0; keys.clear();
+  travelEl.style.zIndex=options.mission?'2147483000':'20';if(options.mission)document.exitPointerLock?.();
   // Every streamed travel uses the shared seven-second art/tip rotation.
   window.rocLoading?.stop?.(travelEl);
   travelEl.classList.add('roc-loading-view');
@@ -3328,6 +3378,8 @@ function respawnAt(site, lines = [], done = null, options = {}) {
   travelEl.style.opacity = 1; travelEl.style.pointerEvents = 'auto';
   if(failure.active)travelEl.style.transition='none';
   window.rocLoading?.start?.(travelEl);
+  if(options.mission){const cancel=document.createElement('button');cancel.id='cancel-story-travel';cancel.type='button';cancel.textContent='Cancel fast travel · Esc';cancel.style.cssText='position:absolute;z-index:25;bottom:24px;right:24px;background:#18232d;color:#fff;border:1px solid #acb9c4;border-radius:8px;padding:12px 18px;cursor:pointer;pointer-events:auto;touch-action:manipulation;font:600 15px system-ui';const cancelPress=e=>{e.preventDefault();e.stopPropagation();cancelMissionTravel();};cancel.addEventListener('pointerdown',e=>{if(e.isPrimary!==false&&(e.button===0||e.pointerType==='touch'))cancelPress(e);});cancel.addEventListener('click',cancelPress);travelEl.append(cancel);cancel.focus({preventScroll:true});}
+
   if(failure.active)document.getElementById('roc-failure').style.visibility='hidden';
   return true;
 }
@@ -3335,10 +3387,10 @@ function travelTick(dt) {
   if (!TRAVEL || !stream) return;
   const T = TRAVEL; T.t += dt;
   const built = chunks.get(stream.id(T.x, T.y))?.group;
-  if (!(built && T.t > 1.5) && T.t < 25) return; // after 25 s go with whatever has loaded
+  if (!(built && T.t > (T.mission?3:1.5)) && T.t < 25) return; // after 25 s go with whatever has loaded
   let p;
   if(T.strict){
-    p=T.returning?(built?T.origin:null):T.spot?(built?{...T.spot,z:walkGroundAt(T.x,T.y)}:null):safeWaypointSpawn(T.x,T.y);
+    p=T.returning?(built?T.origin:null):T.mission?(built?OW?.missionLanding?.(T.mission):null):T.spot?(built?{...T.spot,z:walkGroundAt(T.x,T.y)}:null):safeWaypointSpawn(T.x,T.y);
     if(!p){
       if(T.t<25)return;
       if(!T.returning){Object.assign(T,{x:T.origin.x,y:T.origin.y,t:0,returning:true,name:'Travel cancelled',lines:['Travel cancelled','No safe street landing was available. Returning you to your previous location.'],done:null});return;}
@@ -3350,15 +3402,20 @@ function travelTick(dt) {
     const s=free?null:findSpawn([T.x,T.y]);if(!free&&!s&&T.t<25)return;
     p=free?{x:T.x,y:T.y,heading:T.door.heading}:s&&s.d<250?s:{x:T.x,y:T.y};if(!free)T.door=null;
   }
+  if(T.mission&&!T.returning){
+    if(!OW?.commitMissionLanding?.(p,T.mission)){cancelMissionTravel();return;}
+    me.ready=true;
+  }else{
   me.x=p.x;me.y=p.y;me.z=T.strict?p.z+(T.returning?0:.12):(p.z??walkGroundAt(p.x,p.y)+.5);me.vz=0;if(T.strict){me.vx=me.vy=0;me.drawZ=null;me.speed=0;me.grounded=true;}me.heading=T.strict||T.door?p.heading:Math.atan2(T.y-p.y,T.x-p.x)+Math.PI;me.ready=true;
-  if(typeof OW!=='undefined'&&OW?.driving&&!T.returning)OW.releaseAt?.({x:me.x,y:me.y,z:me.z,heading:me.heading});
+  if(typeof OW!=='undefined'&&OW?.driving&&!T.returning&&!T.mission)OW.releaseAt?.({x:me.x,y:me.y,z:me.z,heading:me.heading});
+  }
   TRAVEL = null;
   window.rocLoading?.stop?.(travelEl);travelEl.classList.remove('roc-loading-view');
   travelEl.style.transition='opacity .6s';
   if(failure.active)document.getElementById('roc-failure').style.visibility='';
   T.done?.();
   travelEl.innerHTML = `<b style="font-size:26px">${esc(T.lines[0] || T.name)}</b>` + T.lines.slice(1).map(l => `<span style="max-width:560px">${esc(l)}</span>`).join('');
-  setTimeout(() => { if(!TRAVEL&&travelSerial===T.serial){travelEl.style.opacity = 0; travelEl.style.pointerEvents = 'none';} }, 3200);
+  setTimeout(() => { if(!TRAVEL&&travelSerial===T.serial){travelEl.style.opacity = 0; travelEl.style.pointerEvents = 'none';if(T.mission)travelEl.style.zIndex='20';} }, 3200);
 }
 // ---------------------------------------------------------------------------
 // Planning-area map (GTC reference layout): location label, minimap and full map (M)
@@ -3718,7 +3775,7 @@ async function start() {
   try {
     const data = gameplayData;
     if (data && qs.get('openworld') !== '0') OW = createOpenWorld({scene, camera, renderer, physics, physicsDrive:new RapierDriveAdapter(physics,preparePhysics), me, cam, keys, input, colliderHit, characterSolid, vehicleHullHit, walkGroundAt, vehicleGroundAt, groundAt, loaded, Water, hero, gps, toast, shake: a => rig.shake(a), cinematic: () => { rig.cinematic = !rig.cinematic; toast(rig.cinematic ? 'Cinematic camera' : 'Chase camera'); },
-      saveNow:writeSave, storyInterior, gregNear:()=>gregDoorNear(me.x,me.y), gregEntry:()=>gregDoorNear(me.x,me.y)&&storyInterior.enter({layout:STORY_INTERIORS.greg},{x:me.x,y:me.y,z:me.z,heading:me.heading}), wardrobeReady:()=>actorWardrobeSettled, stream: () => stream, serviceFixtures:(x,y,r)=>[...chunks.values()].flatMap(c=>c.group?.userData?.surveyObjects||[]).filter(f=>['mailbox_home','post_box','bin'].includes(f.k)&&Math.hypot(f.x-x,f.y-y)<r).sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y)).slice(0,48), sidewalkAt:(x,y)=>groundSurfaceAt(x,y,true), audioSurfaceAt:(x,y,z)=>surfaceAt(x,y,z), data, demoCar:driveDemo, low: LOW, firstPerson: () => rig.first, review:!!REVIEW, reviewFlying:()=>reviewControls?.flying, storage:reviewStorage, storyPreview, busy: () => controlsLocked()||!!impactBody||inspector.open||!!SHELL?.paused||!!FLIGHT?.active, playing:()=>!!SHELL?.playing&&!SHELL?.paused&&!controlsLocked(), failureActive:()=>failure.active, failure:(kind,reset)=>kind==='flatlined'?failure.TriggerFlatlined(reset):failure.TriggerCuffed(reset), storyStart:site=>{if(!site?.walk)return false;return respawnAt({x:site.walk[0],y:site.walk[1],name:site.label},['DAY ONE','Morning Shift & Commercial Freight'],()=>{storyInterior.requestWake();OW?.story?.route();writeSave();},{strict:true});}, storyTime:(day,hour)=>{if(CLOCK&&Number.isFinite(hour)){CLOCK.hour=hour;CLOCK.day=Math.max(CLOCK.day,day-1);WEATHER?.setSky(skyAt(hour));skyT=2;}}, storyWeather:winter=>{if(WEATHER&&SHELL){const settings=SHELL.settings;WEATHER.set(winter?{...settings,season:'winter',weather:'snow'}:settings);}}, anim: () => heroAnim, respawn, respawnAt, knock:physicalKnock,
+      saveNow:writeSave, storyInterior, gregNear:()=>gregDoorNear(me.x,me.y), gregEntry:()=>gregDoorNear(me.x,me.y)&&storyInterior.enter({layout:STORY_INTERIORS.greg},{x:me.x,y:me.y,z:me.z,heading:me.heading}), wardrobeReady:()=>actorWardrobeSettled, stream: () => stream, serviceFixtures:(x,y,r)=>[...chunks.values()].flatMap(c=>c.group?.userData?.surveyObjects||[]).filter(f=>['mailbox_home','post_box','bin'].includes(f.k)&&Math.hypot(f.x-x,f.y-y)<r).sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y)).slice(0,48), sidewalkAt:(x,y)=>groundSurfaceAt(x,y,true), audioSurfaceAt:(x,y,z)=>surfaceAt(x,y,z), data, demoCar:driveDemo, low: LOW, firstPerson: () => rig.first, review:!!REVIEW, reviewFlying:()=>reviewControls?.flying, storage:reviewStorage, storyPreview, busy: () => controlsLocked()||!!impactBody||inspector.open||!!SHELL?.paused||!!FLIGHT?.active, playing:()=>!!SHELL?.playing&&!SHELL?.paused&&!controlsLocked(), failureActive:()=>failure.active, failure:(kind,reset)=>kind==='flatlined'?failure.TriggerFlatlined(reset):failure.TriggerCuffed(reset), storyTransit,storyStart:site=>{if(!site?.walk)return false;return respawnAt({x:site.walk[0],y:site.walk[1],name:site.label},['DAY ONE','Morning Shift & Commercial Freight'],()=>{storyInterior.requestWake();OW?.story?.route();writeSave();},{strict:true});}, storyTime:(day,hour)=>{if(CLOCK&&Number.isFinite(hour)){CLOCK.hour=hour;CLOCK.day=Math.max(CLOCK.day,day-1);WEATHER?.setSky(skyAt(hour));skyT=2;}}, storyWeather:winter=>{if(WEATHER&&SHELL){const settings=SHELL.settings;WEATHER.set(winter?{...settings,season:'winter',weather:'snow'}:settings);}}, anim: () => heroAnim, respawn, respawnAt, knock:physicalKnock,
       world: () => ({day: CLOCK?.day ?? 0, hour: CLOCK?.hour ?? 19, rain: WEATHER?.kind === 'rain', weather: WEATHER?.kind, season: WEATHER?.season, night: NIGHT.value, density: density(CLOCK?.hour ?? 19)})});
   } catch (e) { console.warn('Open-world layer unavailable', e); }
   try {

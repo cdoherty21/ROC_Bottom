@@ -133,6 +133,21 @@ try{
  console.log('Fast travel location eligibility and safe street landing tests passed');
 }
 
+// Explicit mission cancellation retains original seated location and never
+// invokes the success callback; the actual pointer interaction is covered by
+// mission-transit-smoke.yml in the real game.
+{
+ const origin={x:4,y:5,z:3,heading:1},me={...origin,ready:false},removed=[];
+ const context=vm.createContext({TRAVEL:{mission:{mission:1,step:10},x:80,y:90,t:2,origin,done:()=>{throw Error('cancel cannot complete trip');}},travelEl:{querySelector:()=>({remove:()=>removed.push(true)})}});
+ const select=(a,b)=>source.slice(source.indexOf(a),source.indexOf(b,source.indexOf(a)));
+ vm.runInContext(select('function cancelMissionTravel(', 'function safeWaypointSpawn('),context);
+ assert.equal(vm.runInContext('cancelMissionTravel()',context),true);
+ assert.equal(context.TRAVEL.returning,true);assert.equal(context.TRAVEL.x,4);assert.equal(context.TRAVEL.y,5);
+ assert.equal(context.TRAVEL.done,null);assert.equal(context.TRAVEL.t,0);assert.equal(removed.length,1);
+ assert.equal(me.ready,false);assert.equal(vm.runInContext('cancelMissionTravel()',context),false);
+ console.log('Explicit mission cancellation preserves original transfer and leaves arrival callback unset');
+}
+
 // On a failed strict landing, re-stream original location; never use the raw target.
 {
  const origin={x:4,y:5,z:3,heading:1},me={...origin,ready:false},fades=[],saved=[];

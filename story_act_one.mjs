@@ -3,8 +3,12 @@
 // Legacy previews keep their original IDs/save key. New canonical state is separate.
 export const ACT_ONE_KEY='roc.story.act1.v1';
 const site=(road,walk,heading,street,label)=>({road,walk,heading,street,label,canonical:label,provisional:false});
-// Public mapped approaches in the retained release, not real home addresses,
-// businesses or alleged incident sites. The sets/scenes themselves are invented.
+// Public mapped approaches in the retained release. User-designated story locations
+// use existing public mapped geometry; the characters, lots, and events are fictional.
+// Rossman Drive: NYS geocoder 100 match, mapped house footprint contains the
+// address point; Census street geocoder independently confirms the approach.
+export const MARIO_LAWN=Object.freeze({footprint:"msft-global-6083fb436a5d35d46cb1",roadId:"osm-way-20131971",
+  cars:Object.freeze([{x:7028.8,y:3195.8,heading:-.047866,model:"sedanM",paint:0x234b6b},{x:7036.4,y:3195.8,heading:-.047866,model:"crossover",paint:0xb3b5b8}])});
 export const ACT_ONE_SITES=Object.freeze({
   a1Home:site([9743.66,-6073.38],[9742.6,-6067.98],.1933,'Crescent Road, Fairport','Fairport home (fictional scene)'),
   a1Depot:site([-57.98,2019.22],[-49.79,2015.49],1.1439,'North Street','Restaurant equipment depot (fictional gameplay)'),
@@ -12,14 +16,15 @@ export const ACT_ONE_SITES=Object.freeze({
   a1Pittsford:site([5866.73,-6973.98],[5858.9,-6969.54],-2.0872,'Pittsford village area','Pittsford cleanout (fictional set)'),
   a1Irondequoit:site([1769.57,4944.05],[1769.57,4955.05],.0002,'Irondequoit · Ridge Road area','Foreclosed estate (fictional set)'),
   a1Pete:site([1207.93,4948.30],[1210.10,4939.56],.2428,'Irondequoit · Ridge Road area','Pete’s meeting spot (fictional)'),
-  a1Mario:site([9230.19,2984.67],[9230.52,2993.66],-.0367,'Webster · Plank Road corridor','Mario’s dealership (fictional set)'),
+  a1Mario:site([7045.47,3181.513],[7040.8,3192.7],-.047866,'Rossman Drive, Webster','Mario’s front-lawn dealership (fictional set)'),
   a1RecoveryA:site([9148.69,2819.53],[9157.68,2819.21],-1.6065,'Webster area','Vehicle challenge A (fictional arena)'),
   a1RecoveryB:site([9171.30,3461.15],[9180.29,3460.90],-1.5992,'Webster area','Vehicle challenge B (fictional arena)'),
   a1Casino:site([-735.31,439.88],[-726.67,442.40],-1.2868,'Downtown · Parcel 5','Genesee Crown (fictional casino)')
 });
 const talk=(site,actor,text,lines)=>({type:'talk',site,actor,text,lines});
 const car=(site,kind,token,text)=>({type:'vehicle',site,kind,token,text});
-const drive=(site,text)=>({type:'drive',site,text,limit:0,minHealth:0});
+// Opt-in only for ordinary transport after all mission-critical actions.
+const drive=(site,text,transit=false)=>({type:'drive',site,text,limit:0,minHealth:0,...(transit?{transit:true}:{})});
 const work=(site,prop,count,text,actor)=>({type:'work',site,prop,count,text,actor});
 const call=(site,actor,text,lines)=>({type:'call',site,actor,text,lines});
 const fight=(site,actor,count,text)=>({type:'fight',site,actor,count,text});
@@ -37,11 +42,11 @@ export const ACT_ONE=Object.freeze([
     drive('a1Freight','Drive the delivery to Greece'),
     work('a1Freight','equipment',2,'Unload the marked equipment','customer'),
     talk('a1Freight','customer','Confirm the delivery',['Receiver: That’s everything. Thanks.','Connor: One less thing to deal with.']),
-    drive('a1Depot','Return the equipment hauler to North Street'),
+    drive('a1Depot','Return the equipment hauler to North Street',true),
     call('a1Depot','broker','Answer Pete’s call after the shift',['Pete: Connor, I got a good one for you guys after work.','Pete: Waste Ninjas wanted it, but I gave it to you and DiLeo. You guys good for tonight?','Connor: Yeah, I’ll call Anthony when I’m fucking done here.'])
   ]),
   mission(2,'After Hours: Garbage Gladiators',1,17.5,'nico','Fairport → Pittsford → Fairport','The crew takes Pete’s cleanout. The rival team has another idea.',340,[
-    drive('a1Home','Head back toward Fairport after work'),
+    drive('a1Home','Head back toward Fairport after work',true),
     talk('a1Home','nico','Meet Anthony',['Anthony: Pete tell you about the hot tub?','Connor: Yeah. Of course it’s a fucking hot tub.']),
     car('a1Home','pickup','act1:2:gladiators','Collect the blue Garbage Gladiators pickup'),
     work('a1Home','trailer',1,'Prepare the dump trailer (abstract work interaction)','nico'),
@@ -57,16 +62,16 @@ export const ACT_ONE=Object.freeze([
   mission(3,'The Irondequoit Estate',2,8.5,'broker','Fairport → Irondequoit','A foreclosed-house cleanout changes everything.',200,[
     talk('a1Home','nico','Meet Anthony for the next-day cleanout',['Anthony: Another day, another house.','Connor: Hopefully fewer fuckin’ ninjas.']),
     car('a1Home','pickup','act1:3:estate','Collect the work pickup'),
-    drive('a1Irondequoit','Drive to the fictional Irondequoit estate'),
+    drive('a1Irondequoit','Drive to the fictional Irondequoit estate',true),
     work('a1Irondequoit','scrap',3,'Clear the marked basement junk','nico'),
     scene('a1Irondequoit','nico','discovery','Discover the cash and ledger (cinematic)',['Anthony: Connor. Come look at this.','Connor: What the fuck?']),
     drive('a1Pete','Bring the discovery to Pete'),
     talk('a1Pete','broker','Ask Pete what to do with the discovery',['Connor: Pete. Look what we fucking found. What are we supposed to do with this?','Pete: Holy shit, boys. Two hundred and fifty grand? If it were me, I’d be tempted to keep it.','Pete: But somebody’s gonna come looking for that. Be ready to give it back if they do. Go see Mario.','Anthony: Mario? That’s your answer?','Pete: Well, that’s the guy I’d call.']),
-    drive('a1Home','Return to Fairport and end the day')
+    drive('a1Home','Return to Fairport and end the day',true)
   ]),
   mission(4,'The Front Yard Dealership',3,10,'mick','Webster','Ryan recognizes the money. Mario’s reckless suggestion sends the crew on two fictional car-recovery assignments.',500,[
     car('a1Home','sedan','act1:4:visit','Collect a sedan for the trip to Mario'),
-    drive('a1Mario','Travel to Mario’s fictional dealership'),
+    drive('a1Mario','Travel to Mario’s fictional dealership',true),
     talk('a1Mario','mick','Meet Mario',['Mario: Look who’s here! You boys in the market for something?','Anthony: We’ve got a question for you.']),
     talk('a1Mario','brick','Ryan recognizes the ledger',['Anthony: Pete sent us to a cleanout in Irondequoit. Two hundred and fifty grand, just sitting there with this book.','Ryan: Wait. Irondequoit? There was a ledger with it?','Connor: Yeah. Why?','Ryan: That’s Buffalo Brass money. Boys, you have no idea what you just walked into. Listen, I’ll try to keep it quiet. Don’t make me regret it.']),
     talk('a1Mario','mick','Hear Mario’s terrible idea',['Mario: Oh, this just got a lot more complicated. Or you could go to the Genesee Crown and try to double it.','Mario: Come help me with a couple of cars first. I’ll pay you a little cash in case your luck goes sideways.','Anthony: That’s probably the worst advice I’ve ever heard. What time does the casino open?']),
@@ -86,7 +91,7 @@ export const ACT_ONE=Object.freeze([
   mission(5,'Always Double Your 11s',3,19.5,'nico','Downtown · Genesee Crown','The crew visits the casino. One scripted hand changes the course of their lives.',0,[
     talk('a1Mario','nico','Meet Anthony before the casino trip',['Anthony: We really doing this?','Connor: Apparently this is our plan. I know.']),
     car('a1Mario','sedan','act1:5:casino','Collect the sedan'),
-    drive('a1Casino','Drive to the Genesee Crown'),
+    drive('a1Casino','Drive to the Genesee Crown',true),
     talk('a1Casino','wes','Meet Wilkie at the fictional casino',['Wilkie: Well, shit, you two. What are you doing here?','Connor: Just dropping in.']),
     scene('a1Casino','nico','casino','Watch the fixed final-hand cinematic',['Anthony: Always double your 11s!','Connor: Never say that to me again.']),
     talk('a1Casino','nico','Leave the casino with Anthony',['Anthony: It’s gone. All of it.','Connor: Two hundred and fifty fucking grand.','Anthony: What are we going to do?','Connor: I don’t know.'])

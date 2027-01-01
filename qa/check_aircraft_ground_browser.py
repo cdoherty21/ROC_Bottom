@@ -27,7 +27,12 @@ def heading_delta(a,b):return abs(math.atan2(math.sin(b['h']-a['h']),math.cos(b[
 def enter(page,touch=False):
     page.goto(url+'?quality=low&fresh=1'+('&touch=1' if touch else ''),wait_until='domcontentloaded',timeout=120000)
     page.wait_for_selector('#gs-start:not(.gs-hide)',timeout=240000);page.locator('#gs-free-roam').click()
-    page.wait_for_function('roc3d?.flight?.airport&&roc3d.me.ready&&!roc3d.shell().opaqueMenu',timeout=240000)
+    try:
+        page.wait_for_function('window.roc3d?.flight?.airport&&roc3d.me.ready&&!roc3d.shell().opaqueMenu',timeout=240000)
+    except Exception:
+        print('STARTUP DIAGNOSTIC',page.evaluate("""()=>({ready:window.roc3d?.me?.ready,hasAirport:!!window.roc3d?.flight?.airport,opaque:window.roc3d?.shell()?.opaqueMenu,playing:window.roc3d?.shell()?.playing,menu:document.querySelector('#gs-start')?.className,text:document.body.innerText.slice(0,500)})"""),flush=True)
+        page.screenshot(path=str(out/'startup-timeout.png'))
+        raise
     page.keyboard.press('Escape');page.locator('[data-go="airport"]').click()
     page.wait_for_function('roc3d.me.ready&&!roc3d.travel()&&roc3d.flight.airport.built&&Math.hypot(roc3d.me.x+5609,roc3d.me.y+3818)<30',timeout=240000)
     page.evaluate("""()=>{const r=roc3d;r.clock().running=false;r.weather().set({...r.shell().settings,time:'day',weather:'sun',season:'fall',clock:'frozen'});
@@ -60,7 +65,7 @@ try:
  with sync_playwright() as p:
   browser=p.chromium.launch(executable_path=os.environ.get('ROC_CHROME') or shutil.which('google-chrome') or shutil.which('chromium'),headless=True,args=['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'])
   try:
-   page=browser.new_page(viewport={'width':1080,'height':700});errors=[];page.on('pageerror',lambda e:(errors.append(str(e)),print('PAGE ERROR',e,flush=True)))
+   page=browser.new_page(viewport={'width':1080,'height':700});errors=[];page.on('pageerror',lambda e:(errors.append(str(e)),print('PAGE ERROR',e,flush=True)));page.on('console',lambda m:print('FLIGHT CONSOLE',m.text,flush=True) if 'Flying unavailable' in m.text else None)
    start=enter(page);back=keys(page,['s'],3.2);page.screenshot(path=str(out/'ramp-pushback.png'))
    assert signed_delta(start,back)<-2 and back['pushback'] and back['ground'] and back['health']==100,(start,back)
    stopped=keys(page,['Space'],2.2);assert abs(stopped['speed'])<.35 and not stopped['pushback'],stopped
@@ -68,6 +73,21 @@ try:
    turn=keys(page,['w','d'],2.0);assert heading_delta(forward,turn)>.12 and turn['ground'],turn
    page.screenshot(path=str(out/'taxi-turn.png'))
    report['ramp']=[start,back,stopped,forward,turn]
+   # A6 was the overlooked large-jet case: authored gate placement with real
+   # streamed airport geometry and the same keyboard controls as normal boarding.
+   report['terminal']=[]
+   for type in ['regional175','narrow320','narrow738']:
+    pose=page.evaluate("""async(type)=>{const f=roc3d.flight;f.abort();const release=await fetch('release.json').then(v=>v.json());const F=await import('./flight_core.js?v='+release.version);
+      for(const p of f.airport.traffic.planes)f.airport.traffic.remove(p);
+      if(f.airport.traffic.planes.some(p=>!p.gone))throw Error('Removed aircraft remain collidable');
+      const stand=f.airport.A.stands.find(s=>s.id==='A6');const q=f.airport.traffic.parkPose(stand,F.TYPES[type]);f.spawn(type,q.x,q.y,q.h);return q; }""",type)
+    page.wait_for_function("()=>{const r=roc3d,a=r.flight.craft?.a;return a&&r.chunks.get(r.stream().id(a.x,a.y))?.group}",timeout=240000)
+    waitsim(page,1.5);before=snap(page)
+    assert math.hypot(before['x']-pose['x'],before['y']-pose['y'])<.5 and before['health']==100,(type,pose,before)
+    reverse=keys(page,['s'],4)
+    assert reverse['pushback'] and not reverse['blocked'] and signed_delta(before,reverse)<-3 and reverse['health']==100 and reverse['ground'],(type,before,reverse)
+    page.screenshot(path=str(out/('gate-A6-'+type+'.png')))
+    report['terminal'].append([before,reverse])
    # Same actual aircraft input path, isolated runway fixture.
    before=runway_fixture(page)
    page.evaluate("""()=>{window.qaPad={connected:true,id:'QA DualSense',index:0,mapping:'standard',timestamp:0,axes:[0,0,0,0],buttons:Array.from({length:18},()=>({value:0,pressed:false,touched:false}))};
