@@ -3456,6 +3456,42 @@
     720
    ],
    "quality": "low"
+  },
+  "kodak-night": {
+   "note": "Kodak Tower at night with its red letters",
+   "x": -1822,
+   "y": 776,
+   "h": 46,
+   "yaw": 40,
+   "pitch": 12,
+   "fov": 60,
+   "hour": 20.4,
+   "time": "night",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "kodak-letters-night": {
+   "note": "The red letters close up",
+   "x": -1868,
+   "y": 862,
+   "h": 86,
+   "yaw": 42,
+   "pitch": 6,
+   "fov": 52,
+   "hour": 20.4,
+   "time": "night",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
   }
  },
  "parcel-five-turf": {

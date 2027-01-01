@@ -264,3 +264,18 @@ export function joinDecks(group,reach=3){ // [{sp, end: 0 or 1}] whose ends shar
  }
  return changed;
 }
+
+// Does a railing stop a step from (x, y) to (nx, ny) at height z? Only where there is something to fall off: never where another deck carries on,
+// and never where the ground outside lies level with the deck (ground(x, y) is the street or lawn there, null over water or unknown).
+export function railStops(spans,x,y,nx,ny,z,ground=null){
+ for(const sp of spans){
+  if(!['road','path'].includes(sp.kind))continue;
+  const a=spanProjection(sp,x,y);if(!a||a.d>sp.half||Math.abs(z-a.z)>1)continue;
+  const b=spanProjection(sp,nx,ny);if(!b||b.end||b.d<=sp.half-.3||b.d<=a.d)continue;
+  const L=Math.hypot(nx-x,ny-y)||1,ox=nx+(nx-x)/L*.9,oy=ny+(ny-y)/L*.9;let free=false;
+  for(const o of spans)if(o!==sp&&['road','path'].includes(o.kind)){const h=deckStripHeight(o,ox,oy)??deckStripHeight(o,nx,ny);if(h!==null&&Math.abs(h-z)<1.3){free=true;break;}}
+  if(!free&&ground){const g=ground(ox,oy);free=g!==null&&Math.abs(g-z)<.7;}
+  if(!free)return true;
+ }
+ return false;
+}

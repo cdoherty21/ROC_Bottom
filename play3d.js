@@ -2922,6 +2922,7 @@ function groundSurfaceAt(x,y,kindOnly=false){
   const surfaceZ=h+lift;
   return FLIGHT?Math.max(surfaceZ,h+FLIGHT.lift(x,y)):surfaceZ;
 }
+Water.setRailGround((x,y)=>Water.waterAt(x,y)||!loaded(x,y)?null:groundSurfaceAt(x,y));
 function walkGroundAt(x,y,z){
   const ground=groundSurfaceAt(x,y), ref=Number.isFinite(z)?z:(Water.waterAt(x,y)?Infinity:ground+.65);
   if(x>-855&&x<-716&&y>505&&y<615){
@@ -2933,7 +2934,7 @@ function walkGroundAt(x,y,z){
 }
 // Cars never snap onto a pedestrian skyway, railway or elevated sidewalk.
 function vehicleGroundAt(x,y,z){
-  const ground=groundSurfaceAt(x,y), deck=Water.roadDeckAt(x,y,Number.isFinite(z)?z:ground+.6);
+  const ground=groundSurfaceAt(x,y), deck=Water.roadDeckAt(x,y,(Number.isFinite(z)?z:ground+.6)-1.3); // a car climbs 1.5 m at most: it never pops up onto the road above it
   return deck===null?ground:Math.max(ground,deck);
 }
 

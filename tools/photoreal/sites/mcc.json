@@ -1,0 +1,98 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2027-01-01",
+  "use": "College",
+  "address": "321 State Street",
+  "built": "Former Kodak building, college since 2017",
+  "about": "Monroe Community College's downtown campus, in a former Eastman Kodak building.",
+  "tenants": [
+   {
+    "name": "Monroe Community College Downtown Campus",
+    "kind": "College",
+    "where": "whole building",
+    "status": "open"
+   }
+  ],
+  "evidence": "Two street sides from photographs; the back, the Plymouth side, slit spacing and roof are estimates. The shield is left out.",
+  "sources": [
+   "https://www.monroecc.edu/campus-info/locations/downtown-campus.html",
+   "https://www.crosbybrownlie.com/portfolio/mcc-downtown-campus/",
+   "https://labellapc.com/projects/monroe-community-college-new-downtown-campus/"
+  ],
+  "signs": {
+   "name": {
+    "text": "Monroe|Community|College",
+    "style": "letters",
+    "fg": "#1f2226",
+    "bg": "",
+    "font": "sans",
+    "lit": 0.9
+   },
+   "number": {
+    "text": "321 State Street",
+    "style": "letters",
+    "fg": "#2b2b2b",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   }
+  }
+ },
+ "photos": [
+  {
+   "url": "https://www.crosbybrownlie.com/portfolio/mcc-downtown-campus/",
+   "credit": "Crosby-Brownlie (looked at only)",
+   "shows": "Corner of State Street and Morrie Silver Way"
+  },
+  {
+   "url": "https://www.monroecc.edu/campus-info/locations/downtown-campus.html",
+   "credit": "Monroe Community College (looked at only)",
+   "shows": "Both street sides with Kodak Tower"
+  },
+  {
+   "url": "https://ericwhitlock.com/properties/343-state-street-rochester-ny-14650-us",
+   "credit": "Eric Whitlock listing (looked at only)",
+   "shows": "Roof from the air"
+  }
+ ],
+ "evidence": "Three photographs, OSM outline, LiDAR heights.",
+ "views": {
+  "mcc-corner": {
+   "note": "State Street and Morrie Silver Way, as in the photographs",
+   "x": -1806,
+   "y": 822,
+   "h": 2.2,
+   "yaw": 48,
+   "pitch": 18,
+   "fov": 84,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "mcc-air": {
+   "note": "From the south-east",
+   "x": -1800,
+   "y": 780,
+   "h": 55,
+   "yaw": 48,
+   "pitch": -8,
+   "fov": 70,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

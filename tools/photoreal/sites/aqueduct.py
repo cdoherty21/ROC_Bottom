@@ -221,6 +221,6 @@ def build(s): main(s); river_wing(s); factory(s); links(s); tower(s); rooftop(s)
 
 
 _c, _k = math.cos(math.radians(RT)), math.sin(math.radians(RT)); _q = lambda r: [(TC[0]+a*_c-b*_k, TC[1]+a*_k+b*_c) for a, b in ((-r, -r), (r, -r), (r, r), (-r, r))]
-PAVE = 1; COURT = pt((-1241.5, 263.6), (-1210.0, 270.9), (-1200.4, 261.9), (-1188.2, 259.6), (-1182.9, 240.9), (-1219.2, 232.0), (-1224., 231.), (-1238., 243.))
+PAVE = 1; COURT = pt((-1241.5, 263.6), (-1210.0, 270.9), (-1200.4, 261.9), (-1188.2, 259.6), (-1182.9, 240.9), (-1219.2, 232.0), (-1224., 227.5), (-1256., 226.5), (-1254., 262.))
 SITE = dict(id='osm-way-108358311', also=['osm-way-166263288'], landmark=True, name='Aqueduct Building', origin=B, deg=DEG, base=BASE, build=build, seed=1881, floor=-5.9, forecourt=COURT,
             solids=[(T, M), (TN_, N), (3.1, EXT), (26.3, B2), (29.3, ST), (25.4, EP), (14.9, LO), (47.5, _q(1.72))], clear=[EXT])
