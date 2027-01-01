@@ -14,7 +14,7 @@ def serve(path):
 JS="""async({type,view})=>{
  const version=(await fetch('./release.json').then(q=>q.json())).version,THREE=await import('./vendor/three.module.min.js?v='+version),A=await import('./aircraft3d.js?v='+version),C=await import('./aircraft_core.js?v='+version),F=await import('./flight_core.js?v='+version),W=await import('./weather.js?v='+version);
  W.WET.value=W.SNOW.value=W.NIGHT.value=0;
- const T=F.TYPES[type],obj=A.buildAircraft(type,type==='skylark'?'club':'amerigo',{low:true,cockpit:view==='cockpit'});obj.position.y=T.h;obj.userData.pose({flaps:0,gear:1,engine:0,spool:0,near:true,onGround:true,cockpitView:view==='cockpit'},0);
+ const T=F.TYPES[type],obj=A.buildAircraft(type,type==='skylark'?'club':'amerigo',{low:true,cockpit:view==='cockpit'});obj.position.y=T.h;for(const p of obj.userData.props)p.a=.35;obj.userData.pose({flaps:0,gear:1,engine:0,spool:0,near:true,onGround:true,cockpitView:view==='cockpit'},0);
  const scene=new THREE.Scene();scene.background=new THREE.Color(0xa5bacd);
  const hemi=new THREE.HemisphereLight(0xe1edfc,0x536052,2.0);scene.add(hemi);
  const sun=new THREE.DirectionalLight(0xfff1dd,2.6);sun.position.set(30,34,-18);scene.add(sun);scene.add(obj);

@@ -16,10 +16,11 @@ def waitsim(page,seconds):
     page.wait_for_function('(t)=>roc3d.flight.craft?.a?.t>=t',arg=t,timeout=150000)
 def keys(page,key,seconds):
     for k in key:page.keyboard.down(k)
-    try:waitsim(page,seconds)
+    try:
+        waitsim(page,seconds)
+        return snap(page) # sample held control before releasing it
     finally:
         for k in reversed(key):page.keyboard.up(k)
-    return snap(page)
 def signed_delta(a,b):
     return (b['x']-a['x'])*math.cos(a['h'])+(b['y']-a['y'])*math.sin(a['h'])
 def heading_delta(a,b):return abs(math.atan2(math.sin(b['h']-a['h']),math.cos(b['h']-a['h'])))
@@ -50,9 +51,10 @@ def runway_fixture(page):
 def touch_hold(page,action,time_s):
     p=page.locator('[data-flight-action="'+action+'"]').bounding_box()
     page.mouse.move(p['x']+p['width']/2,p['y']+p['height']/2);page.mouse.down()
-    try:waitsim(page,time_s)
+    try:
+        waitsim(page,time_s)
+        return snap(page) # sample while the touch action is still held
     finally:page.mouse.up()
-    return snap(page)
 report={}
 try:
  with sync_playwright() as p:

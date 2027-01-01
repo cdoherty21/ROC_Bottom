@@ -2,7 +2,7 @@
 // collision envelopes, contact positions or flight data are altered.
 // Geometry is authored in existing body coordinates (x forward/y left/z up).
 import {TYPES} from './flight_core.mjs';
-import {LOOKS,Mesh,section,hullV,noseX,wingAt} from './aircraft_core.mjs';
+import {LOOKS,Mesh,section,hullV,noseX,wingAt,eyePoint} from './aircraft_core.mjs';
 export const AIR_ART=Object.freeze({
   skylark:{family:'high-wing trainer',glazing:'wrap',window:1,antenna:.30,flapPods:[],cowl:'piston',cabin:'trainer',gear:'pants'},
   comet:{family:'tandem aerobatic',glazing:'bubble',window:.9,antenna:.11,flapPods:[],cowl:'aerobatic',cabin:'tandem',gear:'sport'},
@@ -99,26 +99,44 @@ function addCabin(out,type,low){
   box(out.panel,-.14,0,-.47,1.82,.92,.06);
   // A narrow interior header and roof liner leave the forward view open.
   box(out.seat,.18,0,.86,1.27,.85,.025);
- }else if(type==='narrow738'){
-  const f=L.fus,t=L.fus.nose*.70,s=section(type,t),x=s.x-.10,z=s.z+s.hh*.13;
-  addMesh(out.panel,fairing(x,0,z,.78,s.w*1.72,.54,'z',low));
-  for(let j=-2;j<=2;j++){box(out.screen,x-.37,j*s.w*.27,z+.08,.025,s.w*.22,.24);}
-  box(out.panel,x-.64,0,z-.13,.72,.40,.32);
-  for(const y of [-s.w*.37,s.w*.37]){addMesh(out.seat,fairing(x-1.18,y,z-.38,.62,.55,.18,'z',low));addMesh(out.seat,fairing(x-1.44,y,z+.04,.16,.54,.98,'z',low));}
  }else if(L.bubble){
-  const [x,half,r,top]=L.bubble;const z=section(type,(noseX(type)-x)/(T.len*.98)).z+.22;
-  addMesh(out.panel,fairing(x+half*.57,0,z,.24,r*1.7,.22,'z',low));box(out.screen,x+half*.48,0,z,.02,r*1.05,.12);
-  for(const dx of (type==='comet'?[.44,-.44]:[-.12])){const xx=x+dx;addMesh(out.seat,fairing(xx,0,z-.17,.37,r*1.50,.12,'z',low));addMesh(out.seat,fairing(xx-.21,0,z+.06,.09,r*1.5,.48,'z',low));}
-  tube(out.metal,[x+half*.36,0,z-.16],[x+half*.24,0,z+.08],.012);
+  const [x,half,r,top]=L.bubble,[ex,ey,ez]=eyePoint(type);
+  const z=section(type,(noseX(type)-x)/(T.len*.98)).z+.22;
+  // Low-profile contoured original seats, not the former oversized box in the
+  // actual tandem pilot's sightline. The same seat meshes show through the bubble.
+  for(const dx of (type==='comet'?[.44,-.44]:[-.12])){const xx=x+dx;addMesh(out.bubbleSeats,fairing(xx,0,z-.14,.37,r*1.50,.12,'z',low));addMesh(out.bubbleSeats,fairing(xx-.21,0,Math.min(z+.05,ez-.30),.10,r*1.50,.30,'z',low));}
+  const px=ex+.70,pz=ez-.37;addMesh(out.panel,fairing(px+.08,0,pz,.23,r*1.60,.18,'z',low));box(out.panel,px,0,pz,.035,r*1.58,.21);
+  for(let i=-1;i<=1;i++){disk(out.instruments,px-.02,i*r*.43,pz+.04,.045,12);disk(out.panel,px-.023,i*r*.43,pz+.04,.035,12);tube(out.instruments,[px-.026,i*r*.43,pz+.04],[px-.026,i*r*.43+.02,pz+.055],.003,4);}
  }else{
-  const s=section(type,L.fus.nose*.74),x=s.x-.12,z=s.z+s.hh*.10;
-  addMesh(out.panel,fairing(x,0,z,.38,s.w*1.65,s.hh*.38,'z',low));
-  for(const y of [-s.w*.35,s.w*.35])box(out.screen,x-.17,y,z+.04,.016,s.w*.50,s.hh*.18);
-  for(const y of [-s.w*.34,s.w*.34]){addMesh(out.seat,fairing(x-.60,y,z-.34,.36,s.w*.59,.13,'z',low));addMesh(out.seat,fairing(x-.80,y,z-.08,.10,s.w*.55,.54,'z',low));}
+  // The original exterior hull is one-sided. A separately authored VISUAL
+  // cabin surround connects the windscreen panes and dashboard in the actual
+  // player eye space, instead of exposing floating exterior glazing cards.
+  const [ex,ey,ez]=eyePoint(type),A=AIR_ART[type],w=clamp(L.fus.w*.77,.53,1.42),fx=ex+.95,rx=ex-.44,lo=ez-.40,hi=ez+.41;
+  const q=(m,a,b,c,d)=>{const i=[a,b,c,d].map(p=>m.v(...p));m.quad(...i);};
+  const corner=(x,y,z)=>[x,y,z];
+  q(out.interiorGlass,[fx,-w,lo],[fx,w,lo],[fx-.20,w,hi],[fx-.20,-w,hi]);
+  for(const side of [-1,1]){
+   const y=side*w,a=[fx,y,lo],b=[fx-.20,y,hi],c=[rx,y,hi+.13],d=[rx,y,lo-.04];
+   q(out.interiorGlass,a,b,c,d);
+   for(const [p,r] of [[a,b],[b,c],[c,d],[d,a]])tube(out.panel,p,r,.028,8);
+   q(out.seat,[fx,y,lo],[rx,y,lo-.04],[rx,y,lo-.58],[fx,y,lo-.53]);
+  }
+  const topA=[fx-.20,-w,hi],topB=[fx-.20,w,hi],botA=[fx,-w,lo],botB=[fx,w,lo];
+  tube(out.panel,topA,topB,.032,8);tube(out.panel,botA,botB,.031,8);tube(out.panel,[fx,0,lo],[fx-.20,0,hi],.025,8);
+  q(out.seat,topA,topB,[rx,w,hi+.17],[rx,-w,hi+.17]);
+  const px=ex+.72,pz=ez-.47; q(out.panel,botA,botB,[px,w,pz+.15],[px,-w,pz+.15]);
+  box(out.panel,px,0,pz,.08,2*w,.33);
+  // Different original display count and center divider according to family.
+  const n=A.cabin==='executive'?3:A.cabin==='regional'?4:5;
+  for(let k=0;k<n;k++){const y=(k-(n-1)/2)*w*1.63/n,sw=w*1.48/n;
+   box(out.screen,px-.048,y,pz+.045,.012,sw,.19);for(const dz of [-.055,.012,.075])tube(out.instruments,[px-.059,y-sw*.34,pz+dz],[px-.059,y+sw*.34,pz+dz],.0032,4);
+  }
+  box(out.panel,ex-.04,0,ez-.68,.85,.25,.25);
+  for(const y of [-w*.48,w*.48]){addMesh(out.seat,fairing(ex-.36,y,ez-.77,.56,w*.66,.16,'z',low));addMesh(out.seat,fairing(ex-.65,y,ez-.42,.13,w*.66,.76,'z',low));}
  }
 }
 export function aircraftDetail(type,low=false){
- const L=LOOKS[type],T=TYPES[type],A=AIR_ART[type],out=Object.fromEntries(['trim','glass','cabinGlass','paint','dark','metal','panel','seat','screen','instruments'].map(k=>[k,new Mesh()]));
+ const L=LOOKS[type],T=TYPES[type],A=AIR_ART[type],out=Object.fromEntries(['trim','glass','cabinGlass','paint','dark','metal','panel','seat','screen','instruments','interiorGlass','bubbleSeats'].map(k=>[k,new Mesh()]));
  const f=L.fus,len=T.len,xt=x=>(noseX(type)-x)/(len*.98);
  if(type==='skylark'){
   // High-wing trainer: independent angular wrap-around windshield, front
