@@ -119,3 +119,21 @@ for(const id of catalog){
 }
 for(const [old,key] of [[10,'regent'],[76,'regentS'],[12,'summit'],[60,'summitR'],[92,'seneca'],[108,'senecaRS'],[3697,'strada'],[830,'stradaSV']])
   assert.equal(bodyFor('sedan',old),key);
+
+// The photo atlas exclusively belongs to the source-traced pilot. Curved UV
+// triangles never sample outside the three padded, verified optical details.
+for(const detail of [0,1]){
+  const c=buildCar('sedanM',{detail}),g=c.groups.photoOptic;
+  assert.ok(g.position.length>0);
+  assert.deepEqual(c.dims,{len:4.89,width:1.84,height:1.445,wheelR:.343});
+  assert.deepEqual(c.eye,[.37,1.225,.15500000000000003]);
+  assert.deepEqual(c.wheels.map(({x,y,z})=>[x,y,z]),[[.7805,.343,1.4749999999999999],[-.7805,.343,1.4749999999999999],[.7805,.343,-1.35],[-.7805,.343,-1.35]]);
+  assert.deepEqual(c.doorProfile,{width:1.84,bottom:.26,belt:.9411633661010625,top:1.4078228369596244,front:.9949999999999999,rear:.014999999999999875,frontTop:.2157032571519388,rearTop:-.25705949937265915});
+  const rect=[[8,8,384,96],[8,120,384,96],[8,232,128,128]],seen=new Set();
+  for(let i=0;i<g.uv.length;i+=2){
+    const u=g.uv[i]*512,v=(1-g.uv[i+1])*512,j=rect.findIndex(([x,y,w,h])=>u>=x&&u<=x+w&&v>=y&&v<=y+h);
+    assert.ok(j>=0,'source material atlas rect only');seen.add(j);
+  }
+  assert.equal(seen.size,3);
+}
+assert.ok(!buildCar('sedanC',{detail:0}).groups.photoOptic);

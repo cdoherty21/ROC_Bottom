@@ -22,3 +22,17 @@ To regenerate offline, download the source images locally as tmp/camry-front.jpg
 mkdir -p work/photos, run tools/photo_car/crop_materials.py with Pillow. Atlas is generated with 4px edge padding
 and UVs confined to the three optical rectangles. The rear and front real lamps retain existing narrow emissive strips.
 The atlas is one shared lazily loaded material. Other 157 bodies remain unchanged. No API cost or runtime 3D model service.
+
+## Second silhouette pass
+The side photo also constrains the convex upper roof line (photo-derived center
+peak at d≈2.627m, taper to the rear rail), a narrow structural roof rail,
+quarter-glass wrap and the narrow body-color handles. The front three-quarter
+photo supplies a distinct narrow upper intake and flared lower intake, larger
+swept lamp and corner reflector rather than a generic circular badge/fog lamp.
+The 15 fine alloy spokes are modeled from the visible source wheel pattern;
+tire width/radius, centers, wheelbase, rim envelope, hub and all control pivots
+remain native. The original door clipping envelope and eye are preserved.
+Paint is still independently recolorable, but the pilot uses a broader sky
+and ground reflection with a restrained Fresnel component rather than a
+sharp fabricated street horizon stripe. Roof/cabin materials and geometry
+remain authored game art, not photographic interior reconstruction.

@@ -529,14 +529,17 @@ export function buildCar(name, {detail = 1} = {}) {
   const [r0, r1] = [Z(S.header) - .2, Z(S.tail) + .15], [b0, b1] = base.zSide, roofT = []; // side fractions along the roof: end pillars rake, centre pillars stand
   for (const t of cabCols) { const up = clamp((r0 - (lerp(b0, b1, t) - .05)) / (r0 - r1)), w = smooth(.08, .36, t) * (1 - smooth(.74, .97, t)); roofT.push(t <= 0 ? 0 : t >= 1 ? 1 : Math.min(.999, Math.max(lerp(t, up, w), (roofT.at(-1) || 0) + .004))); }
   const roof = outline({F: Z(S.header), B: Z(S.tail), W: roofW, wF: roofW - .05, wR: roofW - (deck ? .06 : boxy ? .0 : .05), bowF: .10, bowR: bed || S.slab ? .015 : .05, rF: .075, rR: bed || S.slab ? .07 : .12}, nEnd, nCorner, roofT);
-  const z0 = Z(S.header), z1 = Z(S.tail), roofAt = fastback ? curve([[z1,S.height-.117],[lerp(z0,z1,.65),S.height-.029],[lerp(z0,z1,.29),S.height],[z0,S.height-.038]]) :
+  const z0 = Z(S.header), z1 = Z(S.tail), nativeRoofAt = fastback ? curve([[z1,S.height-.117],[lerp(z0,z1,.65),S.height-.029],[lerp(z0,z1,.29),S.height],[z0,S.height-.038]]) :
     wedge ? curve([[z1,S.height-.048],[lerp(z0,z1,.70),S.height],[z0,S.height-.023]]) :
     S.slab || bed ? curve([[z1, S.height - .02], [lerp(z0, z1, .5), S.height - .005], [z0, S.height - .06]]) : curve([[z1, S.height - (deck ? .065 : .07)], [lerp(z0, z1, .62), S.height - .012], [lerp(z0, z1, .28), S.height], [z0, S.height - .055]]);
-  const rail = .045, cabin = (i, v, off = 0) => {
+  // Photo side silhouette: from windscreen crown through roof peak to the
+  // descending C-pillar. Axle-line rectified profile, bounded by existing cabin.
+  const roofAt=photo?curve([[z1,1.352],[Z(3.17),1.403],[Z(2.627),1.418],[Z(2.27),1.402],[z0,1.372]]):nativeRoofAt;
+  const rail = photo?.027:.045, cabin = (i, v, off = 0) => {
     const a = base.pts[i], b = roof.pts[i], ya = topAt(a.z) - .025, yb = roofAt(b.z) - rail, bulge = (S.slab ? .02 : .035) * 4 * v * (1 - v) + off, nx = lerp(a.nx, b.nx, v), nz = lerp(a.nz, b.nz, v);
     return [lerp(a.x, b.x, v) + nx * bulge, lerp(ya, yb, v), lerp(a.z, b.z, v) + nz * bulge * .6];
   };
-  const VW = hi ? [0, .06, .2, .4, .6, .8, .92, 1] : [0, .06, .5, .92, 1], last = base.pts.length - 1;
+  const VW = photo?(hi?[0,.045,.2,.4,.6,.8,.96,1]:[0,.045,.5,.96,1]):hi ? [0, .06, .2, .4, .6, .8, .92, 1] : [0, .06, .5, .92, 1], last = base.pts.length - 1;
   const cabMat = i => { // material of the cabin column between points i and i + 1: [glass?, material]
     if (i < base.nEnd) return 'glass';
     if (i >= last - base.nEnd) return bed ? 'privacy' : S.slab ? 'paint' : S.privacy < 9 ? 'privacy' : 'glass';
@@ -549,22 +552,22 @@ export function buildCar(name, {detail = 1} = {}) {
     if(i>=base.rear){
       // Preserve the broad rear quarter pillar of a sedan, but fit a narrower
       // rear quarter/glass transition for hatch and tailgate bodies.
-      return A&&!bed&&!S.slab&&!deck&&i>base.rear?(S.privacy<9?'privacy':'glass'):'paint';
+      return A&&!bed&&!S.slab&&(!deck||photo)&&i>base.rear?(S.privacy<9?'privacy':'glass'):'paint';
     }
     const t = (cabT[i - base.front] + cabT[i - base.front + 1]) / 2, k = wins.findIndex(([a, b]) => t > a && t < b);
     if (k >= 0) return k >= S.privacy ? 'privacy' : 'glass';
     return !S.slab && t > wins[0][1] - .001 && t < wins.at(-1)[0] + .001 ? 'pillar' : 'paint';
   };
   const cabT = cabCols, railRing = base.pts.map((_, i) => { const p = roof.pts[i], y = roofAt(p.z), s = (k, d) => [p.x - p.nx * k, y - d, p.z - p.nz * k];
-    return hi ? [cabin(i, 1), s(.012, .026), s(.035, .010), s(.075, 0)] : [cabin(i, 1), s(.03, .012), s(.075, 0)]; });
+    return hi ? [cabin(i, 1), s(.012, photo?.015:.026), s(.035, photo?.006:.010), s(.075, 0)] : [cabin(i, 1), s(.03, photo?.008:.012), s(.075, 0)]; });
   m.set++; const cabinSet = m.set, inner = [];
   for (let i = 0; i < last; i++) {
     const a = base.pts[i], b = base.pts[i + 1], h = [a.nx + b.nx, .3, a.nz + b.nz], mat = cabMat(i), side = i >= base.front && i < base.rear;
     m.door=side?2:0;
     for (let k = 0; k < VW.length - 1; k++) {
       const v = (VW[k] + VW[k + 1]) / 2, q = [cabin(i, VW[k]), cabin(i + 1, VW[k]), cabin(i + 1, VW[k + 1]), cabin(i, VW[k + 1])];
-      const glassy = mat === 'glass' || mat === 'privacy', edge = v < .06 || v > .92;
-      if (mat === 'paint' || (glassy && v > .92 && side)) m.quad2(...q, h, 'paint');
+      const glassy = mat === 'glass' || mat === 'privacy', edge = v < (photo?.045:.06) || v > (photo?.96:.92);
+      if (mat === 'paint' || (glassy && v > (photo?.96:.92) && side)) m.quad2(...q, h, 'paint');
       else if (glassy && !edge) { m.quad2(...q, h, mat); continue; }
       else m.quad2(...q, h, 'gloss', C.black);
       inner.push([q, h,m.door]);
@@ -590,11 +593,11 @@ export function buildCar(name, {detail = 1} = {}) {
     if (lines) lines(grid);
     for (let r = 0; r < rows; r++) for (let k = 0; k < M; k++) { const q = [grid[r][k], grid[r][k + 1], grid[r + 1][k + 1], grid[r + 1][k]]; if (keep && !keep(q)) continue; m.quad2(...q, [0, 1, 0], mat); both?.(q); }
   };
-  const crown = z => (.035+(A?.hood||0)*.5) * smooth(0, .3, N - z) * smooth(0, .25, z + N), zc = Z(S.cowl) - .10, ze = Z(S.glassEnd) + .1;
+  const crown = z => (photo?.022:.035+(A?.hood||0)*.5) * smooth(0, .3, N - z) * smooth(0, .25, z + N), zc = Z(S.cowl) - .10, ze = Z(S.glassEnd) + .1;
   const crease = u => (A?.crease||.010) * (smooth(.42,.65,u)-smooth(.80,.99,u));
   // Pressed hood panels: raised centre, two rounded shoulder creases, taper
   // into nose and cowl. The edge remains exactly on the fitted shut line.
-  const hoodPress=(z,u)=>!A?0:A.hood*smooth(0,.22,N-z)*smooth(0,.28,z-zc)*
+  const hoodPress=(z,u)=>!A?0:(photo?.022:A.hood)*smooth(0,.22,N-z)*smooth(0,.28,z-zc)*
     ((1-u*u)**2*.50 + (.43*(smooth(.42,.61,u)-smooth(.69,.93,u)))); // raised hood edges
   cap(ring.map(r => r[r.length - 1]), O, (z, u) => topAt(z) + crown(z) * (1 - u * u) + (z > zc ? crease(u)*smooth(0,.25,N-z)+hoodPress(z,u):0),
     q => { const z = q.reduce((s, p) => s + p[2], 0) / 4, x = q.reduce((s, p) => s + p[0], 0) / 4;
@@ -602,7 +605,7 @@ export function buildCar(name, {detail = 1} = {}) {
       return !(q.every(p => p[2] < zc - .2 && p[2] > ze) && x < baseW - .12); }, 'paint', bodySet, null, hi && (grid => { // bonnet shut lines
       const keep = m.set, k = nEnd - 1; m.set = -1; for (let r = 1; r < grid.length - 1; r++) { const a = grid[r][k], b = grid[r + 1][k]; if (b[2] < zc - .02) break; const l = (p, d) => [p[0] + d, p[1] + (A?.006:.003), p[2]]; m.quad2(l(a, -.004), l(a, .004), l(b, .004), l(b, -.004), [0, 1, 0], 'trim', C.seam); } m.set = keep; }));
   const roofQuads = [];
-  cap(railRing.map(r => r[r.length - 1]), roof, (z, u) => roofAt(z) + (A?.roof||.028) * (1 - u * u), null, 'paint', cabinSet, q => roofQuads.push(q));
+  cap(railRing.map(r => r[r.length - 1]), roof, (z, u) => roofAt(z) + (photo?.027:A?.roof||.028) * (1 - u * u), null, 'paint', cabinSet, q => roofQuads.push(q));
 
   // Evaluate the wall anywhere: q = distance along the half outline from the nose; negative q = the other side.
   const fine = O.pts, arc = [0]; for (let i = 1; i < fine.length; i++) arc.push(arc[i - 1] + Math.hypot(fine[i].x - fine[i - 1].x, fine[i].z - fine[i - 1].z));
@@ -668,7 +671,10 @@ export function buildCar(name, {detail = 1} = {}) {
     const fd = Z(S.seams.at(-1) + .42), fy = beltY(fd) - .17; for (const [q0, q1, a, b] of [[fd + .085, fd - .085, fy - .08, fy - .075], [fd + .085, fd - .085, fy + .075, fy + .08], [fd + .087, fd + .081, fy - .08, fy + .08], [fd - .081, fd - .087, fy - .08, fy + .08]]) patch(qS(q0), qS(q1), a, b, 'trim', C.seam, {n: 2, off: .0025, mirror: false}); }
   // handles
   const doors = S.slab ? [S.seams[1] - .16] : S.seams.slice(1, 3).map((d, i) => d - .12 - .02 * i);
-  for (const d of doors) { const z = Z(d), y = beltY(z) - (boxy ? .13 : .115); patch(qS(z + .12), qS(z - .08), y - .03, y + .022, 'gloss', C.black, {n: 3, off: .003}); patch(qS(z + .115), qS(z - .075), y - .008, y + .02, 'paint', undefined, {n: 3, off: .026}); }
+  for (const d of doors) { const z = Z(d), y = beltY(z) - (boxy ? .13 : .115);
+    if(photo){const round=t=>Math.sin(Math.PI*t);patch(qS(z+.107),qS(z-.102),t=>y-.018*round(t),t=>y+.012*round(t),'gloss',C.dark,{n:8,off:.003});
+      patch(qS(z+.103),qS(z-.098),t=>y-.002*round(t),t=>y+.014*round(t),'paint',undefined,{n:8,off:.016});}
+    else {patch(qS(z + .12), qS(z - .08), y - .03, y + .022, 'gloss', C.black, {n: 3, off: .003}); patch(qS(z + .115), qS(z - .075), y - .008, y + .02, 'paint', undefined, {n: 3, off: .026});} }
 
   m.door=0;
   // --- face: grille, intake, lamps. Clear lamps: dark housing, silver reflector, round projectors, a thin running
@@ -694,7 +700,7 @@ export function buildCar(name, {detail = 1} = {}) {
     truckB: {hx: .62, out: .24, mid: [.74, .74], h: .32, sq: 1, grille: [.60, .40, .90, .03, 6], intake: [.46, .13, .27, 0]},
     round:  {hx: .50, out: .16, mid: [.72, .72], h: .26, sq: 1, grille: [.40, .54, .88, 0, 0], intake: null},
   }[S.face];
-  const F=A?.catalog?{...baseFace,mid:[baseFace.mid[0],Math.min(.94,baseFace.mid[1]+A.sweep)],
+  const F=photo?{...baseFace,hx:.42,out:.60,mid:[.80,.885],h:.22,sq:.38,grille:[.43,.78,.90,0,0],intake:null}:A?.catalog?{...baseFace,mid:[baseFace.mid[0],Math.min(.94,baseFace.mid[1]+A.sweep)],
     out:Math.max(.16,baseFace.out+A.sweep*.8),h:baseFace.h}:baseFace;
   const HX = F.hx * half / .93, lampOut = qS(N - F.out), H0 = frontH - sill, amber = [.55, .17, .012], silver = C.silver.map(v => v * .62);
   const lampH = t => F.h * H0 * lerp(smooth(-.45, .5, t) * (1 - .5 * smooth(.62, 1, t)), 1, F.sq), mid = t => yF(lerp(F.mid[0], F.mid[1], t));
@@ -703,9 +709,17 @@ export function buildCar(name, {detail = 1} = {}) {
   const [gx, g0, g1, gt, gb] = F.grille, GX = gx * half / .93;
   if(S.electric){
     patch(0,qF(half*.82),yF(.72),yF(.756),'head',undefined,{n:10,off:.024});
+  }else if(photo) {
+    // The real photo's narrow upper opening and wide, tapered lower opening,
+    // mounted to the existing curved bumper. No copied manufacturer's emblem.
+    strip(GX,yF(.78),yF(.90),'gloss',C.black,.006);
+    const q=qF(half*.735),curveSide=t=>Math.abs(2*t-1)**3;
+    patch(-q,q,t=>yF(.125+.055*curveSide(t)),t=>yF(.67-.22*curveSide(t)),'photoOptic',undefined,{n:16,rows:3,off:.012,mirror:false,uv:'grille'});
+    patch(-q,q,t=>yF(.112+.055*curveSide(t)),t=>yF(.14+.055*curveSide(t)),'metal',C.dark,{n:14,off:.022,mirror:false});
+    patch(-q,q,t=>yF(.65-.22*curveSide(t)),t=>yF(.675-.22*curveSide(t)),'metal',C.dark,{n:14,off:.014,mirror:false});
   }else if (S.face !== 'round') {
-    strip(GX, yF(g0), yF(g1), photo?'photoOptic':'gloss', C.black, .006, gt);
-    { const n = photo?0:!hi ? (S.chrome ? 2 : 0) : S.face === 'xl' || S.face === 'truck' ? gb : gb + 2, col = S.chrome && S.face !== 'sedan' ? silver : C.dark; // slats, cut to the grille's shape
+    strip(GX, yF(g0), yF(g1), 'gloss', C.black, .006, gt);
+    { const n = !hi ? (S.chrome ? 2 : 0) : S.face === 'xl' || S.face === 'truck' ? gb : gb + 2, col = S.chrome && S.face !== 'sedan' ? silver : C.dark; // slats, cut to the grille's shape
       for (let i = 1; i <= n; i++) { const y = lerp(yF(g0), yF(g1), i / (n + 1)), low = (y - yF(g0)) / (Math.abs(gt) * H0 || 1), x = GX * (gt > 0 ? Math.min(.97, Math.max(0, low) ** (1 / 3)) : .97) - .012; if (x > .08) patch(-qF(x), qF(x), y - (S.chrome ? .009 : .006), y + (S.chrome ? .009 : .006), 'metal', col, {n: 10, off: .014, mirror: false}); }
       if (hi && S.chrome && S.face !== 'slim') { patch(-qF(GX), qF(GX), yF(g1) - .004, yF(g1) + .014, 'metal', C.chrome, {n: 12, off: .012, mirror: false}); if (gt >= 0) patch(-qF(GX), qF(GX), t => yF(g0) + gt * H0 * Math.abs(2 * t - 1) ** 3 - .014, t => yF(g0) + gt * H0 * Math.abs(2 * t - 1) ** 3 + .004, 'metal', C.chrome, {n: 14, off: .012, mirror: false}); }
       if (hi&&!photo) disc(.0001, lerp(yF(g0), yF(g1), S.face === 'slim' ? .5 : .55), S.face === 'slim' ? .034 : .052, 'metal', C.chrome, .02, 20); if (hi&&!photo) disc(.0001, lerp(yF(g0), yF(g1), S.face === 'slim' ? .5 : .55), S.face === 'slim' ? .025 : .042, 'gloss', C.dark, .023, 20); } // blank emblem
@@ -797,7 +811,10 @@ export function buildCar(name, {detail = 1} = {}) {
     if(S.make==='Forde'&&bed)lamp(.08,.2,.04,.9,'head',undefined,.03);
   }
   // bumper corners: a dark pocket with a fog lamp; the bumper joint; a silver skid plate under crossovers
-  if (S.face !== 'round') { const y = yF(S.boxy ? .20 : .36), q = qF(half * .80); if (!S.face.startsWith('truck')) patch(qF(half * .70), qS(N - .40), t => y - .035 + .02 * t, t => y + .05 - .035 * t, 'gloss', C.black, {n: 6, off: .006});
+  if(photo){
+    patch(qF(half*.78),qS(N-.39),t=>yF(.25+.22*t),t=>yF(.46+.16*t),'gloss',C.black,{n:10,off:.013});
+    patch(qF(half*.81),qS(N-.37),t=>yF(.30+.19*t),t=>yF(.385+.19*t),'metal',C.silver,{n:7,off:.018});
+  }else if (S.face !== 'round') { const y = yF(S.boxy ? .20 : .36), q = qF(half * .80); if (!S.face.startsWith('truck')) patch(qF(half * .70), qS(N - .40), t => y - .035 + .02 * t, t => y + .05 - .035 * t, 'gloss', C.black, {n: 6, off: .006});
     if (hi) { discs(q, y + .004, .034, 'metal', C.silver, S.face.startsWith('truck') ? .026 : .012, 14); discs(q, y + .004, .024, 'gloss', C.lens, S.face.startsWith('truck') ? .03 : .015, 14); } }
   if (hi) { const y = lampLo(1) - .01; patch(lampOut, qS(axles[0] + arch + .012), y, y + .005, 'trim', C.seam, {n: 3, off: .003}); }
   if (S.clad && !S.face.startsWith('truck') && S.face !== 'round') strip(half * .5, sill + .012, sill + .07, 'metal', silver, .016);
@@ -864,7 +881,7 @@ export function buildCar(name, {detail = 1} = {}) {
   else if (post) { led(.12, .88, .60, .92, 2); led(.12, .88, .08, .30, 2); led(.16, .84, .36, .54, 2, 'metal', C.white); }
   else { led(.05, .93, .82, .93); led(.06, .60, .08, .20); led(.05, .11, .12, .86, 1); if (hi) led(.18, .56, .34, .70, 6, 'gloss', [.30, .012, .014], .012); led(.66, .90, .34, .70, 3, 'metal', C.white, .012); } // a C of light round a deeper red, and the clear reverse lamp
   if (TS === 'bar' && !wedge) { patch(qIn, total, yR(.835), yR(.92), 'gloss', C.redLens, {n: 6, off: .009}); patch(qIn, total, yR(.865), yR(.89), 'tail', undefined, {n: 6, off: .013}); }
-  if (TS === 'slim' && !wedge && !sport) patch(qIn, total, yR(.80), yR(.86), 'gloss', C.black, {n: 6, off: .008});
+  if (TS === 'slim' && !wedge && !sport) patch(qIn, total, yR(photo?.821:.80), yR(photo?.84:.86), photo?'metal':'gloss', photo?C.silver:C.black, {n: 6, off: .008});
   { const y = S.clad && !bed ? sill + .16 : yR(.22); patch(qR(half * .84), qR(half * .62), y, y + .035, 'gloss', C.redLens, {n: 2, off: .018}); } // bumper reflectors
   if (hi && !bed && !S.slab && !S.boxy) { if (S.clad) patch(qR(half * .56), total, sill + .05, sill + .125, 'metal', silver, {n: 6, off: .018}); // skid plate and tail pipe
     if(S.electric){ patch(qR(half*.83),total,sill+.008,sill+.058,'gloss',C.black,{off:.02}); }else if(S.tune){
@@ -1015,7 +1032,7 @@ export function buildCar(name, {detail = 1} = {}) {
   const frontIndex=base.front+Math.max(0,cabCols.indexOf(wins[0][0]));
   const rearIndex=base.front+Math.max(0,cabCols.indexOf(wins[0][1]));
   const belt=(topAt(doorPanel[0])+topAt(doorPanel[1]))*.5;
-  const doorProfile={width:S.width,bottom:sill+lowH+.005,belt,top:Math.max(roofAt(roof.pts[frontIndex].z),roofAt(roof.pts[rearIndex].z))-.035,
+  const doorProfile={width:S.width,bottom:sill+lowH+.005,belt,top:Math.max(nativeRoofAt(roof.pts[frontIndex].z),nativeRoofAt(roof.pts[rearIndex].z))-.035,
     front:doorPanel[0],rear:doorPanel[1],frontTop:roof.pts[frontIndex].z+.024,rearTop:roof.pts[rearIndex].z-.035};
   return {name, label: S.label, groups: m.build(38,hi), wheels, axles, dims: {len: S.len, width: S.width, height: S.height, wheelR: R}, plates,
     lamps: {turnF: on(lerp(q0, lampOut, .86), (lampLo(.86) + lampHi(.86)) / 2, .02), turnR: on(lerp(qOut, qIn, .35), lerp(tLo(.35), tHi(.35), .5)), reverse: on(lerp(qOut, qIn, post ? .5 : .78), lerp(tLo(post ? .5 : .78), tHi(post ? .5 : .78), post ? .45 : .5)), headZ: N, headY: (lampLo(.3) + lampHi(.3)) / 2},
@@ -1101,6 +1118,7 @@ export function buildWheel(name, {detail = 1, style = 0} = {}) {
       if (hi) m.quad(A[0], A[4], B[4], B[0], [0, s[0], -s[1]], 'metal', C.dark); if (hi) m.quad(A[3], A[5], B[5], B[3], [0, -s[0], s[1]], 'metal', C.dark); } };
   const A=artFor(name);const k = S.steel ? 0 : A ? (A.wheels===6||A.wheels===7||A.wheels===8?1:A.wheels===10?2:0):style % 3, tau = Math.PI * 2;
   if (S.steel) lathe(hi ? [[face - .035, .0001], [face - .03, r * .34], [face - .045, r * .5], [face - .03, r * .72], [face - .012, r - .012]] : [[face - .035, .0001], [face - .045, r * .5], [face - .012, r - .012]], 'metal', S.bright ? col : C.dark);
+  else if (name==='sedanM') for(let i=0;i<15;i++)spoke(i*tau/15,.0075,.012,.016);
   else if (k === 0) for (let i = 0; i < 5; i++) for (const d of [-.16, .16]) spoke(i * tau / 5 + d, .017, .021, d * .25);
   else if (k === 1) for (let i = 0,n=A?.wheels||5;i<n;i++) spoke(i*tau/n,.032,.046);
   else for (let i = 0; i < 10; i++) spoke(i * tau / 10, .015, .022, .12);
