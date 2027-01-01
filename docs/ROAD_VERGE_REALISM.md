@@ -22,6 +22,6 @@ road polygons, routes and colliders remain unchanged.
   unpaved verge bands in existing procedural green terrain, excluding building,
   crop, road, parking, true curb, photo and water masks. Unmapped individual grass
   plants or species are illustrative, not claimed as surveyed. Existing agricultural
-  tile pigment is preserved. Grass visual tint uses the existing licensed scan,
+  tile pigment is preserved. Near grass now has an original 256×128 tapered-leaf alpha atlas on three bent cross-cards (12 triangles instead of 18 per previous instance), with stable clump height and muted colors; no extra render pass. Ground grass visual tint uses the existing licensed scan,
   nonperiodic local variation and seasonal fades; no new imported textures or
   storage costs.

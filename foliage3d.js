@@ -47,24 +47,52 @@ const areas=new Set();
 export function registerTurf(group,bounds,polygons,sample,{natureOnly=false,verge=false}={}){
   if(polygons.length)areas.add({group,bounds,polygons,sample,natureOnly,verge});
 }
-// 6 asymmetric bent blades, shared across the entire local pool. Gradients
-// darken roots and lighten tips; instanced colour spans fresh and dry greens.
+// A single tiny original alpha atlas contains irregular overlapping blades
+// rather than six isolated needles. Three bent crossing cards (12 triangles)
+// give each stable instance denser grass at the same near-camera budget.
+// No additional scene pass, texture download, collider or shadow caster.
+let turfBladeAtlas;
+function bladeAtlas(){
+  if(turfBladeAtlas)return turfBladeAtlas;
+  const cv=document.createElement('canvas');cv.width=256;cv.height=128;const g=cv.getContext('2d');
+  let seed=80637;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+  for(let i=0;i<28;i++){
+    const x=14+rand()*228,root=123-rand()*8,h=35+rand()*91,w=1.2+rand()*3.7,lean=(rand()-.5)*48;
+    const tip=x+lean,mx=x+lean*.34,my=root-h*.57,topy=root-h;
+    const shade=Math.round(169+rand()*81);
+    const color=g.createLinearGradient(x,root,tip,topy);
+    color.addColorStop(0,`rgb(${Math.round(shade*.75)},${Math.round(shade*.84)},${Math.round(shade*.69)})`);
+    color.addColorStop(.55,`rgb(${shade},${Math.min(255,shade+6)},${Math.round(shade*.92)})`);
+    color.addColorStop(1,`rgb(${Math.min(255,shade+8)},${Math.min(255,shade+10)},${Math.round(shade*.87)})`);
+    g.fillStyle=color;g.beginPath();g.moveTo(x-w*.5,root);
+    g.quadraticCurveTo(mx-w*.38,my,tip,topy);
+    g.quadraticCurveTo(mx+w*.55,my,x+w*.5,root);g.closePath();g.fill();
+    if(i%6===0){g.strokeStyle='rgba(225,230,195,.25)';g.lineWidth=.5;g.beginPath();g.moveTo(x,root-2);g.quadraticCurveTo(mx,my,tip,topy+2);g.stroke();}
+  }
+  const t=new THREE.CanvasTexture(cv);t.colorSpace=THREE.SRGBColorSpace;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.generateMipmaps=true;t.anisotropy=2;
+  turfBladeAtlas=t;return t;
+}
 function tuft(){
-  const p=[],c=[],i=[];const blade=(a,w,h,lean,off)=>{
-    const x=Math.cos(a),z=Math.sin(a),n=-z,q=x,k=p.length/3;
-    const base=[off*x,0,off*z],mid=[base[0]+x*lean*.32,h*.59,base[2]+z*lean*.32],tip=[base[0]+x*lean,h,base[2]+z*lean];
-    for(const [pt,r] of [[base,w],[mid,w*.56]])for(const s of [-1,1])p.push(pt[0]+n*r*s,pt[1],pt[2]+q*r*s);
-    p.push(...tip);for(const k of [.68,.70,.88,.92,1.04])c.push(k,k,k);
-    i.push(k,k+1,k+2,k+1,k+3,k+2,k+2,k+3,k+4);
-  };
-  for(let k=0;k<6;k++)blade(k*2.39996,.0065+(k%3)*.003,.52+(k%4)*.135,.14+(k%3)*.16,.026+(k%3)*.034);
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('color',new THREE.Float32BufferAttribute(c,3));g.setIndex(i);g.computeVertexNormals();const normals=g.attributes.normal;for(let n=0;n<normals.count;n++){const x=normals.getX(n)*.38,z=normals.getZ(n)*.38,y=.925;normals.setXYZ(n,x,y,z);}g.computeBoundingSphere();return g;
+  const p=[],c=[],i=[],uv=[];
+  for(let k=0;k<3;k++){
+    const a=k*Math.PI/3+.13*k,x=Math.cos(a),z=Math.sin(a),nx=-z,nz=x,b=p.length/3,w=.22+k*.035,lean=.045+k*.036;
+    for(const [y,r,v,shade] of [[0,w,0,.72],[.52,w*.94,.52,.88],[1,w*.81,1,1.02]]){
+      for(const sign of [-1,1]){
+        p.push(nx*r*sign+x*lean*y*y,y,nz*r*sign+z*lean*y*y);
+        c.push(shade,shade,shade);uv.push(sign<0?0:1,v);
+      }
+    }
+    i.push(b,b+1,b+2,b+1,b+3,b+2,b+2,b+3,b+4,b+3,b+5,b+4);
+  }
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('color',new THREE.Float32BufferAttribute(c,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(i);g.computeVertexNormals();
+  const normals=g.attributes.normal;for(let n=0;n<normals.count;n++)normals.setXYZ(n,normals.getX(n)*.29,.96,normals.getZ(n)*.29);
+  g.computeBoundingSphere();return g;
 }
 let pool,lastX=Infinity,lastY=Infinity,last=0,lastSeason=null;
-const fresh=new THREE.Color(0x738d46), autumn=new THREE.Color(0xa89c64),dryGrass=new THREE.Color(0x99905a);
+const fresh=new THREE.Color(0x6d8a46), autumn=new THREE.Color(0x9f935d),dryGrass=new THREE.Color(0x85854c);
 const mat=new THREE.Matrix4(),pos=new THREE.Vector3(),quat=new THREE.Quaternion(),axis=new THREE.Vector3(0,1,0),scale=new THREE.Vector3(),col=new THREE.Color();
 function makePool(scene,low){
-  const geometry=tuft(),material=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.93,side:THREE.DoubleSide});
+  const geometry=tuft(),material=new THREE.MeshStandardMaterial({color:0xffffff,map:bladeAtlas(),alphaTest:.28,vertexColors:true,roughness:.94,side:THREE.DoubleSide});
   // Grass is tiny. Do not pay for separate grass shadow maps; baked root
   // gradients and existing terrain shading provide contact.
   material.onBeforeCompile=s=>{
@@ -75,7 +103,7 @@ function makePool(scene,low){
       float gust=sin(rocGrassTime*1.9+dot(loc,vec2(.35,.21)))+.35*sin(rocGrassTime*3.2+loc.x*.8);
       transformed.xz+=vec2(.08,.045)*gust*position.y*position.y*(1.+rocGrassWet*.5);`);
   };
-  material.customProgramCacheKey=()=> 'roc-grass-blades-v1';
+  material.customProgramCacheKey=()=> 'roc-grass-blades-v2-dense';
   coat(material,'grass',low);
   const m=new THREE.InstancedMesh(geometry,material,grassBudget(low)); m.count=0;m.frustumCulled=false;m.receiveShadow=!low;m.castShadow=false;m.name='near turf blades'; scene.add(m);return m;
 }
@@ -196,7 +224,7 @@ export function tickGrass(scene,camera,{low,dt,season,enabled=true}){
     const fade=Math.max(.12,Math.min(1,(fadeRange-t.d)/2));
     const h=t.height*fade*(t.verge?1.35:.88);pos.set(t.x,t.ground-.008,-t.y);quat.setFromAxisAngle(axis,t.angle);scale.set(t.spread*.70,h,t.spread*.70);
     mat.compose(pos,quat,scale);pool.setMatrixAt(n,mat);
-    col.copy(dryGrass).lerp(fresh,t.hue);if(t.verge)col.lerp(autumn,.12*(1-t.hue));
+    col.copy(dryGrass).lerp(fresh,t.hue);if(t.verge)col.lerp(autumn,.08*(1-t.hue));
     if(season==='fall')col.lerp(autumn,.35);
     pool.setColorAt(n,col);n++;
   }
