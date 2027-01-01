@@ -1,0 +1,47 @@
+name: One-shot civilian air and water art review
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+concurrency:
+  group: roc-air-water-art-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  browser:
+    if: github.head_ref == 'dot/civilian-air-water-art'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 20}
+      - uses: actions/checkout@v4
+        with:
+          ref: 065fa537c965a84093a83d455f60208c2e136ae0
+          path: work/live
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - uses: actions/setup-node@v4
+        with: {node-version: "20"}
+      - name: Stage exact before and representative art
+        run: |
+          python -m pip install pillow playwright
+          if ! command -v google-chrome && ! command -v chromium; then python -m playwright install chromium; fi
+          node tests/test_air_water_art.mjs
+          node tests/test_flight.mjs
+          node tests/test_boat_practice.mjs
+          git fetch origin 674c5ab6e9178059292cdb17ebcb832e0a924c87 --depth=1
+          git worktree add --detach work/air-water-base 674c5ab6e9178059292cdb17ebcb832e0a924c87
+          mkdir -p work/air-water-base/work
+          ln -s "$(pwd)/work/live" work/air-water-base/work/live
+          (cd work/air-water-base && python qa/stage_published_runtime.py)
+          python qa/stage_published_runtime.py
+      - name: Actual representative aircraft and boat renderer A-B
+        run: python -u qa/render_air_water_review.py work/air-water-base/work/main-fixture work/main-fixture
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: air-water-representative-review
+          path: qa-air-water-art-output
+          retention-days: 3
+          if-no-files-found: ignore
