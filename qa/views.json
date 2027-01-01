@@ -3564,6 +3564,42 @@
     630
    ],
    "quality": "low"
+  },
+  "north-rail-drive": {
+   "note": "North Street going under the railway: no support in the lane",
+   "x": -275,
+   "y": 1530,
+   "h": 3.2,
+   "yaw": 336,
+   "pitch": -4,
+   "fov": 66,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "summer",
+   "resolution": [
+    1120,
+    630
+   ],
+   "quality": "low"
+  },
+  "commercial-street-drive": {
+   "note": "Commercial Street toward Browns Race: open road",
+   "x": -1566,
+   "y": 824,
+   "h": 3.2,
+   "yaw": 310,
+   "pitch": -5,
+   "fov": 66,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "summer",
+   "resolution": [
+    1120,
+    630
+   ],
+   "quality": "low"
   }
  },
  "parcel-five-turf": {
