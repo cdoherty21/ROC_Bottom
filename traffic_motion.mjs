@@ -79,3 +79,14 @@ export function trafficPose(car,before,dt){
   car.roll=(car.roll||0)+(clamp(lat*.012,-.065,.065)-(car.roll||0))*blend;
   car.yawRate=rate;car.acceleration=acc;
 }
+
+// Fictional service-vehicle visual state only. Door motion stays inside the
+// existing hull, and marker lamps are low-frequency, not a new traffic route.
+export function serviceVisualPose(role,state,previous=0,dt=0,t=0){
+  const dwell=Math.max(0,Number(state?.serviceDwell)||0),speed=Math.abs(Number(state?.speed)||0);
+  const stopped=dwell>.8&&speed<.4,approach=!!state?.serviceStop&&dwell===0&&speed<5;
+  const target=stopped?1:0,open=speed>1?0:target+(Math.max(0,Math.min(1,previous))-target)*Math.exp(-Math.max(0,Math.min(.2,dt))*8);
+  const flash=Math.floor(Math.max(0,t)*1.5)%2;
+  return {open,red:role==='school'&&dwell>0?(flash?1:2):0,amber:role==='school'&&approach?(flash?1:2):0,
+    work:['fire','ambulance'].includes(role)?state?.serviceIncident?(flash?1:2):0:dwell>0||approach?(flash?1:2):0,brake:speed<.35||dwell>0};
+}

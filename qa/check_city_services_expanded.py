@@ -8,7 +8,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
  def log_message(self,*a):pass
 server=http.server.ThreadingHTTPServer(('127.0.0.1',0),lambda *a,**k:Handler(*a,directory=str(site),**k))
 threading.Thread(target=server.serve_forever,daemon=True).start()
-report={'errors':[]}
+report={'errors':[]};fixture=os.environ.get('ROC_QA_POST_ACT1');seed=json.loads(pathlib.Path(fixture).read_text())['save'] if fixture else None
 def wait(p,s,timeout=120000):p.wait_for_function(s,timeout=timeout,polling=100)
 def save_raw(p,name,expr):
  raw=p.evaluate(expr);data=base64.b64decode(raw);assert len(data)>10000;(out/(name+'.png')).write_bytes(data)
@@ -26,7 +26,15 @@ def land_step(p):
 try:
  with sync_playwright() as pw:
   b=pw.chromium.launch(executable_path=os.environ.get('ROC_CHROME') or shutil.which('chromium') or shutil.which('google-chrome'),headless=True,args=['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'])
-  p=b.new_page(viewport={'width':1280,'height':800});p.on('pageerror',lambda e:(report['errors'].append(str(e)),print('PAGE ERROR',str(e),flush=True)));boot(p);print('actual expanded game booted',flush=True)
+  p=b.new_page(viewport={'width':1280,'height':800});p.on('pageerror',lambda e:(report['errors'].append(str(e)),print('PAGE ERROR',str(e),flush=True)))
+  if seed:
+   p.add_init_script("const seed="+json.dumps(seed)+";for(const [key,v] of Object.entries(seed))if(localStorage.getItem(key)===null)localStorage.setItem(key,v)")
+  boot(p);print('actual expanded game booted',flush=True)
+  if seed:
+   report['postAct1']=p.evaluate("()=>({story:JSON.parse(localStorage.getItem('roc.story.act1.v1')),wallet:JSON.parse(localStorage.getItem('roc.wallet.v1'))})")
+   assert report['postAct1']['story']['index']==5 and report['postAct1']['story']['active'] is False
+   assert report['postAct1']['wallet']['cash']==1380
+   print('verified completed Act I synthetic fixture and saved rewards',flush=True)
   # In-engine asset showcase, the exact production geometry builder and same
   # WebGL renderer. Not a claim of a real-world depot or scheduled role route.
   report['assetReview']=p.evaluate("""async()=>{const V=await import('./vehicles.js'),G=await import('./gameplay.js'),T=await import('./vendor/three.module.min.js');
@@ -79,6 +87,8 @@ try:
     story:localStorage.getItem('roc.story.act1.v1'),wallet:localStorage.getItem('roc.wallet.v1')})""")
   assert report['completed']['record']['status']=='completed' and report['completed']['record']['claimed']
   assert report['completed']['story']==before['story'];assert 'side:SM19' in report['completed']['wallet']
+  if seed:
+   wallet=json.loads(report['completed']['wallet']);assert wallet['cash']==1415 and wallet['rewards']==['story:act1:1','story:act1:2','story:act1:3','story:act1:4','side:SM19'];assert json.loads(report['completed']['story'])['index']==5
   p.evaluate('()=>roc3d.writeSave()');boot(p);assert p.evaluate("roc3d.ow().sideMissions.core.status('SM19')==='completed'&&!roc3d.ow().sideMissions.core.claim('SM19')")
   assert not report['errors'],report['errors'];b.close();print(json.dumps(report),flush=True)
 finally:

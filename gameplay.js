@@ -704,8 +704,8 @@ export const CITY_SERVICE={
  refuse:{kind:'plow',label:'Municipal collection',dwell:13,worker:'cityWorker'},
  parcel:{kind:'van',label:'Parcel courier',dwell:13,worker:'parcelCarrier'},
  supply:{kind:'van',label:'Restaurant supply',dwell:13,worker:'parcelCarrier'},
- construction:{kind:'pickup',label:'Construction crew',dwell:14,worker:'cityWorker'},
- utility:{kind:'van',label:'Utility crew',dwell:14,worker:'cityWorker'},
+ construction:{kind:'pickup',label:'Construction crew',dwell:14,worker:'workCrew'},
+ utility:{kind:'van',label:'Utility crew',dwell:14,worker:'workCrew'},
  landscaping:{kind:'pickup',label:'Landscaping crew',dwell:14,worker:'gardenWorker'},
  parks:{kind:'pickup',label:'Park maintenance',dwell:14,worker:'gardenWorker'},
  tow:{kind:'pickup',label:'Roadside assistance',dwell:11,worker:'cityWorker'},
@@ -721,9 +721,19 @@ export function serviceOnDuty(role,h,season,weather){
     role==='landscaping'?h>=8&&h<17&&season!=='winter':
     ['construction','utility'].includes(role)?h>=8&&h<17:true;
 }
+export function serviceRoadEligible(e){
+  const t=e?.driveTags||{},denied=['private','no','permit','restricted','military','customers','destination'];
+  return !!e&&['residential','tertiary','unclassified','living_street'].includes(e.highway)&&e.len>=40&&!(t.bridge&&t.bridge!=='no')&&!(t.tunnel&&t.tunnel!=='no')&&![t.access,t.vehicle,t.motor_vehicle].some(v=>denied.includes(v));
+}
+export function serviceWalkClear(a,b,ctx){
+  if(!a||!b)return false;const len=Math.hypot(a.x-b.x,a.y-b.y);
+  if(len<.5||len>7)return false;const n=Math.max(1,Math.ceil(len/.4));
+  for(let i=0;i<=n;i++){const x=a.x+(b.x-a.x)*i/n,y=a.y+(b.y-a.y)*i/n;if(ctx.sidewalk?.(x,y)!==true||ctx.blocked?.(x,y))return false;}
+  return true;
+}
 export function serviceRoleAt(e,p,hour,sites=[],active=[],world={}){
-  const h=Number(hour);if(!Number.isFinite(h)||!['residential','tertiary','unclassified','living_street'].includes(e.highway)||e.len<40||active.filter(Boolean).length>=2)return null;
-  const t=e.driveTags||{};if(t.bridge&&t.bridge!=='no'||t.tunnel&&t.tunnel!=='no'||['private','no'].includes(t.access))return null;
+  const h=Number(hour);if(!Number.isFinite(h)||!serviceRoadEligible(e)||active.filter(Boolean).length>=2)return null;
+  if(world.incident&&Math.hypot(p.x-world.incident.x,p.y-world.incident.y)<100){const response=world.incident.shaken>4?(world.serial%2?'ambulance':'fire'):'tow';if(!active.includes(response))return response;}
   const near=kind=>sites.some(s=>s.kind===kind&&Math.hypot(p.x-s.x,p.y-s.y)<180);
   if(!active.includes('school')&&((h>=7&&h<9)||(h>=14&&h<16))&&near('school'))return 'school';
   if(!active.includes('mail')&&h>=9&&h<16&&e.highway==='residential'&&near('home'))return 'mail';
@@ -867,16 +877,37 @@ export class Traffic {
   pickServiceSpot(P,ctx){
     if(!this.regional||this.cars.filter(c=>c.service).length>=2)return null;
     const active=this.cars.map(c=>c.service),{slots}=this.localCarDemand(P),sites=(this.serviceSites||[]).filter(q=>Math.hypot(q.x-P.x,q.y-P.y)<320);
+    const incident=this.cars.find(c=>!c.bus&&!c.service&&!c.gregJob&&(c.fuelLitres<=0||c.shaken>1.4)&&Math.hypot(c.x-P.x,c.y-P.y)<160);
     let best=null;
     for(const slot of slots){
       const {p,e,s}=slot,d=Math.hypot(p.x-P.x,p.y-P.y);
       if(d<32||d>119||s<9||s>e.len-9)continue;
-      const role=serviceRoleAt(e,p,this.hour,sites,active,{serial:this.nextId,season:ctx.season,weather:ctx.weather});
+      const role=serviceRoleAt(e,p,this.hour,sites,active,{serial:this.nextId,season:ctx.season,weather:ctx.weather,incident});
       if(!role||!this.carSpawnClear(p,ctx,role==='school'?15:12))continue;
       const half=CITY_SERVICE[role].kind==='bus'?6.2:CITY_SERVICE[role].kind==='plow'?3.35:3.1;
       if(![-half,half].every(offset=>{const x=p.x+Math.cos(p.heading)*offset,y=p.y+Math.sin(p.heading)*offset;return ctx.hidden(x,y)&&ctx.carSpawnAllowed?.(x,y)!==false&&ctx.carPathAllowed?.(x,y,p.heading,role==='school')!==false;}))continue;
       const ahead=lanePoint(e,Math.min(e.len,s+25),laneFor(e,slot.laneIndex),along),score=(ctx.hidden(ahead.x,ahead.y)?0:30)-Math.abs(d-65);
-      if(!best||score>best.score)best={...slot,role,score};
+      if(!best||score>best.score)best={...slot,role,score,incident:!!incident&&['tow','ambulance','fire'].includes(role)&&Math.hypot(p.x-incident.x,p.y-incident.y)<100};
+    }
+    return best;
+  }
+  // Choose a short, entirely verified sidewalk approach; prefer nearby
+  // rendered curb fixtures without claiming their estimates are surveyed.
+  serviceStopPlan(c,ctx){
+    if(!serviceRoadEligible(c.e))return null;
+    const fixtureKind=c.service==='mail'?new Set(['mailbox_home','post_box']):c.service==='refuse'?new Set(['bin']):null;
+    const fixtures=fixtureKind?(ctx.serviceFixtures?.(c.x,c.y,55)||[]).filter(f=>fixtureKind.has(f.k)):[];
+    let best=null;
+    for(const delay of [18,12,24,30]){
+      const s=Math.min(c.e.len-20,c.s+delay);if(s<c.s+9)continue;
+      const start=this.pedPoint(c.e,s,c.e.half+2.2,ctx);
+      for(const distance of [5,4,6]){
+        const end=this.pedPoint(c.e,s+distance,c.e.half+2.2,ctx);
+        if(!serviceWalkClear(start,end,ctx))continue;
+        const fixture=fixtures.filter(f=>Math.hypot(f.x-end.x,f.y-end.y)<4.5).sort((a,b)=>Math.hypot(a.x-end.x,a.y-end.y)-Math.hypot(b.x-end.x,b.y-end.y))[0]||null;
+        const score=(fixture?20-Math.hypot(fixture.x-end.x,fixture.y-end.y):0)-Math.abs(delay-18)*.1-Math.abs(distance-5)*.1;
+        if(!best||score>best.score)best={e:c.e,s,start,end,fixture:fixture?{x:fixture.x,y:fixture.y,k:fixture.k}:null,score};
+      }
     }
     return best;
   }
@@ -1227,7 +1258,7 @@ export class Traffic {
       if (spot) {
         const {e, s, p, laneIndex} = spot;
         const serial=this.nextId++,id='car'+serial,service=spot.role||null,kind=service?CITY_SERVICE[service].kind:TRAFFIC_MIX[serial%TRAFFIC_MIX.length];
-        this.cars.push({id,kind,service,serviceNext:this.t+8,fuelLitres:initialFuel(kind,this.fuelSeed+':'+id),e,s,laneIndex,speed:Math.min(5,e.speed*.5),
+        this.cars.push({id,kind,service,serviceIncident:!!spot.incident,serviceNext:this.t+8,fuelLitres:initialFuel(kind,this.fuelSeed+':'+id),e,s,laneIndex,speed:Math.min(5,e.speed*.5),
           pace: .85 + this.carRand() * .15, wait: 0, ...p, color: Math.floor(this.carRand() * 20)});
       }
     }
@@ -1362,20 +1393,17 @@ export class Traffic {
         }
         continue;
       }
-      if(CITY_SERVICE[c.service]?.dwell&&serviceOnDuty(c.service,this.hour,ctx.season,ctx.weather)&&!c.turning&&!c.plan&&this.t>=c.serviceNext&&c.s>12&&c.s<c.e.len-40&&!c.serviceStop){
-        const stop=serviceStopAt(c.e,c.s);
-        const start=this.pedPoint(c.e,stop,c.e.half+2.2,ctx),end=this.pedPoint(c.e,stop+5,c.e.half+2.2,ctx);
-        if(start&&end&&ctx.sidewalk?.(start.x,start.y)===true&&ctx.sidewalk?.(end.x,end.y)===true&&this.pedTrace(start,end,ctx)){
-          c.serviceStop={e:c.e,s:stop,start,end};
-        }else c.serviceNext=this.t+12;
+      if(CITY_SERVICE[c.service]?.dwell&&serviceOnDuty(c.service,this.hour,ctx.season,ctx.weather)&&(!['ambulance','fire'].includes(c.service)||c.serviceIncident)&&!c.turning&&!c.plan&&this.t>=c.serviceNext&&c.s>12&&c.s<c.e.len-40&&!c.serviceStop){
+        c.serviceStop=this.serviceStopPlan(c,ctx);
+        if(!c.serviceStop)c.serviceNext=this.t+12;
       }
       if(c.serviceStop?.e!==c.e||c.turning||c.serviceStop&&c.s>c.serviceStop.s+1)c.serviceStop=null;
       if(c.serviceStop&&Math.abs(c.s-c.serviceStop.s)<1&&c.speed<.55){
         c.speed=0;c.serviceDwell=CITY_SERVICE[c.service].dwell;c.serviceWait=0;c.held=true;
         if(CITY_SERVICE[c.service].worker&&this.peds.length<maxPeds&&!this.peds.some(p=>p.state==='service')&&!this.peds.some(p=>Math.hypot(p.x-c.serviceStop.start.x,p.y-c.serviceStop.start.y)<1.4)){
-          const {start,end}=c.serviceStop;
+          const {start,end,fixture}=c.serviceStop;
           const p=this.person({id:'ped'+this.nextId++,e:c.e,s:c.s,state:'service',flee:0,look:Math.floor(this.rand()*128),...start},ctx);
-          p.persona=CITY_SERVICE[c.service].worker;p.serviceRole=c.service;p.serviceTask={vehicle:c.id,start,end,phase:'out',left:12};this.peds.push(p);
+          p.persona=CITY_SERVICE[c.service].worker;p.serviceRole=c.service;p.serviceTask={vehicle:c.id,start,end,fixture,phase:'out',left:15};this.peds.push(p);
         }
         continue;
       }
@@ -1502,7 +1530,7 @@ export class Traffic {
         const job=p.serviceTask;
         if(p.actT>0){p.actT-=dt;if(p.actT<=0)p.act=null;continue;}
         job.left-=dt;
-        if(job.phase==='out'&&this.pedMove(p,job.end,1.25,dt,ctx,true)){job.phase='wait';job.dwell=1;}
+        if(job.phase==='out'&&this.pedMove(p,job.end,1.25,dt,ctx,true)){job.phase='wait';job.dwell=['construction','utility'].includes(p.serviceRole)?3:['landscaping','parks','leaf'].includes(p.serviceRole)?2:1;if(job.fixture)p.heading=Math.atan2(job.fixture.y-p.y,job.fixture.x-p.x);}
         else if(job.phase==='wait'&&(job.dwell-=dt)<=0)job.phase='back';
         if(job.phase==='back'&&this.pedMove(p,job.start,1.25,dt,ctx,true)){p.gone=true;continue;}
         if(job.left<=0||!this.cars.some(c=>c.id===job.vehicle)){p.state='walk';p.serviceTask=null;if(!this.pedRejoin(p,ctx)){p.state='recover';p.retry=1;}}
