@@ -124,10 +124,21 @@ def drive_target(t):
   place(t['site']['walk'][0],t['site']['walk'][1],t['site']['heading'],2.4);mission_phone();page.get_by_role('button',name='Request nearby loan vehicle',exact=True).click();wait('!roc3d.ow().story.phoneOpen',35000)
  # The depicted player vehicle exists with its production token. Find a clear
  # mapped road approach 18–26m from objective, not inside its 14m arrival radius.
- park=page.evaluate('''async t=>{const r=roc3d,o=r.ow(),c=o.car,m=r.me,{hullRing}=await import('./collision_core.js');const shape=o.vehicleCollisionShapes(c.x,c.y,c.z??m.z,null,true).find(v=>v.physicsKey==='own');const dims=shape?.physicsPose?.dims;if(!dims)throw Error('Holder dimensions unavailable');const z0=m.z;
- const ok=(x,y,h,span)=>{let z=r.vehicleGroundAt(x,y,z0+.6);if(!Number.isFinite(z)||r.water.waterAt(x,y))return false;for(let i=0;i<=span;i+=2){const X=x+Math.cos(h)*i,Y=y+Math.sin(h)*i,g=r.vehicleGroundAt(X,Y,z+.6);if(!Number.isFinite(g)||Math.abs(g-z)>.8||r.vehicleHullHit(hullRing(X,Y,h,dims),g+.05,g+(dims.height||1.53)))return false;z=g;}return true;};
- for(const reverse of [0,Math.PI])for(const d of [20,22,24,18,26])for(const off of [1.8,-1.8,0,2.8,-2.8]){const h=t.site.heading+reverse,x=t.x-Math.cos(h)*d+Math.sin(h)*off,y=t.y-Math.sin(h)*d-Math.cos(h)*off,z=r.vehicleGroundAt(x,y,z0+.6);if(!ok(x,y,h,d-8))continue;for(const side of [1,-1]){const q=dims.width/2+1.25,a=x-Math.sin(h)*q*side,b=y+Math.cos(h)*q*side,g=r.walkGround(a,b,z+.6);if(!Number.isFinite(g)||Math.abs(g-z)>.6||r.characterSolid(a,b,g,{includeOccupied:true}))continue;Object.assign(c,{x,y,z,heading:h,speed:0,vx:0,vy:0,r:0});Object.assign(m,{x:a,y:b,z:g,drawZ:g,vx:0,vy:0,vz:0,speed:0,grounded:true,heading:h-side*Math.PI/2});r.cam.yaw=m.heading-Math.PI/2;r.rig.touched(performance.now());r.keys.clear();return {d:Math.hypot(x-t.x,y-t.y),x,y,z,h,player:[a,b],token:c.storyToken};}}throw Error('No collision-safe short drive fixture near authored road: '+t.site.label); }''',t)
- page.wait_for_timeout(350);key('e');wait('roc3d.ow().driving&&roc3d.ow().car.engine',90000)
+ skipped=[]
+ for attempt in range(6):
+  park=page.evaluate('''async ({t,skip})=>{const r=roc3d,o=r.ow(),c=o.car,m=r.me,{hullRing}=await import('./collision_core.js');const shape=o.vehicleCollisionShapes(c.x,c.y,c.z??m.z,null,true).find(v=>v.physicsKey==='own');const dims=shape?.physicsPose?.dims;if(!dims)throw Error('Holder dimensions unavailable');const z0=m.z;
+  const ok=(x,y,h,span)=>{let z=r.vehicleGroundAt(x,y,z0+.6);if(!Number.isFinite(z)||r.water.waterAt(x,y))return false;for(let i=0;i<=span;i+=2){const X=x+Math.cos(h)*i,Y=y+Math.sin(h)*i,g=r.vehicleGroundAt(X,Y,z+.6);if(!Number.isFinite(g)||Math.abs(g-z)>.8||r.vehicleHullHit(hullRing(X,Y,h,dims),g+.05,g+(dims.height||1.53)))return false;z=g;}return true;};
+  for(const reverse of [0,Math.PI])for(const d of [20,22,24,18,26])for(const off of [1.8,-1.8,0,2.8,-2.8]){const h=t.site.heading+reverse,x=t.x-Math.cos(h)*d+Math.sin(h)*off,y=t.y-Math.sin(h)*d-Math.cos(h)*off,z=r.vehicleGroundAt(x,y,z0+.6);if(!ok(x,y,h,d-8))continue;for(const side of [1,-1]){if(skip.some(q=>Math.hypot(q.x-x,q.y-y)<.1&&Math.abs(q.h-h)<.01&&q.side===side))continue;const q=dims.width/2+1.25,a=x-Math.sin(h)*q*side,b=y+Math.cos(h)*q*side,g=r.walkGround(a,b,z+.6);if(!Number.isFinite(g)||Math.abs(g-z)>.6||r.characterSolid(a,b,g,{includeOccupied:true}))continue;Object.assign(c,{x,y,z,heading:h,speed:0,vx:0,vy:0,r:0});Object.assign(m,{x:a,y:b,z:g,drawZ:g,vx:0,vy:0,vz:0,speed:0,grounded:true,heading:h-side*Math.PI/2});r.cam.yaw=m.heading-Math.PI/2;r.rig.touched(performance.now());r.keys.clear();return {d:Math.hypot(x-t.x,y-t.y),x,y,z,h,player:[a,b],side,token:c.storyToken};}}throw Error('No collision-safe short drive fixture near authored road: '+t.site.label); }''',{'t':t,'skip':skipped})
+  page.wait_for_timeout(350);close_phone();key('e')
+  try:
+   wait('roc3d.ow().driving&&roc3d.ow().car.engine',25000);break
+  except Exception:
+   detail=page.evaluate('()=>({player:{x:roc3d.me.x,y:roc3d.me.y,z:roc3d.me.z,action:roc3d.me.action?.kind},car:{x:roc3d.ow().car.x,y:roc3d.ow().car.y,z:roc3d.ow().car.z,kind:roc3d.ow().car.kind,engine:roc3d.ow().car.engine,fuel:roc3d.ow().car.fuelLitres,placed:roc3d.ow().car.placed},driving:roc3d.ow().driving,action:!!roc3d.ow().carAction,auto:roc3d.ow().autoMove,phone:roc3d.ow().story.phoneOpen,text:document.body.innerText.slice(-400)})');progress({'entryRetry':attempt,'fixture':park,'detail':detail});shot('entry-retry-'+str(state['index'])+'-'+str(state['step'])+'-'+str(attempt));skipped.append(park)
+   if detail['driving']:raise AssertionError(('Normal entry completed but engine did not start',detail))
+   if detail['action']:wait('!roc3d.ow().carAction',20000)
+   if detail['auto']:key('e')
+   if detail['phone']:close_phone()
+ else:raise AssertionError('No normal door entry across six safe short-drive approaches')
  assert info()['stage']['type']=='drive','entry must not complete the actual drive objective'
  before=info()['state'];
  if os.environ.get('ROC_QA_EXPANDED')=='1' and before['index']==2 and before['step']==7:
