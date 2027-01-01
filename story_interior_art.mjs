@@ -116,7 +116,7 @@ export function createStoryInteriorArt(T,layout){
     if(!materials.has(name)){
       const p=PALETTE[name],params={color:p[0],roughness:p[1],metalness:p[2]??0};
       if(tiled.has(name)){const map=surfaceTexture(T,name);if(map){params.map=map;params.color=0xffffff;textures.set(name,map);params.bumpMap=map;params.bumpScale=name==='block'||name==='concrete'?.009:name==='oak'||name==='wornwood'?.004:.0016;}}
-      if(p[3]){params.emissive=p[3];params.emissiveIntensity=name==='windowGlass'?.24:.62;}
+      if(p[3]){params.emissive=p[3];params.emissiveIntensity=name==='windowGlass'?.10:.62;}
       materials.set(name,new T.MeshStandardMaterial(params));
     }
     return materials.get(name);
@@ -357,8 +357,22 @@ export function createStoryInteriorArt(T,layout){
       // Integrated bedside lamp inside the collision footprint and height.
       cylinder(X,Y+.71*H,Z,W*.35,H*.16,D*.35,'darkwood');cylinder(X,Y+.83*H,Z,W*.10,H*.22,D*.10,'gold');cylinder(X,Y+.94*H,Z,W*.48,H*.12,D*.48,'light');
     }else if(/bed|mattress/.test(kind)){
-      b(0,.27,0,1,.46,1,'darkwood');b(0,.62,0,.96,.25,.96,'paper');
-      b(0,.77,front*.14,.96,.09,.68,'fabric');for(const u of [-.22,.22])b(u,.78,-front*.34,.40,.12,.24,'cream');b(0,.81,-front*.46,1,.38,.08,'walnut');
+      // A raised furniture frame with separately rounded pillows and a
+      // softly folded textile surface. All dimensions stay inside authored bed footprint.
+      for(const u of [-.405,.405])for(const q of [-.405,.405])b(u,.09,q,.09,.18,.09,'darkwood');
+      b(0,.30,0,1,.30,1,'darkwood');b(0,.48,0,.94,.06,.94,'walnut');
+      b(0,.65,0,.96,.28,.96,'paper');b(0,.77,-front*.46,1,.37,.08,'walnut');
+      for(const u of [-.22,.22])ball(X+u*W,Y+.84*H,Z-front*.34*D,.40*W,.15*H,.235*D,'cream');
+      const blanket=new T.PlaneGeometry(W*.955,D*.70,15,18).rotateX(-Math.PI/2),ba=blanket.attributes.position;
+      for(let j=0;j<ba.count;j++){
+        const x=ba.getX(j),z=ba.getZ(j),edge=Math.abs(x)/(W*.4775),hem=Math.abs(z)/(D*.35);
+        const fold=.007*Math.sin(x*22+z*4)+.004*Math.cos(z*17-x*3),drape=.045*Math.max(0,(edge-.79)/.21)**2+.015*Math.max(0,(hem-.86)/.14)**2;
+        ba.setY(j,fold-drape);
+      }
+      blanket.computeVertexNormals();const quilt=new T.Mesh(blanket,mat('fabric'));quilt.position.set(X,Y+.84*H,Z+front*.13*D);quilt.receiveShadow=true;group.add(quilt);
+      // Tightly tucked side hem and decorative floor runner: no new collision or walk obstruction.
+      b(0,.73,front*.13,.96,.12,.70,'fabric');
+      box(X,Y+.005,Z+.4,W*1.22,.008,D*1.18,'rug');
     }else if(/television|tv|monitor/.test(kind)){
       b(0,.15,0,.98,.3,.96,'walnut');b(0,.61,-.10,.96,.77,.15,'black');b(0,.62,front*.004,.88,.68,.015,'darkglass');
     }else if(/slot|arcade/.test(kind)){
@@ -386,7 +400,7 @@ export function createStoryInteriorArt(T,layout){
   // Concealed room lighting and modeled fixtures: bounded light count on Low.
   // Lamps are placed well above the playable capsule, with no new obstructions.
   const roomFloors=useFloors.filter(rect);
-  const ambient=new T.HemisphereLight(theme.fill,0x8e8172,themeKey==='warehouse'?1.25:themeKey==='casino'?.95:themeKey==='basement'?.86:.96);ambient.name='room-diffuse';group.add(ambient);
+  const ambient=new T.HemisphereLight(theme.fill,0x8e8172,themeKey==='warehouse'?1.25:themeKey==='casino'?1.02:themeKey==='basement'?.86:1.13);ambient.name='room-diffuse';group.add(ambient);
   const maxLights=themeKey==='warehouse'?5:4;
   let lamps=0;
   for(const r of roomFloors){
@@ -397,7 +411,7 @@ export function createStoryInteriorArt(T,layout){
       const cols=run===1?1:Math.min(3,Math.ceil(Math.sqrt(run*r.w/r.d))),rows=Math.ceil(run/cols);
       const x=r.x+(cols===1?0:((i%cols+.5)/cols-.5)*r.w*.78),z=r.z+(rows===1?0:((Math.floor(i/cols)+.5)/rows-.5)*r.d*.78);
       const height=y+h-.19;
-      const home=themeKey==='home',light=new T.PointLight(home?0xffefd7:theme.light,themeKey==='warehouse'?25:themeKey==='casino'?42:themeKey==='basement'?18:home?25:19,Math.max(8,h*3.6),2);
+      const home=themeKey==='home',light=new T.PointLight(home?0xffefd7:theme.light,themeKey==='warehouse'?25:themeKey==='casino'?42:themeKey==='basement'?18:home?17:19,Math.max(8,h*3.6),2);
       // The home windows are on the outer walls; keep the luminous practical
       // centered but the day's dominant illumination off-axis at window height.
       const lightX=home?Math.max(.55,r.x-r.w*.34):x;
@@ -477,6 +491,17 @@ export function createStoryInteriorArt(T,layout){
         box(r.x,Y,Z+.005,W+.09,H+.09,.016,'darkwood');
         box(r.x,Y,Z-.005,W+.035,H+.035,.011,'paper');
         const print=new T.Mesh(new T.PlaneGeometry(W,H),artMat);print.position.set(r.x,Y,Z-.014);print.rotation.y=Math.PI;group.add(print);
+        if(themeKey==='home'){
+          const back=r.z+r.d/2+.016;box(r.x,Y,back-.005,W+.09,H+.09,.016,'darkwood');box(r.x,Y,back+.005,W+.035,H+.035,.011,'paper');
+          const other=new T.Mesh(new T.PlaneGeometry(W,H),artMat);other.position.set(r.x,Y,back+.014);group.add(other);
+        }
+      }
+      if(themeKey==='home'&&layout.id==='home'){
+        for(const x of [4.0,5.0]){
+          const z=layout.depth-.125,y=1.62,w=.66,h=.47;
+          box(x,y,z,w+.075,h+.075,.025,'darkwood');box(x,y,z-.017,w+.025,h+.025,.009,'paper');
+          const framed=new T.Mesh(new T.PlaneGeometry(w,h),artMat);framed.position.set(x,y,z-.023);framed.rotation.y=Math.PI;group.add(framed);
+        }
       }
     }
   } else if(themeKey==='casino'){

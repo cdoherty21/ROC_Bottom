@@ -34,17 +34,17 @@ export function shotStyle(plan,index){
 // directional key, fill, rim and hemi as before; no post effect or added
 // shadow pass. Warm practicals do not paint every skin tone orange.
 const LIGHTING=Object.freeze({
- home:{key:[-2.6,2.35,1.65],color:0xfff0dc,strength:1.82,hemi:.65,fill:.48,rim:.23},
+ home:{key:[-2.6,2.35,1.65],color:0xfff0dc,strength:1.82,hemi:.83,fill:.76,rim:.25},
  depot:{key:[-2.2,4.1,1.7],color:0xeaf2ff,strength:1.85,hemi:.68,fill:.46,rim:.28},
  basement:{key:[-1.65,2.25,1.45],color:0xffe3bb,strength:1.55,hemi:.52,fill:.33,rim:.23},
- casino:{key:[-1.4,2.55,-1.5],color:0xffe9cf,strength:1.62,hemi:.47,fill:.43,rim:.22},
- lawn:{key:[-3.9,3.65,2.4],color:0xfff0dc,strength:2.12,hemi:1.08,fill:.38,rim:.25},
- yard:{key:[-3.9,3.65,2.4],color:0xfff0dc,strength:2.12,hemi:1.08,fill:.38,rim:.25},
+ casino:{key:[-1.4,2.55,-1.5],color:0xffe9cf,strength:1.70,hemi:.61,fill:.59,rim:.25},
+ lawn:{key:[-3.9,3.65,2.4],color:0xfff0dc,strength:2.12,hemi:1.36,fill:.66,rim:.28},
+ yard:{key:[-3.9,3.65,2.4],color:0xfff0dc,strength:2.12,hemi:1.36,fill:.66,rim:.28},
  meeting:{key:[-3.8,3.4,2.1],color:0xfff0dc,strength:1.95,hemi:.9,fill:.43,rim:.25}
 });
 export function filmLightPreset(set,sharedRoom=false){
   const p=LIGHTING[set]??LIGHTING.meeting;
   // Shared rooms already contain practical lights. Keep motivated contrast
   // rather than stacking a second bright ambient rig on top.
-  return {...p,key:[...p.key],hemi:sharedRoom?.21:p.hemi,strength:sharedRoom?p.strength*.69:p.strength,fill:sharedRoom?p.fill*.8:p.fill};
+  return {...p,key:[...p.key],hemi:sharedRoom?.32:p.hemi,strength:sharedRoom?p.strength*.69:p.strength,fill:sharedRoom?p.fill*.8:p.fill};
 }

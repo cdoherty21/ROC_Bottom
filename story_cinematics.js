@@ -81,10 +81,16 @@ function buildSet(scene,plan,room){
     scene.background=new THREE.Color(0x777e8b);scene.fog=new THREE.Fog(0x777e8b,14,40);
     box(12,.055,5,0,.005,-2.7,material(0x77736c,{map:track(texture('grain','#a6a299'))}));
     box(15,3.3,.24,0,1.65,-5.0,wall);
-    for(let y=.18;y<3.1;y+=.18)box(15,.021,.035,0,y,-4.86,trim);
+    const seam=material(0x9b9788,{roughness:.91});
+    for(let y=.18;y<3.1;y+=.18)box(15,.012,.016,0,y,-4.866,seam);
     box(15,.18,.55,0,3.2,-4.9,wood);box(15,.22,1.9,0,3.45,-5.3,dark);
+    const glazing=document.createElement('canvas');glazing.width=128;glazing.height=128;const gg=glazing.getContext('2d');
+    const grad=gg.createLinearGradient(0,0,0,128);grad.addColorStop(0,'#718899');grad.addColorStop(.55,'#566d7c');grad.addColorStop(1,'#364849');gg.fillStyle=grad;gg.fillRect(0,0,128,128);
+    gg.fillStyle='#d4dde61c';gg.beginPath();gg.moveTo(0,19);gg.lineTo(128,4);gg.lineTo(128,17);gg.lineTo(0,49);gg.closePath();gg.fill();
+    const gt=track(new THREE.CanvasTexture(glazing));gt.colorSpace=THREE.SRGBColorSpace;
+    const windowMat=material(0xffffff,{map:gt,roughness:.22,metalness:.05,bumpScale:0});
     for(const x of [-3.15,2.8]) {
-      box(1.8,1.45,.12,x,1.7,-4.83,trim);box(1.65,1.3,.13,x,1.7,-4.75,basic(0x536879));
+      box(1.8,1.45,.12,x,1.7,-4.83,trim);box(1.65,1.3,.13,x,1.7,-4.75,windowMat);
       box(.065,1.3,.15,x,1.7,-4.70,cream);box(1.65,.055,.15,x,1.7,-4.70,cream);
       box(1.93,.08,.36,x,.97,-4.73,trim);
     }
@@ -95,6 +101,14 @@ function buildSet(scene,plan,room){
     const plants=shrubMesh([-6.3,-4.8,-2,-1.1,4.2,6.3].map((x,i)=>[x,4.45,0,.48,.72,i+117,85]),true,true);
     if(plants){root.add(plants);resources.add(plants.geometry);}
     if(k==='lawn'){
+      // Original fictional lot dressing, no surveyed address or real dealership branding.
+      const signCanvas=document.createElement('canvas');signCanvas.width=384;signCanvas.height=96;const sg=signCanvas.getContext('2d');
+      sg.fillStyle='#f4ebd4';sg.fillRect(0,0,384,96);sg.strokeStyle='#253b44';sg.lineWidth=5;sg.strokeRect(5,5,374,86);sg.fillStyle='#263b42';sg.textAlign='center';sg.font='bold 29px sans-serif';sg.fillText('MARIO’S AUTO',192,41);sg.font='16px sans-serif';sg.fillText('PRE-OWNED CARS',192,68);
+      const st=track(new THREE.CanvasTexture(signCanvas));st.colorSpace=THREE.SRGBColorSpace;
+      plane(2.5,.63,.15,2.65,-4.732,material(0xffffff,{map:st,roughness:.74}),0);
+      // Thin worn stalls sit exactly above the existing fictional drive surface.
+      const paint=material(0xb4a575,{roughness:.95});
+      for(const x of [-5.1,-2.15,2.15,5.1])box(.075,.003,4.5,x,.035,-2.7,paint);
       for(const [x,kind,color,variant] of [[-3.65,'sedan',0x4b5963,5],[3.85,'suv',0x776750,12]]){
         const car=vehicleModel(kind,color,variant,{low:true,parked:true,far:false});car.position.set(x,0,-2.65);car.rotation.y=x<0?1.03:-.88;root.add(car);
         resources.add({dispose(){car.userData.disposeGroundContact?.();}});
@@ -172,7 +186,13 @@ function buildSet(scene,plan,room){
     const ledgerLabel=document.createElement('canvas');ledgerLabel.width=192;ledgerLabel.height=128;const lc=ledgerLabel.getContext('2d');lc.fillStyle='#633b35';lc.fillRect(0,0,192,128);lc.strokeStyle='#c8ae74';lc.strokeRect(7,7,178,114);lc.fillStyle='#e5ce9c';lc.font='bold 24px Georgia';lc.textAlign='center';lc.fillText('LEDGER',96,72);const lt=track(new THREE.CanvasTexture(ledgerLabel));lt.colorSpace=THREE.SRGBColorSpace;const cover=plane(.22,.15,.26,1.06,.2,basic(0xffffff,{map:lt}),-Math.PI/2,root);cover.rotation.z=.14;
   }
   if(plan.art?.startsWith('cards')||plan.art==='loss'){
-    const felt=material(0x24493a,{roughness:.99,map:track(texture('grain','#a9b3a5'))});
+    const feltCanvas=document.createElement('canvas');feltCanvas.width=feltCanvas.height=512;const fc=feltCanvas.getContext('2d');
+    fc.fillStyle='#244b3c';fc.fillRect(0,0,512,512);const rnd=seeded(716);
+    for(let i=0;i<30000;i++){fc.fillStyle=rnd()>.5?'#e8e8c808':'#171b170c';fc.fillRect(rnd()*512,rnd()*512,1+rnd()*2,1);}
+    fc.strokeStyle='#b6ad7770';fc.lineWidth=3;fc.beginPath();fc.ellipse(256,256,224,224,0,0,Math.PI*2);fc.stroke();
+    fc.fillStyle='#c9bc8672';fc.font='bold 20px Georgia';fc.textAlign='center';fc.fillText('GENESEE CROWN',256,369);fc.font='11px Georgia';fc.fillText('ROC BOTTOM',256,390);
+    const ft=track(new THREE.CanvasTexture(feltCanvas));ft.colorSpace=THREE.SRGBColorSpace;
+    const felt=material(0xffffff,{roughness:.99,map:ft});
     // The card outcome is fixed by the canon; no RNG, bet, or real-world payment.
     const t=cyl(1.34,1.34,.14,0,.86,0,wood,root,48);t.scale.z=.78;
     const f=cyl(1.22,1.22,.018,0,.941,0,felt,root,48);f.scale.z=.78;
@@ -258,8 +278,9 @@ function shot(plan,list,index,room=null){
   }
   if(style==='establish')return {at:V(.1,1.52,room?3.1:4.75),look:V(0,1.18,-.15),fov:43};
   const p=person.pos,seat=person.pose==='seated',head=seat?1.26:1.61;
-  if(seat&&plan.art==='loss')return {at:V(-1.05,1.56,-.42),look:V(0,1.25,1.02),fov:47};
+  if(seat&&plan.art==='loss')return {at:V(0,1.72,-.52),look:V(0,1.34,1.02),fov:46};
   if(seat)return {at:V(p.x+(person.id==='connor'?.75:-.75),head+.10,p.z-1.25),look:V(p.x,head-.035,p.z),fov:40};
+  if(plan.set==='home'&&list.length===2&&style==='medium-close')return {at:V(0,1.57,2.16),look:V(0,1.31,0),fov:43};
   if(style==='over-shoulder'&&other!==person){const dx=p.x-other.pos.x;
     // Near shoulder is offset to remain readable, never clips the lens.
     return {at:V(other.pos.x-Math.sign(dx)*.25,head+.08,other.pos.z+1.34),look:V(p.x,head-.06,p.z),fov:43};}
