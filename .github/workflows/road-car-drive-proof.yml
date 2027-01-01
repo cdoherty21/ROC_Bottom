@@ -1,0 +1,41 @@
+name: Exact full road-car actual movement proof
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  actual-movement:
+    if: github.head_ref == 'dot/road-car-drive-proof'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: 0ab2d772bff4b75a2a95802d022ee81dc055b2d5
+      - uses: actions/checkout@v4
+        with:
+          ref: 065fa537c965a84093a83d455f60208c2e136ae0
+          path: work/live
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Stage exactly the full-catalog tested source
+        run: |
+          python -m pip install playwright
+          if ! command -v google-chrome && ! command -v chromium; then python -m playwright install chromium; fi
+          python qa/stage_published_runtime.py
+      - name: Actual regional keyboard movement, boarding, acceleration, braking, reversing and exit
+        run: python -u qa/check_movement_browser.py work/main-fixture
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: full-car-catalog-driving
+          path: |
+            qa-movement-output
+            work/main-fixture/qa-candidate.json
+          retention-days: 1
