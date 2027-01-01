@@ -7,7 +7,7 @@ def cat_cmd(cmd):
  key('c');page.wait_for_selector('#ow-menu:not([hidden])');page.locator('[data-cmd="'+cmd+'"]').click()
 def capture_cat(name, old=False, indoor=False):
  data=page.evaluate("""async ([old,indoor])=>{const r=roc3d,i=r.storyInterior(),s=indoor?i.scene:r.scene;
- const m=s.getObjectByName('ringo-cat');if(!m?.visible)throw Error('actual cat missing');
+ const m=s.getObjectByName(indoor?'story-room-ringo':'ringo-cat');if(!m?.visible)throw Error('actual cat missing');
  const c=(indoor?i.camera:r.camera).clone();const p=m.position.clone(),a=m.rotation.y;
  c.position.set(p.x+Math.cos(a)*.8+Math.sin(a)*1.02,p.y+.63,p.z-Math.sin(a)*.8+Math.cos(a)*1.02);
  c.fov=43;c.updateProjectionMatrix();c.lookAt(p.x,p.y+.23,p.z);
@@ -35,7 +35,7 @@ try:
    wait('roc3d.ow().ringo.mode==="follow"');before=state()['cat'];page.keyboard.down('w');page.wait_for_timeout(2500);page.keyboard.up('w');approach_command();record('walkRecall',{'before':before,'after':state()['cat']});shot('actual-free-roam')
    # Fresh canonical mission, not a replay (replay intentionally skips waking).
    page.close();page=browser.new_page(viewport={'width':1024,'height':700},device_scale_factor=1);page.set_default_timeout(65000);page.on('pageerror',lambda e:errors.append(str(e)))
-   page.goto(url,wait_until='commit',timeout=120000);wait('window.roc3d?.renderer',180000);page.wait_for_selector('#gs-start:not(.gs-hide)',timeout=240000);page.locator('#gs-play').click();page.locator('[data-mission="1"][data-state=current]').click();ready();mission_phone();page.get_by_role('button',name='Accept mission',exact=True).click();wait('roc3d.ow().story.story.state.active');wait('roc3d.storyInterior().stats()?.woke===true&&!roc3d.storyInterior().stats()?.waking',240000);before=info()['state'];assert page.evaluate('!!roc3d.storyInterior().stats().ringo');capture_cat('actual-home-cat',indoor=True);key('c');assert info()['state']==before;record('homeCat',page.evaluate('roc3d.storyInterior().stats()'));shot('actual-home')
+   page.goto(url,wait_until='commit',timeout=120000);wait('window.roc3d?.renderer',180000);page.wait_for_selector('#gs-start:not(.gs-hide)',timeout=240000);page.locator('#gs-play').click();page.locator('[data-mission="1"][data-state=current]').click();ready();mission_phone();page.get_by_role('button',name='Accept mission',exact=True).click();wait('roc3d.ow().story.story.state.active');wait('roc3d.storyInterior().stats()?.woke===true&&!roc3d.storyInterior().stats()?.waking',240000);before=info()['state'];record('homeBefore',page.evaluate('roc3d.storyInterior().stats()'));assert page.evaluate('!!roc3d.storyInterior().stats().ringo');capture_cat('actual-home-cat',indoor=True);key('c');assert info()['state']==before;record('homeCat',page.evaluate('roc3d.storyInterior().stats()'));shot('actual-home')
   else:
    accept(2);clue=False
    while info()['stage']['type']!='fight':
