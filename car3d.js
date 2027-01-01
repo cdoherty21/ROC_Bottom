@@ -10,6 +10,7 @@ import {buildCar, buildWheel, buildDriver, roadShell, carWorker} from '/car_core
 import {FX} from '/facade_fx.js';
 import {partitionPanel, doorVolumes} from '/action_core.mjs';
 import {NIGHT, SNOW, WET} from '/weather.js';
+import {photoSedanEnabled,decodePhotoSedan,PHOTO_SEDAN_TEXTURES} from '/photo_sedan.mjs';
 
 let QUALITY_LOW = false;
 export const setCarQuality = low => { QUALITY_LOW = !!low; };
@@ -79,11 +80,20 @@ export function paintMaterial(color, low = false) {
   });
 }
 const LAMPS = {on: [], off: []};
+function photoTexture(role){
+  return once('photo-sedan-texture:'+role,()=>{
+    const t=new THREE.TextureLoader().load(PHOTO_SEDAN_TEXTURES[role]);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;
+    if(role==='photoGrille'){t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(4,2);}
+    return t;
+  });
+}
 function material(role, low, parked) {
   return once(role + low + parked, () => {
     const std = o => new THREE.MeshStandardMaterial(o), decal = {polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2};
     let m;
-    if (role === 'glass' && !low) { m = finish(std({color: 0x0d1412, roughness: .06, transparent: true, opacity: .52, depthWrite: false}), 'glass'); }
+    if(role==='photoGrille')m=finish(std({map:photoTexture(role),color:0x707070,roughness:.83,metalness:.1}),'trim');
+    else if(role==='photoHead'||role==='photoTail'){const head=role==='photoHead',map=photoTexture(role);m=finish(std({map,color:head?0xfff6d8:0xb3121b,emissive:head?0xfff4e0:0xa00a10,emissiveMap:map,emissiveIntensity:0,roughness:.22,metalness:.2}),'gloss');LAMPS[parked?'off':'on'].push([m,head]);}
+    else if (role === 'glass' && !low) { m = finish(std({color: 0x0d1412, roughness: .06, transparent: true, opacity: .52, depthWrite: false}), 'glass'); }
     else if (role === 'glass' && !parked) m = finish(std({color: 0x10161a, roughness: .07, transparent: true, opacity:.68, depthWrite:false}), 'glass');
     else if (role === 'glass' || role === 'privacy') m = finish(std({color: role === 'glass' ? 0x10161a : 0x07090b, roughness: .07}), 'dark');
     else if (role === 'interior') m = finish(std({vertexColors:true,roughness:.82,metalness:0}), 'cabin');
@@ -148,7 +158,17 @@ function prepareBody(car){
   return {car:metadata, parts};
 }
 const bodyKey=(name,far)=>'body:'+name+':'+far;
-const bodies=(name,far)=>once(bodyKey(name,far),()=>prepareBody(buildCar(name,{detail:far?0:1})));
+function photoGeometry(p){
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p.position,3));g.setAttribute('normal',new THREE.BufferAttribute(p.normal,3));g.setAttribute('uv',new THREE.BufferAttribute(p.uv,2));g.setAttribute('color',new THREE.BufferAttribute(p.color,3));g.setIndex(new THREE.BufferAttribute(p.index,1));return g;
+}
+function preparePhotoBody(name,far){
+ const {groups,...car}=buildCar(name,{detail:far?0:1});
+ const parts=decodePhotoSedan(far).map(p=>({role:p.role,door:p.door,geometry:photoGeometry(p)}));
+ // Distant source LOD has no distinct plate surface; retain original fictional plate only.
+ if(far&&groups.plate)parts.push({role:'plate',geometry:geometry(groups.plate,true)});
+ return {car,parts,photo:true};
+}
+const bodies=(name,far)=>once(bodyKey(name,far),()=>photoSedanEnabled(name)?preparePhotoBody(name,far):prepareBody(buildCar(name,{detail:far?0:1})));
 let builder;
 const waiting=new Set();
 function stopBuilder(){
@@ -159,6 +179,7 @@ function stopBuilder(){
 // Return immediately with the road shell while the detailed geometry cooks.
 // A blocked worker falls back to the synchronous builder as the car approaches.
 export function requestBody(name,low){
+  if(photoSedanEnabled(name)){for(const far of low?[true]:[true,false])bodies(name,far);return true;}
   if(builder===false||LIVERY[name])return true;
   let ready=true;
   for(const far of low?[true]:[true,false]){
@@ -182,7 +203,7 @@ export function requestBody(name,low){
   }
   return ready;
 }
-const wheelParts = (name, style, far, side) => once(`wheel:${name}:${style}:${far}:${side}`, () => Object.entries(buildWheel(name, {detail: far ? 0 : 1, style})).map(([role, g]) => {
+const wheelParts = (name, style, far, side) => photoSedanEnabled(name)?once('wheel:'+name+':source:'+far+':'+side,()=>decodePhotoSedan(far,true,side).map(p=>({role:p.role,geometry:photoGeometry(p)}))):once(`wheel:${name}:${style}:${far}:${side}`, () => Object.entries(buildWheel(name, {detail: far ? 0 : 1, style})).map(([role, g]) => {
   if (side < 0) { // mirror across x and turn the triangles round again
     g = {...g, position: g.position.slice(), normal: g.normal.slice(), color: g.color.slice()};
     for (let i = 0; i < g.position.length; i += 3) { g.position[i] *= -1; g.normal[i] *= -1; }
@@ -285,12 +306,14 @@ export function carModel(name, color, variant = 0, {low = QUALITY_LOW, parked = 
   const g = new THREE.Group(), id = Math.abs(variant | 0), wheels = [], shell=[], style = parked ? name.length : id;
   // Traffic swaps to the light body beyond LOD_FAR; the player's car, parked cars (tickParked swaps those) and cars on Low use one level.
   const levels = far ? [[true, 0]] : driver === 'player' || parked ? [[false, 0]] : [[false, 0], [true, LOD_FAR]], {car} = bodies(name, levels[0][0]);
+  const sourceDoor=photoSedanEnabled(name)&&driver==='player'&&!far?new THREE.Group():null;
+  if(sourceDoor){sourceDoor.name='source-driver-door-hinge';sourceDoor.position.set(.86,.66*(1.445/1.45),.895);g.add(sourceDoor);}
   const nest = (into, fill) => { if (levels.length === 1) return fill(into, levels[0][0]); const lod = new THREE.LOD(); for (const [light, d] of levels) { const o = new THREE.Group(); fill(o, light); lod.addLevel(o, d, .1); } into.add(lod); };
   nest(g, (into, light) => { for (const p of bodies(name, light).parts) {
-    const m = p.role === 'paint' ? paintMaterial(color, low) : material(p.role, low, p.role === 'head' || p.role === 'tail' || p.role==='glass' ? parked : false);
+    const m = p.role === 'paint' ? paintMaterial(color, low) : material(p.role, low, p.role === 'head' || p.role === 'tail' || p.role==='photoHead'||p.role==='photoTail'||p.role==='glass' ? parked : false);
     let geo = p.geometry;
     if (p.role === 'plate') geo = once(`plate:${name}:${light}:${id % PLATES}`, () => { const c = p.geometry.clone(), uv = c.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, ...plateUv(uv.getX(i), uv.getY(i), parked ? 0 : id % PLATES)); return c; });
-    const o = new THREE.Mesh(geo, m); o.castShadow = ['paint', 'trim', 'privacy'].includes(p.role); o.receiveShadow = p.role !== 'glass'; if (p.role === 'glass') o.renderOrder = 1; into.add(o); if(driver==='player'&&p.role!=='plate'){o.userData.doorZones=p.doorZones;shell.push(o);}
+    const o = new THREE.Mesh(geo, m); o.castShadow = ['paint', 'trim', 'privacy'].includes(p.role); o.receiveShadow = p.role !== 'glass'; if (p.role === 'glass') o.renderOrder = 1; if(sourceDoor&&p.door){sourceDoor.add(o);o.position.copy(sourceDoor.position).negate();}else into.add(o); if(driver==='player'&&p.role!=='plate'&&!sourceDoor){o.userData.doorZones=p.doorZones;shell.push(o);}
   } });
   for (const w of car.wheels) {
     const h = new THREE.Group(); h.position.set(w.x, w.y, w.z); h.rotation.order = 'YXZ';
@@ -299,7 +322,8 @@ export function carModel(name, color, variant = 0, {low = QUALITY_LOW, parked = 
   }
   const liveryStart=g.children.length;
   LIVERY[name]?.(g, car);
-  if(driver==='player'&&car.doorProfile){
+  if(sourceDoor){g.userData.doorProfile=car.doorProfile;g.userData.setDoor=open=>{sourceDoor.rotation.y=-1.03*open;};g.userData.disposeDoor=()=>{};g.userData.photoSource=true;}
+  else if(driver==='player'&&car.doorProfile){
     for(const o of g.children.slice(liveryStart))if(o.isMesh&&!o.position.lengthSq()&&!o.rotation.x&&!o.rotation.y&&!o.rotation.z&&!o.geometry.index)shell.push(o);
     driverDoor(g,shell,car.doorProfile);
   }

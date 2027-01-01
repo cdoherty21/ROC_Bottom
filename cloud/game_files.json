@@ -37,6 +37,8 @@
   "/car3d.js": "car3d.js",
   "/car_core.mjs": "car_core.mjs",
   "/car_art_profiles.mjs": "car_art_profiles.mjs",
+  "/photo_sedan.mjs": "photo_sedan.mjs",
+  "/photo_sedan_data.mjs": "photo_sedan_data.mjs",
   "/city_families.json": "city_families.json",
   "/city_families.mjs": "city_families.mjs",
   "/city_forms.mjs": "city_forms.mjs",

@@ -83,6 +83,7 @@ jobs:
       - run: node tests/test_defects.mjs
       - run: node tests/test_kit.mjs
       - run: node tests/test_cars.mjs
+      - run: node tests/test_photo_sedan.mjs
       - run: node tests/test_pistol.mjs
       - run: node tests/test_web.mjs
       - run: node tests/test_photoreal.mjs

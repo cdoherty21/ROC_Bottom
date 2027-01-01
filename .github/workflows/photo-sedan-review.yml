@@ -1,0 +1,41 @@
+name: Photo-derived sedan actual review
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+concurrency:
+  group: photo-sedan-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  actual:
+    if: github.head_ref == 'dot/photo-sedan-pilot'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+      - uses: actions/checkout@v4
+        with:
+          ref: 1ad0b970115cb7ec81851caa1cb42af145af62d5
+          path: work/live
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - uses: actions/setup-node@v4
+        with: {node-version: '20'}
+      - name: Exact staged runtime and data checks
+        run: |
+          python -m pip install playwright
+          if ! command -v google-chrome && ! command -v chromium; then python -m playwright install chromium; fi
+          node tests/test_photo_sedan.mjs
+          python qa/stage_published_runtime.py
+      - name: Actual matched regional exterior interior door
+        run: python -u qa/check_photo_sedan.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: photo-sedan-actual
+          path: qa-photo-sedan-output
+          retention-days: 3
