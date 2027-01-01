@@ -2618,6 +2618,36 @@
    "owner_reviewed": false
   },
   {
+   "id": "stjacob",
+   "name": "740 Hudson Avenue (corner shop)",
+   "district": "remaining-city",
+   "osm_id": "osm-way-777146554",
+   "map_names": [],
+   "model": "photographic model (photoreal/stjacob)",
+   "published_height_m": null,
+   "current_status": "Boarded corner shop with flats above; confirm on site.",
+   "sources": [
+    "https://www.openstreetmap.org/way/777146554"
+   ],
+   "next_step": "Owner review.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "bigmomma",
+   "name": "Big Momma Rose Groceries",
+   "district": "remaining-city",
+   "osm_id": "msft-global-89e502915346ca197a79",
+   "map_names": [],
+   "model": "photographic model (photoreal/bigmomma)",
+   "published_height_m": null,
+   "current_status": "Corner grocery, open.",
+   "sources": [
+    "https://www.mapquest.com/us/new-york/big-momma-rose-groceries-481017600"
+   ],
+   "next_step": "Owner review.",
+   "owner_reviewed": false
+  },
+  {
    "id": "gantt",
    "name": "David F. Gantt Recreation Center",
    "district": "remaining-city",

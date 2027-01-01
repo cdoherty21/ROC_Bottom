@@ -6,6 +6,7 @@ import {packFar} from './far_pack.mjs';
 import {packTerrainCorners} from './terrain_corners.mjs';
 import {packTerrain8,validatePublishedTerrain8} from './terrain8_pack.mjs';
 import {packLandcover} from './landcover_pack.mjs';
+import {groundPin,packGround} from './ground_pack.mjs';
 import {packDataROC} from './dataroc/pack_overlays.mjs';
 import {applyRegionExtension,extensionBase,mapTreeSha,recordPreparedMap,verifyPreparedMap} from './region_extension.mjs';
 // The whole game as a static site: no desktop, no Studio, no Python.
@@ -125,7 +126,7 @@ export function build(out = path.join(WORK, 'site'), map = mapDir()) {
   // Apply the owner-approved trim only after the immutable full source pair and
   // original regional expansion have been verified; preserve coarse edge scenery.
   const trimPlan=path.join(ROOT,'cloud/trimmed-release.json');
-  if(regionRelease&&fs.existsSync(trimPlan))execFileSync(process.platform==='win32'?'python':'python3',[path.join(ROOT,'tools/trim_region.py'),out,trimPlan,path.join(ROOT,'cloud/regional-release.json')],{stdio:'inherit'}); if(terrain8)console.log('verified retained terrain8 coverage:',validatePublishedTerrain8(path.join(out,'map'),terrain8)); if(regionRelease&&terrain8&&fs.existsSync(trimPlan))execFileSync(process.platform==='win32'?'python':'python3',[path.join(ROOT,'tools/pack_regional_bridges.py'),path.join(out,'map')],{stdio:'inherit'}); fs.cpSync(path.join(ROOT, 'web'), path.join(out, 'sibley-square'), {recursive: true}); fs.writeFileSync(path.join(out, '.nojekyll'), '');
+  if(regionRelease&&fs.existsSync(trimPlan))execFileSync(process.platform==='win32'?'python':'python3',[path.join(ROOT,'tools/trim_region.py'),out,trimPlan,path.join(ROOT,'cloud/regional-release.json')],{stdio:'inherit'}); if(terrain8)console.log('verified retained terrain8 coverage:',validatePublishedTerrain8(path.join(out,'map'),terrain8)); if(regionRelease&&terrain8&&fs.existsSync(trimPlan))execFileSync(process.platform==='win32'?'python':'python3',[path.join(ROOT,'tools/pack_regional_bridges.py'),path.join(out,'map')],{stdio:'inherit'}); console.log('ground from the air:',packGround(path.join(out,'map'),path.join(WORK,'ground'))); fs.cpSync(path.join(ROOT, 'web'), path.join(out, 'sibley-square'), {recursive: true}); fs.writeFileSync(path.join(out, '.nojekyll'), '');
   fs.copyFileSync(path.join(ROOT, "cloud/mercantile.html"), path.join(out, "mercantile.html"));
   const left = []; for (const f of fs.readdirSync(out)) if (/\.(js|html)$/.test(f)) for (const m of fs.readFileSync(path.join(out, f), 'utf8').matchAll(/(?:from |import\(|src=|href=)['"]\/(?!api)[^'"]*/g)) left.push(f+': '+m[0]);
   if (left.length) throw Error('Addresses that need the desktop server:\n'+left.join('\n'));
@@ -199,6 +200,7 @@ function fetchMap() {
   const exact=(dir,sha)=>{fs.rmSync(dir,{recursive:true,force:true});fs.mkdirSync(dir,{recursive:true});execFileSync('git',['init','-q',dir]);execFileSync('git',['-C',dir,'fetch','--depth','1',url,sha],{stdio:'inherit'});execFileSync('git',['-C',dir,'checkout','-q','--detach','FETCH_HEAD']);if(execFileSync('git',['-C',dir,'rev-parse','HEAD']).toString().trim()!==sha)throw Error('Pinned regional data revision mismatch');fs.rmSync(path.join(dir,'.git'),{recursive:true,force:true});};
   if(pin){exact(out,pin.map_data_sha);exact(path.join(WORK,'region-extension'),pin.extension_sha);const terrain8=terrain8Pin(pin);if(terrain8)exact(path.join(WORK,'terrain8-source'),terrain8.archive_sha);}
   else{fs.rmSync(out,{recursive:true,force:true});fs.mkdirSync(path.dirname(out),{recursive:true});execFileSync('git',['clone','-q','--depth','1','--branch','map-data',url,out],{stdio:'inherit'});fs.rmSync(path.join(out,'.git'),{recursive:true,force:true});}
+  const ground=groundPin(ROOT);if(ground)exact(path.join(WORK,'ground'),ground.sha);
   console.log(fs.readFileSync(path.join(out,'about.json'),'utf8'));
 }
 
