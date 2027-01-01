@@ -64,6 +64,13 @@ for(const id of ids){
       if(a.pushback)assert.ok(a.onGround&&Math.abs(F.signedGroundSpeed(a))<2.6,id+' pushback grounded and bounded');
    }
  };
+ const reverse=F.createAircraft(id,0,0,0,0);
+ for(let i=0;i<60;i++)F.stepAircraft(reverse,F.groundPower(reverse,{reverse:true},dt),dt,env);
+ assert.ok(reverse.pushback&&reverse.x<-.4,id+' R immediately after boarding');
+ assert.equal(F.groundPower(reverse,{reverse:true,brake:1},dt).pushback,false,id+' brake overrides R');
+ reverse.v=[5,0,0];reverse.throttle=1;reverse.pushback=false;
+ const stopping=F.groundPower(reverse,{reverse:true},dt);
+ assert.ok(!stopping.pushback&&stopping.brake&&stopping.throttle===0,id+' brake before reversing');
  run(3,{});
  const start=a.x;run(5,{backward:1});
  assert.ok(a.pushback&&a.x<start-6,id+' backs up');assert.ok(a.health===100,id+' backing safely');

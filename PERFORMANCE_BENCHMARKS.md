@@ -124,3 +124,50 @@ These are design weights within the sedan pool. The model split and tuning are e
 Open the main site with `?drive=garage&quality=low` to browse 42 fictional makes and 141 models. The garage only renders on selection, resizing and rotation. It discards previous model geometry when switching. The 133 added models use per-model dimensions, shared part families and approximate power, mass and grip. The game keeps the existing parked pool and body class mix. Moving cars use fleetVariant, keeping legacy special variants and replacing roughly four out of five generic eligible traffic selections. An encoded model key and cosmetic byte are stored outside the legacy uint32 range. Do not change model IDs.
 
 Reproduction for steering test in tests/test_vehicle_physics.mjs: 40 m/s on an open plane, quarter throttle, 0.5 seconds full left, then release steering for 2.5 seconds at 60 Hz. For regent the original 55 degree heading change and 7.7 m/s peak side speed became 7 degrees and 1.2 m/s. This measures input response only. No road-streaming FPS or laptop hardware claim.
+
+## Low street trees and lights
+
+Baseline `10ba02d`. Tree-only CPU submission check using the bundled Three.js,
+the nine detail tiles around Liberty Pole (x indices −4 through −2, y indices
+1 through 3), raw tree lists, and flat ground to isolate culling. Camera at
+(−703, 1.65, −530) in renderer coordinates, vertical FOV 62°, 16:9, near/far
+0.1/1552. Rotate from 0° through 315° in 45° increments without moving,
+16 ms apart. Count visible instanced triangles after Three.js frustum tests.
+
+| Eight directions combined | Before | After |
+| --- | ---: | ---: |
+| Detailed trees | 323,360 | 101,050 |
+| All tree levels | 609,634 | 359,564 |
+
+The detailed tree count now responds even between 350 ms streaming ticks.
+Wind padding is included. The unchanged distance budget selects trees before
+visibility filtering. Seasonal colors now travel with the leaf sprays. The
+two original per-vertex float flags and a per-fragment spatial hash are
+replaced with three normalized bytes per vertex.
+
+Low also filters lantern spheres per camera, while their wider halos and
+pavement illumination remain separate. Zero-intensity daytime halos skip
+their additive draws. Auto retains offscreen instances for secondary passes.
+Run `node tests/test_vegetation.mjs` and `node tests/test_light.mjs` for
+turning, stationary buffer reuse, visibility, season and disposal checks.
+
+### Browser captures
+
+Chromium SwiftShader, Low, fall daylight, 1120 × 630, `hold=1`. Use the
+positions and angles from `qa/views.json` in the order below. Count triangle
+deltas in `renderer.renderBufferDirect` for the near trees and street-lamp-glow
+groups during `roc3d.renderReview()`. The full-frame column includes all
+other draws as well.
+
+| View | Near trees + bulbs before | After | Full frame before | After | Draws before → after |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| liberty-pole-plaza | 87,902 | 33,158 | 1,505,581 | 1,251,601 | 629 → 522 |
+| main-st-bike-lane | 127,882 | 50,544 | 1,781,425 | 1,749,060 | 879 → 911 |
+| street-trees | 137,256 | 75,788 | 1,331,250 | 1,262,086 | 725 → 700 |
+
+Both plaza captures had two active building loads and visibly different
+facade readiness. Exclude them from full-frame comparisons. Both other views
+had nine loaded chunks and zero active building loads. Traffic and streamed
+content varied, including more draws on Main. The Sibley sidewalk view had
+251,030 photographic building triangles in both frames. These are single-frame
+workload samples. Frame pacing and FPS on the UHD 620 remain unmeasured.

@@ -1,0 +1,110 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2027-01-01",
+  "use": "Former mill, overlook and ruins",
+  "address": "Commercial Street at High Falls",
+  "built": "19th century",
+  "about": "Mills once drew their power from Brown's Race along this rim. The stone shell with the green roof is now an overlook above the falls.",
+  "tenants": [
+   {
+    "name": "High Falls overlook",
+    "kind": "Public overlook",
+    "where": "stone ruin and plaza",
+    "status": "open"
+   }
+  ],
+  "evidence": "River and gorge sides from photographs, placed from the State aerial. West sides, depths and the power-station pier are estimates; who uses the brick mill today is not known.",
+  "sources": [
+   "https://nyfalls.com/waterfalls/high-falls-rochester/"
+  ],
+  "signs": {}
+ },
+ "photos": [
+  {
+   "url": "https://nyfalls.com/waterfalls/high-falls-rochester/",
+   "credit": "Matt Conheady, NYFalls.com (looked at only)",
+   "shows": "Falls with both rims; brick mill and pavilion"
+  },
+  {
+   "url": "https://www.alamy.com/stock-photo/rochester-new-york-high-falls.html",
+   "credit": "Alamy (looked at only)",
+   "shows": "The whole gorge in winter"
+  }
+ ],
+ "evidence": "Three photographs, OSM outline of the mill, State aerial, LiDAR.",
+ "views": {
+  "highfalls-falls": {
+   "note": "The falls from the north, as in the photographs",
+   "x": -1385,
+   "y": 1085,
+   "h": 6,
+   "yaw": 178,
+   "pitch": 4,
+   "fov": 74,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "highfalls-mill": {
+   "note": "Across the crest",
+   "x": -1352,
+   "y": 952,
+   "h": 4,
+   "yaw": 80,
+   "pitch": 8,
+   "fov": 76,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "highfalls-plaza": {
+   "note": "On the plaza",
+   "x": -1462,
+   "y": 925,
+   "h": 1.7,
+   "yaw": 300,
+   "pitch": 10,
+   "fov": 80,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "highfalls-wide": {
+   "note": "The gorge from above",
+   "x": -1400,
+   "y": 1180,
+   "h": 40,
+   "yaw": 182,
+   "pitch": -12,
+   "fov": 66,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

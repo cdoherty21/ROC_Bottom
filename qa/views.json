@@ -3456,6 +3456,114 @@
     720
    ],
    "quality": "low"
+  },
+  "kodak-night": {
+   "note": "Kodak Tower at night with its red letters",
+   "x": -1822,
+   "y": 776,
+   "h": 46,
+   "yaw": 40,
+   "pitch": 12,
+   "fov": 60,
+   "hour": 20.4,
+   "time": "night",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "kodak-letters-night": {
+   "note": "The red letters close up",
+   "x": -1868,
+   "y": 862,
+   "h": 86,
+   "yaw": 42,
+   "pitch": 6,
+   "fov": 52,
+   "hour": 20.4,
+   "time": "night",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "water-bridge-day": {
+   "note": "The Genesee from the Main Street bridge, looking upstream at the water by day",
+   "x": -1035,
+   "y": -230,
+   "h": 14,
+   "yaw": 180,
+   "pitch": -10,
+   "fov": 62,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1120,
+    630
+   ],
+   "quality": "low"
+  },
+  "water-bank-day": {
+   "note": "River surface close up at the downtown bank",
+   "x": -1035,
+   "y": -330,
+   "h": 6.5,
+   "yaw": 150,
+   "pitch": -5,
+   "fov": 62,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1120,
+    630
+   ],
+   "quality": "low"
+  },
+  "water-air-day": {
+   "note": "The river from the air",
+   "x": -1040,
+   "y": -100,
+   "h": 90,
+   "yaw": 175,
+   "pitch": -35,
+   "fov": 55,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1120,
+    630
+   ],
+   "quality": "low"
+  },
+  "water-dusk": {
+   "note": "The river at dusk",
+   "x": -1035,
+   "y": -330,
+   "h": 6.5,
+   "yaw": 150,
+   "pitch": -5,
+   "fov": 62,
+   "time": "dusk",
+   "hour": 18.5,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1120,
+    630
+   ],
+   "quality": "low"
   }
  },
  "parcel-five-turf": {

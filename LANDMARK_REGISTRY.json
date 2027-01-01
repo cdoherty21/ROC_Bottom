@@ -1,5 +1,6 @@
 {
  "version": 1,
+ "rendering_note": "Street tree visibility near landmarks is camera-dependent on Low. This does not change landmark geometry, evidence or review status.",
  "_note": "Landmarks the owner asked for. Moving vehicles belong to the separate car_core.mjs fleet (42 garage makes) with stable body keys independent of display names. \"model\" says what the game draws today: own model, kit, painted look, terrain and water, or none (automatic family). \"Not researched yet\" means exactly that. Outlines without osm_id are looked up by map_names when city_registry.py runs. owner_reviewed is set only by the owner.",
  "researched_at": "2026-12-23",
  "landmarks": [
@@ -2746,6 +2747,62 @@
     "https://www.eriecanal.org/Rochester-2.html",
     "https://npgallery.nps.gov/AssetDetail/NRIS/76001228",
     "https://en.wikipedia.org/wiki/Broad_Street_Bridge_(Rochester,_New_York)"
+   ],
+   "next_step": "Owner review.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "kodak",
+   "name": "Kodak Tower",
+   "district": "downtown-core",
+   "osm_id": "osm-way-108352105",
+   "map_names": [
+    "Kodak Tower"
+   ],
+   "model": "photographic model (photoreal/kodak)",
+   "published_height_m": null,
+   "current_status": "Office tower, standing.",
+   "sources": [
+    "https://ericwhitlock.com/properties/343-state-street-rochester-ny-14650-us",
+    "https://www.wxxinews.org/arts-life/2016-05-06/rits-next-big-shot-to-focus-on-the-kodak-tower",
+    "https://accidentallywesanderson.com/places/kodak-tower/"
+   ],
+   "next_step": "Owner review.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "mcc",
+   "name": "MCC Downtown Campus",
+   "district": "downtown-core",
+   "osm_id": "osm-way-531180966",
+   "map_names": [
+    "MCC Downtown Campus"
+   ],
+   "model": "photographic model (photoreal/mcc)",
+   "published_height_m": null,
+   "current_status": "Community college campus, open.",
+   "sources": [
+    "https://www.crosbybrownlie.com/portfolio/mcc-downtown-campus/",
+    "https://www.monroecc.edu/campus-info/locations/downtown-campus.html",
+    "https://ericwhitlock.com/properties/343-state-street-rochester-ny-14650-us"
+   ],
+   "next_step": "Owner review.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "highfalls",
+   "name": "High Falls mill, ruin and power pier",
+   "district": "downtown-core",
+   "osm_id": "osm-way-108352121",
+   "map_names": [
+    "High Falls mill, ruin and power pier"
+   ],
+   "model": "photographic model (photoreal/highfalls)",
+   "published_height_m": null,
+   "current_status": "Who uses the brick mill today is not known.",
+   "sources": [
+    "https://nyfalls.com/waterfalls/high-falls-rochester/",
+    "https://www.alamy.com/stock-photo/rochester-new-york-high-falls.html"
    ],
    "next_step": "Owner review.",
    "owner_reviewed": false

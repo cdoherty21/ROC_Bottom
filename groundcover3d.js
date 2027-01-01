@@ -67,6 +67,19 @@ const GRASS = `
   // Where the pavement ends the grass is thin and the earth shows through.
   float gcWorn = smoothstep(.1, .45, gc.x) * smoothstep(.62, .38, gcN) * .75;
   vec3 gcSoil = vec3(.118, .086, .058) * (.75 + .5 * gcN) * mix(1., .6, rocGcWet);`;
+// Ground steeper than about 48 degrees holds no lawn: along the Genesee it is bedrock. Beds of shale and limestone run level through the cliffs,
+// harder ones stand out paler, with ferns and grass on the ledges. Bed thickness and colour follow photographs of High Falls; where each bed lies is generated.
+const CLIFF = `
+  vec3 gcUp = normalize(cross(dFdx(vGc), dFdy(vGc))); float gcSteep = smoothstep(.69, .50, abs(gcUp.y));
+  if (gcSteep > .001) {
+    float gcAlong = abs(gcUp.x) > abs(gcUp.z) ? vGc.z : vGc.x, gcPx = max(fwidth(vGc.y), .001), gcH = vGc.y + .5 * gcNoise(vec2(gcAlong * .045, 3.)) + .12 * gcNoise(vec2(gcAlong * .6, vGc.y * .4));
+    float gcBed = floor(gcH / .85), gcIn = fract(gcH / .85), gcThin = gcNoise(vec2(gcAlong * .09, gcH * 5.5)), gcHard = step(.66, gcHash(vec2(gcBed, 7.)));
+    float gcJoint = smoothstep(.06, .0, abs(fract(gcAlong * .31 + gcHash(vec2(gcBed, 2.)) * 9.) - .5)) * gcHard * (1. - smoothstep(.1, .5, gcPx));
+    vec3 gcRock = mix(vec3(.105, .098, .088), vec3(.205, .186, .158), gcHard * .8 + .2 * gcHash(vec2(gcBed, 1.))) * (.72 + .56 * mix(.5, gcThin, 1. - smoothstep(.15, .8, gcPx)));
+    gcRock *= 1. - .45 * smoothstep(.16, .0, gcIn) * (1. - smoothstep(.3, 1.2, gcPx)) - .35 * gcJoint; gcRock *= mix(.78, 1.12, gcNoise(vec2(gcAlong * .05, vGc.y * .07)));
+    gcRock = mix(gcRock, gcRock * vec3(1.18, .98, .80), .6 * gcNoise(vec2(gcAlong * .03 + 9., vGc.y * .11))); gcRock *= mix(1., .62, rocGcWet);
+    float gcFern = smoothstep(.60, .76, gcNoise(vec2(gcAlong * .16, vGc.y * .34) + 4.)) * .7; gcOut = mix(gcOut, mix(gcRock, vec3(.050, .068, .026), gcFern), gcSteep);
+  }`;
 
 // Runs after the wear of surface.js, whose green and straw tints are meant for plants, not for bare ground.
 // kind: 'lawn' (everything between the streets), 'lot' (mapped parking: weeds where it is overgrown) or 'road' (light and patches only)
@@ -77,7 +90,7 @@ export function groundCover(m, square, kind) {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGc;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGc = (modelMatrix * vec4(position, 1.)).xyz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + HEAD).replace('#include <metalnessmap_fragment>', `{ ${BODY}
       ${kind === 'lawn' ? GRASS + `
-      vec3 gcOut = mix(mix(diffuseColor.rgb * gcTint, gcSoil, gcWorn), gcStone, gcK);
+      vec3 gcOut = mix(mix(diffuseColor.rgb * gcTint, gcSoil, gcWorn), gcStone, gcK); ${CLIFF}
       diffuseColor.rgb = mix(gcOut, diffuseColor.rgb, clamp(rocGcSnow * .9, 0., 1.));`
       : kind === 'lot' ? GRASS + `
       // Only where the photograph clearly shows plants inside the mapped lot: weeds in the seams first, then turf.
@@ -89,5 +102,5 @@ export function groundCover(m, square, kind) {
       diffuseColor.rgb *= mix(exp(clamp(gc.y, -.45, .4) * .85) * mix(vec3(1.), gcWarm, .6), vec3(1.), max(gPaveKnown, clamp(rocGcSnow, 0., 1.)));`} }
       #include <metalnessmap_fragment>`);
   };
-  m.customProgramCacheKey = () => key + '|ground3' + kind; m.needsUpdate = true; return m;
+  m.customProgramCacheKey = () => key + '|ground4' + kind; m.needsUpdate = true; return m;
 }

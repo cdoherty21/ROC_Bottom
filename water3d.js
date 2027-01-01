@@ -5,7 +5,7 @@
 // a low rumble near the falls. Physics: swimming with buoyancy, drag and river current
 // (strong enough on falling water to carry you over High Falls), walkable bridge decks with
 // railings. Bridge looks keyed in world_water.BRIDGE_LOOKS are approximations from photos.
-import {spanProjection, reachableDeck, bridgeNormal, densifyBridge as densify, BridgeSpatialIndex, levelDeck, joinDecks, insideOtherDeck} from '/road_grade_core.mjs';
+import {spanProjection, reachableDeck, bridgeNormal, densifyBridge as densify, BridgeSpatialIndex, levelDeck, joinDecks, insideOtherDeck, railStops} from '/road_grade_core.mjs';
 import {bridgeVisualJoints} from '/highway_visual_core.mjs';
 import * as THREE from '/vendor/three.module.min.js';
 import {FX} from '/facade_fx.js';
@@ -92,7 +92,7 @@ WATER.onBeforeCompile = shader => {
     .replace('#include <common>', `#include <common>
       uniform float uTime, uSun; uniform vec3 uSkyTop, uSkyLow; uniform sampler2D uRipples; uniform sampler2D uFoamTex;
       varying vec2 vFlow; varying float vFoam; varying float vSteep; varying float vDepth; varying vec3 vWPos; varying vec3 vWNormal;
-      vec3 gWaterN; float gWhite;
+      vec3 gWaterN; float gWhite, gRuffle;
       // Two-phase flow map: ripples advected downstream without stretching.
       vec3 flowNormal(vec2 p, vec2 flow, float scale) {
         float t = uTime * .35, p0 = fract(t), p1 = fract(t + .5), w = abs(p0 - .5) * 2.;
@@ -110,7 +110,13 @@ WATER.onBeforeCompile = shader => {
       {
         vec2 p = vWPos.xz;
         vec3 n1 = flowNormal(p, vFlow, 7.), n2 = flowNormal(p * 1.7 + 3.1, vFlow * 1.3, 3.);
-        vec2 d = (n1.xy + n2.xy * .6) * mix(.35, .9, vFoam) * (1. - vSteep * .6);
+        // Long swells and wind lanes carry the surface where the small ripples are too far away to see. Smooth glassy lanes lie between ruffled ones.
+        float away = length(cameraPosition - vWPos), farK = smoothstep(25., 180., away);
+        vec3 n3 = flowNormal(p * .9 + 11., vFlow * .8, 19.), n4 = flowNormal(p.yx * .8 + 5., vFlow.yx * .5, 61.);
+        float lane = texture2D(uFoamTex, vec2(p.x * .0061 + p.y * .0017, p.y * .0038) - uTime * .0015).r * .65 + texture2D(uFoamTex, p * .017 + uTime * .002).r * .35;
+        gRuffle = smoothstep(.36, .62, lane);
+        vec2 d = (n1.xy + n2.xy * .6) * mix(mix(.12, .42, gRuffle), .9, vFoam) + n3.xy * mix(.06, .2, gRuffle) * (1. + farK) + n4.xy * .09 * (1. + farK);
+        d *= 1. - vSteep * .6;
         vec3 wn = normalize(vWNormal + vec3(d.x, 0., d.y));
         gWaterN = wn;
         normal = normalize((viewMatrix * vec4(wn, 0.)).xyz);
@@ -131,7 +137,7 @@ WATER.onBeforeCompile = shader => {
         float curtain = vSteep * (.35 + .65 * smoothstep(.4, .8, streak));
         foam = max(foam * (1. - vSteep), curtain);
         float depth = clamp(vDepth / 2.5, 0., 1.);
-        vec3 shallow = vec3(.30, .25, .15), deep = vec3(.11, .09, .055);   // Genesee: silty tea-brown (Commons photos)
+        vec3 shallow = vec3(.17, .14, .078), deep = vec3(.042, .040, .024);   // Genesee: silty tea-brown (Commons photos)
         // Falling water reads tan-brown with white streaks; churned pool water is tan-white.
         vec3 white = mix(vec3(.86, .80, .68), vec3(.95, .94, .90), smoothstep(.55, .95, churn + streak * vSteep));
         vec3 body = mix(shallow, deep, depth);
@@ -150,7 +156,7 @@ WATER.onBeforeCompile = shader => {
         diffuseColor.a = mix(mix(.72, .96, depth), 1., foam) * smoothstep(0., .12, vDepth + vSteep);
       }`)
     .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-      roughnessFactor = mix(.06, .55, clamp(vFoam + vSteep, 0., 1.));`)
+      roughnessFactor = mix(mix(.07, .2, gRuffle), .55, clamp(vFoam + vSteep, 0., 1.));`)
     .replace('#include <opaque_fragment>', `
       {
         // Sky reflection with Fresnel (there may be no environment map): calm reaches mirror the
@@ -158,13 +164,21 @@ WATER.onBeforeCompile = shader => {
         vec3 V = normalize(cameraPosition - vWPos);
         vec3 R = reflect(-V, gWaterN);
         float fr = .02 + .98 * pow(1. - clamp(dot(gWaterN, V), 0., 1.), 5.);
-        vec3 sky = mix(uSkyLow, uSkyTop, clamp(R.y * 1.6, 0., 1.));
-        sky = mix(vec3(.25, .27, .16) * dot(uSkyLow, vec3(.2126, .7152, .0722)), sky, smoothstep(.02, .22, R.y)); // low angles reflect the wooded gorge walls
-        outgoingLight = mix(outgoingLight, sky, fr * (1. - gWhite) * .7);
+        // Ruffled water tilts most facets toward the viewer, so it mirrors a higher, darker part of the sky than a glassy lane does.
+        float look = clamp(R.y + gRuffle * .16 + .02, 0., 1.);
+        vec3 sky = mix(uSkyLow, uSkyTop, sqrt(look));
+        // Soft cloud light, broken up by the waves.
+        float cloud = texture2D(uFoamTex, R.xz / max(.16, R.y + .1) * .045 + uTime * .0004).r;
+        sky *= .82 + .36 * smoothstep(.4, .75, cloud);
+        // Low down the river mirrors its banks: trees and walls, longest beside the shore.
+        float lum = dot(uSkyLow, vec3(.2126, .7152, .0722)), bankTop = .10 + .16 * (1. - smoothstep(.2, 2.2, vDepth)) + .05 * (texture2D(uFoamTex, vec2(atan(R.x, R.z) * 1.9, .3)).r - .5);
+        sky = mix(vec3(.17, .18, .11) * lum, sky, smoothstep(bankTop * .35, bankTop + .05, R.y + gWaterN.x * .05));
+        fr = mix(fr, fr * .72, gRuffle * smoothstep(.1, .5, fr)); // wave slopes soften the mirror at low angles
+        outgoingLight = mix(outgoingLight, sky, fr * (1. - gWhite) * .94);
       }
       #include <opaque_fragment>`);
 };
-WATER.customProgramCacheKey = () => 'roc-water-v5';
+WATER.customProgramCacheKey = () => 'roc-water-v6';
 
 // ---------------------------------------------------------------------------
 // Water surface mesh for one chunk: wet nodes at their level; dry nodes next to water at the
@@ -283,7 +297,7 @@ export function buildBridges(hydro, chunkBox, deckMaterials) {
         continue; // no road paint, barriers or faux street-light fixtures inside an enclosed skyway
       }
 
-      const merged = sgn => b.kind === 'road' && [.15, .85].every(t => { const x = ax + (bx - ax) * t + nx * (half - .3) * sgn, y = ay + (by - ay) * t + ny * (half - .3) * sgn; return insideOtherDeck(spans.get(b.id), spanIndex.around(x, y), x, y, az + (bz - az) * t); });
+      const merged = sgn => (b.kind === 'road' || path) && [.15, .85].every(t => { const x = ax + (bx - ax) * t + nx * (half - .3) * sgn, y = ay + (by - ay) * t + ny * (half - .3) * sgn; return insideOtherDeck(spans.get(b.id), spanIndex.around(x, y), x, y, az + (bz - az) * t); });
       if (lanes > 1 && Math.floor((pts[i - 1][3] + .01) / 3) % 4 === 0) for (let k = 1; k < lanes; k++) {
         const o = -half + .8 + (w - 1.6) * k / lanes; lines.push([edge(pts[i-1],na,o+.06,.025),edge(pts[i-1],na,o-.06,.025),edge(pts[i],nb,o-.06,.025),edge(pts[i],nb,o+.06,.025)]);
       }
@@ -298,7 +312,9 @@ export function buildBridges(hydro, chunkBox, deckMaterials) {
         sides.push([c(ax, ay, az, sgn), c(bx, by, bz, sgn), c(bx, by, bz, sgn, -thick), c(ax, ay, az, sgn, -thick)]);
         const r = half - .08;
         const pa = [ax + nx * r * sgn, az, -(ay + ny * r * sgn)], pb = [bx + nx * r * sgn, bz, -(by + ny * r * sgn)];
+        const ox = (ax + bx) / 2 + nx * (half + .9) * sgn, oy = (ay + by) / 2 + ny * (half + .9) * sgn, out = railGround ? railGround(ox, oy) : null;
         if (merged(sgn)) { /* another deck carries on here: the road is one surface */ }
+        else if (out !== null && Math.abs(out - (az + bz) / 2) < .55) { /* level ground beside the deck: nothing to fall off */ }
         else if (look.bare) { /* a hand-made model brings its own railings (tools/photoreal/sites); walkers are still kept on the deck */ }
         else if (path || look.rail) {
           posts.add(pa, [pa[0], pa[1] + 1.12, pa[2]], .07);
@@ -432,15 +448,9 @@ const onSpan=spanProjection;
 export function deckAt(x,y,z){return reachableDeck(spanIndex.around(x,y),x,y,z,['road','path']);}
 export function roadDeckAt(x,y,z,sourceId=null){return reachableDeck(spanIndex.around(x,y),x,y,z,['road'],sourceId);}
 // Railings: a walker on a deck cannot step off its sides (a jump of ~1 m can clear them).
-export function railBlocks(x, y, nx, ny, z) {
-  for (const sp of spanIndex.around(x,y)) {
-    if(!['road','path'].includes(sp.kind))continue;
-    const a = onSpan(sp, x, y); if (!a || a.d > sp.half || Math.abs(z - a.z) > 1.0) continue;
-    const b = onSpan(sp, nx, ny);
-    if (b && !b.end && b.d > sp.half - .3 && b.d > a.d) return true;
-  }
-  return false;
-}
+let railGround = null; // the street or lawn height at a point, null over water (set by the game)
+export function setRailGround(f) { railGround = f; }
+export function railBlocks(x, y, nx, ny, z) { return railStops(spanIndex.around(x, y), x, y, nx, ny, z, railGround); }
 
 // ---------------------------------------------------------------------------
 // Spray at the foot of falls and splashes, as soft additive points.
