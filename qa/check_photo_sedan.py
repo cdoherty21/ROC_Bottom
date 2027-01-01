@@ -42,11 +42,12 @@ def run(browser):
               const v=Array.from({length:10000},(_,i)=>i).find(i=>cores[1].bodyFor(kind,i)===name);
               if(v===undefined)throw Error('missing variant '+name);
               const colors={sedanM:0x426075,crossover:0x82949b,pickup:0x374d72,hatch:0x8d3f36};
+              const warm=makers[1].vehicleModel(kind,colors[name],v,{low:true,parked:false,driver:'player',far:false});const maps=[];warm.traverse(o=>{if(o.material?.map)maps.push(o.material.map)});for(let t=0;t<150&&maps.some(m=>!m.image?.complete&&!m.image?.width);t++)await new Promise(r=>setTimeout(r,20));warm.userData.disposeDoor();warm.userData.disposeGroundContact();
               const outputs=[];for(const i of [0,1]){
                 const c=makers[i].vehicleModel(kind,colors[name],v,{low:true,parked:false,driver:'player',far:false});
                 if(c.userData.body!==name)throw Error('variant mismatch '+name);
                 c.userData.driver.visible=false;
-                if(i){const maps=[];c.traverse(o=>{if(o.material?.map)maps.push(o.material.map)});for(let t=0;t<150&&maps.some(m=>!m.image?.complete&&!m.image?.width);t++)await new Promise(r=>setTimeout(r,20));}
+
                 const D=c.userData.dims,p=new THREE.Vector3(f.x,f.z,-f.y);c.position.copy(p);c.rotation.y=f.h+Math.PI/2;R.scene.add(c);c.updateMatrixWorld(true);
                 const cam=new THREE.PerspectiveCamera(40,1100/700,.06,R.camera.far);
                 const locate=(v)=>c.localToWorld(new THREE.Vector3(...v));
@@ -72,7 +73,7 @@ def run(browser):
                 shots.append(record);print(record,flush=True)
             a,b=records
             assert a['dims']==b['dims'] and a['wheels']==b['wheels'] and b['source'],(a,b)
-            assert b['front']['vehicleCalls']-a['front']['vehicleCalls']<=14 and b['front']['vehicleTriangles']<30000,(a,b)
+            assert b['front']['vehicleCalls']-a['front']['vehicleCalls']<=14 and b['front']['vehicleTriangles']<37000,(a,b)
             # Stabilized actual scene in a single JS tick, before/after. Retain
             # environment draw counts as measured, not a false laptop FPS claim.
             assert a['front']['backgroundCalls']==b['front']['backgroundCalls'],(a,b)

@@ -11,7 +11,11 @@ jobs:
   actual:
     if: github.head_ref == 'dot/photo-sedan-pilot'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [art, drive]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -32,10 +36,16 @@ jobs:
           node tests/test_photo_sedan.mjs
           python qa/stage_published_runtime.py
       - name: Actual matched regional exterior interior door
+        if: matrix.suite == 'art'
         run: python -u qa/check_photo_sedan.py
+      - name: Native occupied sedan E, W, E
+        if: matrix.suite == 'drive'
+        run: python -u qa/check_photo_sedan_drive.py work/main-fixture
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: photo-sedan-actual
-          path: qa-photo-sedan-output
+          name: photo-sedan-actual-${{ matrix.suite }}
+          path: |
+            qa-photo-sedan-output
+            qa-photo-sedan-drive-output
           retention-days: 3

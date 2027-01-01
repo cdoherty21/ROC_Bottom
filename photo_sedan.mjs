@@ -17,5 +17,12 @@ export function decodePhotoSedan(far=false,wheel=false,side=1){
   const role=wheel?{wheelTrim:'trim',wheelGloss:'gloss',wheelMetal:'metal'}[p.r]:p.r;
   out.push({role,door:!!p.d,position,normal,uv,color,index,triangles:p.t});
  }
- return out;
+ // Merge exact compatible role/door groups, preserving packed normal and UV
+ // data. Selective full-cabin geometry does not add avoidable draw calls.
+ const groups=new Map();for(const p of out){const key=p.role+':'+p.door;const a=groups.get(key)||[];a.push(p);groups.set(key,a);}
+ return [...groups.values()].map(a=>{
+   if(a.length===1)return a[0];const n=a.reduce((s,p)=>s+p.position.length/3,0),triangles=a.reduce((s,p)=>s+p.triangles,0);
+   const p={role:a[0].role,door:a[0].door,position:new Float32Array(n*3),normal:new Float32Array(n*3),uv:new Float32Array(n*2),color:new Float32Array(n*3),index:new (n>65535?Uint32Array:Uint16Array)(triangles*3),triangles};
+   let v=0,i=0;for(const q of a){p.position.set(q.position,v*3);p.normal.set(q.normal,v*3);p.uv.set(q.uv,v*2);p.color.set(q.color,v*3);for(const j of q.index)p.index[i++]=j+v;v+=q.position.length/3;}return p;
+ });
 }

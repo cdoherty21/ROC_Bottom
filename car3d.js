@@ -92,6 +92,7 @@ function material(role, low, parked) {
     const std = o => new THREE.MeshStandardMaterial(o), decal = {polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2};
     let m;
     if(role==='photoGrille')m=finish(std({map:photoTexture(role),color:0x707070,roughness:.83,metalness:.1}),'trim');
+    else if(role==='photoWindow')m=finish(std({color:0x45545b,roughness:.07,transparent:true,opacity:.24,depthWrite:false,side:THREE.DoubleSide}),'glass');
     else if(role==='photoHead'||role==='photoTail'){const head=role==='photoHead',map=photoTexture(role);m=finish(std({map,color:head?0xfff6d8:0xb3121b,emissive:head?0xfff4e0:0xa00a10,emissiveMap:map,emissiveIntensity:0,roughness:.22,metalness:.2}),'gloss');LAMPS[parked?'off':'on'].push([m,head]);}
     else if (role === 'glass' && !low) { m = finish(std({color: 0x0d1412, roughness: .06, transparent: true, opacity: .52, depthWrite: false}), 'glass'); }
     else if (role === 'glass' && !parked) m = finish(std({color: 0x10161a, roughness: .07, transparent: true, opacity:.68, depthWrite:false}), 'glass');
@@ -306,14 +307,14 @@ export function carModel(name, color, variant = 0, {low = QUALITY_LOW, parked = 
   const g = new THREE.Group(), id = Math.abs(variant | 0), wheels = [], shell=[], style = parked ? name.length : id;
   // Traffic swaps to the light body beyond LOD_FAR; the player's car, parked cars (tickParked swaps those) and cars on Low use one level.
   const levels = far ? [[true, 0]] : driver === 'player' || parked ? [[false, 0]] : [[false, 0], [true, LOD_FAR]], {car} = bodies(name, levels[0][0]);
-  const sourceDoor=photoSedanEnabled(name)&&driver==='player'&&!far?new THREE.Group():null;
-  if(sourceDoor){sourceDoor.name='source-driver-door-hinge';sourceDoor.position.set(.86,.66*(1.445/1.45),.895);g.add(sourceDoor);}
+  const sourceDoor=photoSedanEnabled(name)&&driver==='player'&&!far?new THREE.Group():null,sourceClosed=[];
+  if(sourceDoor){sourceDoor.name='driver-door-hinge';sourceDoor.visible=false;sourceDoor.userData.nativeSource=true;sourceDoor.position.set(.86,.66*(1.445/1.45),.895);g.add(sourceDoor);}
   const nest = (into, fill) => { if (levels.length === 1) return fill(into, levels[0][0]); const lod = new THREE.LOD(); for (const [light, d] of levels) { const o = new THREE.Group(); fill(o, light); lod.addLevel(o, d, .1); } into.add(lod); };
   nest(g, (into, light) => { for (const p of bodies(name, light).parts) {
-    const m = p.role === 'paint' ? paintMaterial(color, low) : material(p.role, low, p.role === 'head' || p.role === 'tail' || p.role==='photoHead'||p.role==='photoTail'||p.role==='glass' ? parked : false);
+    const m = p.role === 'paint' ? paintMaterial(color, low) : material(p.role, low, p.role === 'head' || p.role === 'tail' || p.role==='photoHead'||p.role==='photoTail'||p.role==='photoWindow'||p.role==='glass' ? parked : false);
     let geo = p.geometry;
     if (p.role === 'plate') geo = once(`plate:${name}:${light}:${id % PLATES}`, () => { const c = p.geometry.clone(), uv = c.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, ...plateUv(uv.getX(i), uv.getY(i), parked ? 0 : id % PLATES)); return c; });
-    const o = new THREE.Mesh(geo, m); o.castShadow = ['paint', 'trim', 'privacy'].includes(p.role); o.receiveShadow = p.role !== 'glass'; if (p.role === 'glass') o.renderOrder = 1; if(sourceDoor&&p.door){sourceDoor.add(o);o.position.copy(sourceDoor.position).negate();}else into.add(o); if(driver==='player'&&p.role!=='plate'&&!sourceDoor){o.userData.doorZones=p.doorZones;shell.push(o);}
+    const o = new THREE.Mesh(geo, m); o.castShadow = ['paint', 'trim', 'privacy'].includes(p.role); o.receiveShadow = p.role !== 'glass'; if (p.role === 'glass'||p.role==='photoWindow') o.renderOrder = 1; if(sourceDoor&&p.door){into.add(o);sourceClosed.push(o);const moving=o.clone();sourceDoor.add(moving);moving.position.copy(sourceDoor.position).negate();}else into.add(o); if(driver==='player'&&p.role!=='plate'&&!sourceDoor){o.userData.doorZones=p.doorZones;shell.push(o);}
   } });
   for (const w of car.wheels) {
     const h = new THREE.Group(); h.position.set(w.x, w.y, w.z); h.rotation.order = 'YXZ';
@@ -322,7 +323,7 @@ export function carModel(name, color, variant = 0, {low = QUALITY_LOW, parked = 
   }
   const liveryStart=g.children.length;
   LIVERY[name]?.(g, car);
-  if(sourceDoor){g.userData.doorProfile=car.doorProfile;g.userData.setDoor=open=>{sourceDoor.rotation.y=-1.03*open;};g.userData.disposeDoor=()=>{};g.userData.photoSource=true;}
+  if(sourceDoor){g.userData.doorProfile=car.doorProfile;g.userData.setDoor=open=>{const on=open>.001;for(const o of sourceClosed)o.visible=!on;sourceDoor.visible=on;sourceDoor.rotation.y=-1.03*open;};g.userData.disposeDoor=()=>{};g.userData.photoSource=true;}
   else if(driver==='player'&&car.doorProfile){
     for(const o of g.children.slice(liveryStart))if(o.isMesh&&!o.position.lengthSq()&&!o.rotation.x&&!o.rotation.y&&!o.rotation.z&&!o.geometry.index)shell.push(o);
     driverDoor(g,shell,car.doorProfile);

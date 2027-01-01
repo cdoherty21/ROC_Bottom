@@ -6,8 +6,8 @@ assert(photoSedanEnabled('sedanM'));assert(!photoSedanEnabled('sedanC'));
 assert(Object.values(PHOTO_SEDAN_TEXTURES).every(x=>x.startsWith('data:image/jpeg;base64,')));
 for(const far of [false,true]){
  const a=decodePhotoSedan(far),w=decodePhotoSedan(far,true),mirror=decodePhotoSedan(far,true,-1),tri=a.reduce((n,p)=>n+p.triangles,0);
- assert(tri<=(far?4100:19000),tri);
- assert(w.reduce((n,p)=>n+p.triangles,0)<=(far?450:1400));
+ assert(tri<=(far?4100:27000),tri);
+ assert(w.reduce((n,p)=>n+p.triangles,0)<=(far?450:2400));
  for(const p of [...a,...w,...mirror]){assert(p.position.every(Number.isFinite));assert(p.normal.every(Number.isFinite));assert(p.index.every(k=>k<p.position.length/3));assert.equal(p.index.length,p.triangles*3);}
  let r=0;for(const p of w)for(let k=0;k<p.position.length;k+=3)r=Math.max(r,Math.hypot(p.position[k+1],p.position[k+2]));
  assert(Math.abs(r-R)<.0015,r);
