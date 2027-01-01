@@ -61,12 +61,12 @@ export function detachPavement(id) {
 const GLSL = `
   varying vec3 vPaveW;
   uniform float rocPaveWet; uniform sampler2D rocPaveTex, rocPaveLow, rocPaveTab, rocGrainTex; uniform float rocPaveSlots;
-  float rocPaveNoise(vec2 p);
+  float rocPaveNoise(vec2 p);float rocPaveMeasured=0.;
   vec3 rocPave(vec2 xy) { // ln tone, ln warmth (0 where nothing was measured), share of lane paint left
     vec2 c = floor(xy / ${CHUNK}.);
     float s = floor(texture2D(rocPaveTab, (mod(c, ${TAB}.) + .5) / ${TAB}.).r * 255. + .5) - 1.;
     if (s < 0.) return vec3(.16*(rocPaveNoise(xy*.18)-.5), .035*(rocPaveNoise(xy*.066+8.)-.5), .7);
-    vec2 l = (xy - c * ${CHUNK}.) / ${CHUNK}., o = vec2(mod(s, rocPaveSlots), floor(s / rocPaveSlots));
+    rocPaveMeasured=1.;vec2 l = (xy - c * ${CHUNK}.) / ${CHUNK}., o = vec2(mod(s, rocPaveSlots), floor(s / rocPaveSlots));
     vec2 q = texture2D(rocPaveLow, (o + clamp(l, .5 / ${M}., 1. - .5 / ${M}.)) / rocPaveSlots).rg;
     return vec3((vec2(texture2D(rocPaveTex, (o + clamp(l, .5 / ${N}., 1. - .5 / ${N}.)) / rocPaveSlots).r, q.r) * 255. - ${REST}.) / 160., q.g);
   }
@@ -82,6 +82,17 @@ const GLSL = `
     vec4 next = textureGrad(t, uv + sin(vec2(3., 7.) * (a + 1.)), dx, dy);
     return f >= 1. ? next : mix(textureGrad(t, uv + sin(vec2(3., 7.) * a), dx, dy), next, f);
   }
+  // Representative additional binder age where geographic survey is sparse:
+  // irregular soft patches and rare fine seams, never black cartoon lines.
+  vec3 rocWearSurface(vec2 xy){
+    float coarse=rocPaveNoise(xy*.085+19.),fine=rocPaveNoise(xy*.43+81.);
+    float patch=smoothstep(.68,.87,coarse*.74+fine*.26);
+    float seam=abs(rocPaveNoise(xy*.71+31.)-.51);
+    float aa=max(.004,fwidth(seam)*1.1);
+    float crack=(1.-smoothstep(.004,.014+aa,seam))*smoothstep(.66,.86,coarse)* (1.-smoothstep(.02,.14,length(dFdx(xy))+length(dFdy(xy))));
+    float binder=1.+.09*(fine-.5)-.16*patch-.13*crack;
+    return vec3(binder, binder*(1.+.014*(coarse-.5)),binder*(1.-.028*patch));
+  }
   vec3 gGrain, gPave; vec2 gSlope;`;
 
 // kind: 'asphalt' (the surface itself), 'paint' (white and yellow markings) or 'lane' (green bike lanes, whose wear is not measured).
@@ -96,7 +107,7 @@ export function pave(m, kind = 'asphalt', low = false) {
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\n' + GLSL)
       .replace('#include <map_fragment>', `#include <map_fragment>
         { vec2 xy = vec2(vPaveW.x, -vPaveW.z); gPave = rocPave(xy);
-          vec3 grain = ${low ? 'texture2D(rocGrainTex, xy * .5)' : 'rocUntile(rocGrainTex, xy)'}.rgb; gGrain = grain.r * vec3(1.97, 1.985, 2.004); gSlope = grain.gb * 2. - 1.;
+          vec3 grain = ${low ? 'texture2D(rocGrainTex, xy * .5 + (vec2(rocPaveNoise(xy*.11+5.),rocPaveNoise(xy*.13+47.))-.5)*.45)' : 'rocUntile(rocGrainTex, xy)'}.rgb; gGrain = grain.r * vec3(1.97, 1.985, 2.004); gSlope = grain.gb * 2. - 1.;
           // Asphalt aggregate becomes exposed as the binder ages. Use the
           // measured tone as a weak age proxy, not a claim about pavement age.
           // Unknown cells retain the neutral, photographed aggregate material.
@@ -108,7 +119,7 @@ export function pave(m, kind = 'asphalt', low = false) {
           // Worn-off paint is see-through, so the real road (its tone, puddles and wetness) shows there.
           float bare = max(1. - smoothstep(0., .16, left * 1.12 - .06 - (flake - .5) * 1.5 - ${low ? '.42' : '.36'} + .12 * (1. - lum)), 1. - smoothstep(0., .05, left));
           diffuseColor.rgb *= mix(1., lum, .2) * mix(.74, .95, left); diffuseColor.a *= 1. - bare;`
-          : `diffuseColor.rgb *= tone * stone;
+          : `diffuseColor.rgb *= tone * stone * mix(rocWearSurface(xy),vec3(1.),rocPaveMeasured*.58);
           // Rain fills the pores: asphalt goes much darker (with weather.js about half as bright as dry), a new dark overlay less so.
           diffuseColor.rgb *= mix(1., .62 - .12 * clamp(gPave.x, -.5, .5), rocPaveWet);`} }`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
@@ -116,5 +127,5 @@ export function pave(m, kind = 'asphalt', low = false) {
     if (!low || !paint) shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
         normal = normalize(normal + (viewMatrix * vec4(gSlope.x, 0., -gSlope.y, 0.)).xyz * ${paint ? '.5' : low ? '.72' : '1.0'});`);
   };
-  m.customProgramCacheKey = () => (prevKey ? prevKey() : '') + '|pave11' + kind + low; m.needsUpdate = true;
+  m.customProgramCacheKey = () => (prevKey ? prevKey() : '') + '|pave12' + kind + low; m.needsUpdate = true;
 }

@@ -1,0 +1,54 @@
+name: Matched regional road and grass realism
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+concurrency:
+  group: road-verge-realism-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  road-grass:
+    if: github.head_ref == 'dot/source-aware-road-verges'
+    strategy:
+      fail-fast: false
+      matrix:
+        quality: [low, auto]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 20
+      - uses: actions/checkout@v4
+        with:
+          ref: 8ba94345993843e15328f7bac251cd9c88bbd17e
+          path: work/live
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: |
+          git fetch origin 674c5ab6e9178059292cdb17ebcb832e0a924c87 --depth=1
+          git fetch origin 478cc01101715b398fe33150fa4db0dbc68aab70 --depth=1
+          git worktree add --detach work/baseline 478cc01101715b398fe33150fa4db0dbc68aab70
+          mkdir -p work/baseline/work
+          ln -s "$PWD/work/live" work/baseline/work/live
+          (cd work/baseline && python qa/stage_published_runtime.py)
+          python qa/stage_published_runtime.py
+          python -m pip install playwright pillow
+          if ! command -v google-chrome && ! command -v chromium; then python -m playwright install chromium; fi
+      - run: |
+          node tests/test_road_verge.mjs
+          node tests/test_vegetation.mjs
+          node tests/test_pavement.mjs
+      - run: python -u qa/check_road_verges_browser.py work/main-fixture work/baseline/work/main-fixture ${{ matrix.quality }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: matched-road-verges-${{ matrix.quality }}
+          path: qa-road-verges-${{ matrix.quality }}
+          retention-days: 1
+          if-no-files-found: ignore
