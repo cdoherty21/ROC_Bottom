@@ -10,5 +10,6 @@ export function packGround(map, source) {
     const b = parts[p].subarray(at, at + n); if (b.length !== n || b.toString('latin1', 0, 4) !== 'RIFF') throw Error('Damaged ground cover: ' + q);
     fs.writeFileSync(path.join(out, q + '.webp'), b); squares.push(q); bytes += n; h.update(q).update(b);
   }
-  fs.writeFileSync(path.join(out, 'index.json'), JSON.stringify({version: h.digest('hex').slice(0, 10), source: d.source, squares})); return {squares: squares.length, megabytes: +(bytes / 1e6).toFixed(1)};
+  const far = path.join(source, 'overview.webp'), overview = fs.existsSync(far) && d.overview; if (overview) { const b = fs.readFileSync(far); fs.writeFileSync(path.join(out, 'overview.webp'), b); h.update(b); bytes += b.length; }
+  fs.writeFileSync(path.join(out, 'index.json'), JSON.stringify({version: h.digest('hex').slice(0, 10), source: d.source, overview: overview || null, squares})); return {squares: squares.length, megabytes: +(bytes / 1e6).toFixed(1)};
 }

@@ -193,6 +193,7 @@
   "/vendor/concrete-grain.jpg": "vendor/concrete-grain.jpg",
   "/foliage3d.js": "foliage3d.js",
   "/groundcover3d.js": "groundcover3d.js",
+  "/ground_far.js": "ground_far.js",
   "/vegetation_core.mjs": "vegetation_core.mjs",
   "/tree_inventory.mjs": "tree_inventory.mjs",
   "/vendor/grass-scan.jpg": "vendor/grass-scan.jpg",
