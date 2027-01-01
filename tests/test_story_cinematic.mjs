@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {ACT_ONE,ACT_ONE_CINEMATICS} from '../story_act_one.mjs';
-import {makeScenePlan,caption,lineDuration,shotStyle} from '../story_cinematic_core.mjs';
+import {makeScenePlan,caption,lineDuration,shotStyle,filmLightPreset} from '../story_cinematic_core.mjs';
 const counts={};
 for(const mission of ACT_ONE){
   counts[mission.id]=0;
@@ -69,3 +69,11 @@ score.tick({index:3,dt:.08});assert.equal(clips.length,2);score.tick({index:4,dt
 clips[2].onerror();assert.ok(score.debug.failed&&clips[2].paused&&!clips[2].src);
 score.stop();
 console.log('Original score: 7 canonical triggers, lazy loading, one-shot, duck, pause/visibility/replay/mute/skip/error verified.');
+for(const set of ['home','depot','basement','casino','lawn','yard','meeting']){
+ const a=filmLightPreset(set),b=filmLightPreset(set,true);
+ assert.ok(a.key.every(Number.isFinite)&&a.strength>0&&a.hemi>0&&a.fill>0&&a.rim>=0);
+ assert.ok(b.strength<a.strength&&b.hemi<=a.hemi&&b.fill<=a.fill);
+ assert.ok(a.key[1]>=2&&a.key[1]<=4.1);
+}
+assert.notDeepEqual(filmLightPreset('home'),filmLightPreset('casino'));
+console.log('Motivated cinematic lighting profiles remain bounded and room-aware');
