@@ -88,6 +88,7 @@ STATIC = {"/studio_viewer.js":("studio_viewer.js","application/javascript; chars
           "/action_core.mjs":("action_core.mjs","application/javascript; charset=utf-8"),
           "/car_core.mjs":("car_core.mjs","application/javascript; charset=utf-8"),
           "/car3d.js":("car3d.js","application/javascript; charset=utf-8"),
+          "/car_photo_optics.mjs":("car_photo_optics.mjs","application/javascript; charset=utf-8"),
           "/locomotion.js":("locomotion.js","application/javascript; charset=utf-8"),
           "/rapier_world.mjs":("rapier_world.mjs","application/javascript; charset=utf-8"),
           "/vendor/rapier.mjs":("vendor/rapier.mjs","application/javascript; charset=utf-8"),

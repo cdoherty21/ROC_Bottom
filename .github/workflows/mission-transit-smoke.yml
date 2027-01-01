@@ -8,14 +8,16 @@ concurrency:
   group: roc-mission-transit-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 jobs:
+  # Full fresh Act I and replay passed on f631ab2 (run 53165874289);
+  # final release test repeats all directly affected transit paths.
   actual:
     if: github.head_ref == 'dot/mission-transit'
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        case: [m1-return, m2-home, m3-estate, m3-return, m4-mario, m5-casino, required, completed, full-campaign]
+        case: [m1-return, m2-home, m3-estate, m3-return, m4-mario, m5-casino, required, completed]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -39,11 +41,7 @@ jobs:
           git -C work/live fetch --depth=1 origin 1ad0b970115cb7ec81851caa1cb42af145af62d5
           git -C work/live checkout --detach 1ad0b970115cb7ec81851caa1cb42af145af62d5
           python qa/stage_published_runtime.py
-      - name: Fresh complete Act I regression (all five missions, normal drives)
-        if: matrix.case == 'full-campaign'
-        run: ROC_QA_EXPANDED=1 python qa/check_act_one_browser.py work/main-fixture qa-mission-transit
       - name: Actual story transit via game UI
-        if: matrix.case != 'full-campaign'
         run: python qa/check_mission_transit.py work/main-fixture qa-mission-transit ${{ matrix.case }}
       - uses: actions/upload-artifact@v4
         if: always()

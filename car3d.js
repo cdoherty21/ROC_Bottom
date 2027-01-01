@@ -7,6 +7,7 @@
 // grime climbs the lower body (heavier with snow: salt). All of it is illustrative.
 import * as THREE from '/vendor/three.module.min.js';
 import {buildCar, buildWheel, buildDriver, roadShell, carWorker} from '/car_core.mjs';
+import {CAR_PHOTO_ATLAS} from '/car_photo_optics.mjs';
 import {FX} from '/facade_fx.js';
 import {partitionPanel, doorVolumes} from '/action_core.mjs';
 import {NIGHT, SNOW, WET} from '/weather.js';
@@ -44,12 +45,12 @@ function finish(m, kind) {
       }`)
       .replace('#include <map_fragment>', `#include <map_fragment>
         float carGrime = 0.;
-        ${kind === 'paint' || kind === 'metal' || kind === 'trim' ? `{
-          float up = 1.0 - smoothstep(${kind === 'paint' ? '.22, .95' : '.1, .8'}, vCarPos.y), n = carNoise(vCarPos.zy * vec2(5., 9.)) * .6 + carNoise(vCarPos.zy * vec2(19., 27.) + 7.) * .4;
+        ${kind === 'paint' || kind === 'photoPaint' || kind === 'metal' || kind === 'trim' ? `{
+          float up = 1.0 - smoothstep(${kind === 'paint'||kind==='photoPaint' ? '.22, .95' : '.1, .8'}, vCarPos.y), n = carNoise(vCarPos.zy * vec2(5., 9.)) * .6 + carNoise(vCarPos.zy * vec2(19., 27.) + 7.) * .4;
           carGrime = up * (.35 + .9 * n) * mix(.26, .72, carSnow) * (1. - .45 * carWet);
           diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.13, .115, .095), vec3(.42, .41, .39), carSnow), clamp(carGrime, 0., .85));
         }` : ''}
-        ${kind === 'paint' || kind === 'glass' ? `{
+        ${kind === 'paint' || kind === 'photoPaint' || kind === 'glass' ? `{
           float lie = smoothstep(.62, .9, normalize(vCarUp).y + .22 * (carNoise(vCarPos.xz * 7.) - .5)) * smoothstep(.25, .6, carSnow);
           diffuseColor = mix(diffuseColor, vec4(.86, .88, .92, 1.), lie); carGrime = max(carGrime, lie);
         }` : ''}`)
@@ -59,6 +60,11 @@ function finish(m, kind) {
         ${kind === 'paint' ? `outgoingLight *= mix(1., .91 + .18 * nv, .75);
           outgoingLight += diffuseColor.rgb * carStreet(normalize(mix(wr, wn, .45)), 1.) * .42 * clean;
           outgoingLight = mix(outgoingLight, carStreet(wr, .12), min(1., fres * 1.45 + .04) * clean);` : ''}
+        ${kind==='photoPaint'?`// Soft, broad sky/ground reflection; no painted-on moving horizon stripe.
+          vec3 broadSky=mix(carHaze,carSky,smoothstep(.12,.92,wr.y));
+          vec3 broadEnv=mix(carGround*.43,broadSky,smoothstep(-.28,.72,wr.y));
+          outgoingLight += diffuseColor.rgb * broadEnv * .19 * clean;
+          outgoingLight = mix(outgoingLight,broadEnv,clamp((.025+fres*.38)*clean,0.,.46));`:''}
         ${kind === 'metal' ? `outgoingLight += diffuseColor.rgb * carStreet(normalize(mix(wr, wn, .2)), .5) * 1.1 * clean;` : ''}
         ${kind === 'gloss' ? `outgoingLight += carStreet(wr, .1) * fres * .9;` : ''}
         ${kind === 'glass' || kind === 'dark' ? `vec3 see = carStreet(wr, .06) * min(1., fres * 1.5 + .02) * clean;
@@ -71,11 +77,11 @@ function finish(m, kind) {
   return m;
 }
 
-export function paintMaterial(color, low = false) {
-  return once('paint' + color + low, () => {
-    const m = finish(low ? new THREE.MeshStandardMaterial({color, roughness: .27, metalness: .06})
-      : new THREE.MeshPhysicalMaterial({color, roughness: .37, metalness: .13, clearcoat: 1, clearcoatRoughness: .09}), 'paint');
-    m.userData.kitPaint = c => paintMaterial(c, low); return m; // parked cars: white paint tinted per instance
+export function paintMaterial(color, low = false, photo=false) {
+  return once('paint' + color + low + photo, () => {
+    const m = finish(low ? new THREE.MeshStandardMaterial({color, roughness: photo?.41:.27, metalness:photo?.18:.06})
+      : new THREE.MeshPhysicalMaterial({color, roughness:photo?.43:.37, metalness:photo?.18:.13, clearcoat: 1, clearcoatRoughness:photo?.22:.09}), photo?'photoPaint':'paint');
+    m.userData.kitPaint = c => paintMaterial(c, low, photo); return m; // parked cars: white paint tinted per instance
   });
 }
 const LAMPS = {on: [], off: []};
@@ -91,6 +97,10 @@ function material(role, low, parked) {
     else if (role === 'gloss') m = finish(std({vertexColors: true, roughness: .16, ...decal}), 'gloss');
     else if (role === 'metal') m = finish(std({vertexColors: true, roughness: .34, metalness: .55, ...decal}), 'metal');
     else if (role === 'plate') m = plateMaterial();
+    else if (role === 'photoOptic') {
+      const map=once('carPhotoOpticAtlas',()=>{const t=new THREE.TextureLoader().load(CAR_PHOTO_ATLAS);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t;});
+      m=finish(std({map,roughness:.28,metalness:.10,...decal}),'gloss');
+    }
     else { // head / tail: open_world.js finds the player's lamps by these two colours
       const head = role === 'head'; m = finish(std({color: head ? 0xfff6d8 : 0xb3121b, emissive: head ? 0xfff4e0 : 0xa00a10, emissiveIntensity: 0, roughness: .2, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4}), 'gloss');
       LAMPS[parked ? 'off' : 'on'].push([m, head]);
@@ -142,7 +152,7 @@ export function releaseShowroomCar(car){
 }
 function prepareBody(car){
   const parts = [];
-  for (const [role, g] of Object.entries(car.groups)) parts.push({role, geometry: geometry(g, role === 'plate', TINTED.has(role)), doorZones:g.doorZones});
+  for (const [role, g] of Object.entries(car.groups)) parts.push({role, geometry: geometry(g, role === 'plate'||role==='photoOptic', TINTED.has(role)), doorZones:g.doorZones});
   // Drop the raw channels once the used typed arrays belong to Three.js.
   const {groups,...metadata}=car;
   return {car:metadata, parts};
@@ -287,7 +297,7 @@ export function carModel(name, color, variant = 0, {low = QUALITY_LOW, parked = 
   const levels = far ? [[true, 0]] : driver === 'player' || parked ? [[false, 0]] : [[false, 0], [true, LOD_FAR]], {car} = bodies(name, levels[0][0]);
   const nest = (into, fill) => { if (levels.length === 1) return fill(into, levels[0][0]); const lod = new THREE.LOD(); for (const [light, d] of levels) { const o = new THREE.Group(); fill(o, light); lod.addLevel(o, d, .1); } into.add(lod); };
   nest(g, (into, light) => { for (const p of bodies(name, light).parts) {
-    const m = p.role === 'paint' ? paintMaterial(color, low) : material(p.role, low, p.role === 'head' || p.role === 'tail' || p.role==='glass' ? parked : false);
+    const m = p.role === 'paint' ? paintMaterial(color, low, name==='sedanM') : material(p.role, low, p.role === 'head' || p.role === 'tail' || p.role==='glass' ? parked : false);
     let geo = p.geometry;
     if (p.role === 'plate') geo = once(`plate:${name}:${light}:${id % PLATES}`, () => { const c = p.geometry.clone(), uv = c.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, ...plateUv(uv.getX(i), uv.getY(i), parked ? 0 : id % PLATES)); return c; });
     const o = new THREE.Mesh(geo, m); o.castShadow = ['paint', 'trim', 'privacy'].includes(p.role); o.receiveShadow = p.role !== 'glass'; if (p.role === 'glass') o.renderOrder = 1; into.add(o); if(driver==='player'&&p.role!=='plate'){o.userData.doorZones=p.doorZones;shell.push(o);}
