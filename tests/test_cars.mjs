@@ -137,3 +137,7 @@ for(const detail of [0,1]){
   assert.equal(seen.size,3);
 }
 assert.ok(!buildCar('sedanC',{detail:0}).groups.photoOptic);
+
+// Legacy standalone Sibley WebGL does not have UV-mapped car materials.
+const fallback=buildCar('sedanM',{detail:1,photoAppearance:false});
+assert.ok(!fallback.groups.photoOptic&&fallback.groups.head&&fallback.groups.tail);

@@ -457,12 +457,12 @@ function authoredCockpit(m,S,A,topAt,Z,fy,xi,roofAt,z0,z1,clamp,hi) {
 }
 
 // Build one car body. detail 1 = near, 0 = far/Low. Returns {groups, wheel, wheels, dims, lamps, plates, bar, name}.
-export function buildCar(name, {detail = 1} = {}) {
+export function buildCar(name, {detail = 1, photoAppearance = true} = {}) {
   if (name === 'bus') return buildBus(detail);
   const A=artFor(name),spec=SPECS[name];if(!spec)throw Error('no car body '+name);
   // Tail roof/glass changes stay strictly behind the front seating/hinges.
   // A photo-traced exterior only; the occupant/door zone and axles retain the native spec.
-  const photo=name==='sedanM';
+  const photo=name==='sedanM'&&photoAppearance;
   const native=A?.roofShift?{...spec,tail:Math.min(spec.glassEnd-.10,Math.max(spec.header+.48,spec.tail+A.roofShift[0])),glassEnd:Math.min(spec.len-.04,Math.max(spec.tail+.10,spec.glassEnd+A.roofShift[1]))}:spec;
   // Side-view contour samples from CC0 Sardaka, adjusted to the existing wheelbase.
   // Cowl and cabin constraints are deliberately preserved to avoid changing the cockpit.
