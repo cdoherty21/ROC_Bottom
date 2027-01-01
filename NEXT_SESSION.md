@@ -1,5 +1,7 @@
 # Next session: start here
 
+Laptop foliage check — On the UHD 620, rotate in place at Liberty Pole, then drive east along Main. Check the edges of the screen in wind and the transition between detailed and distant trees. Compare frame times at fixed Low resolution against 10ba02d. See PERFORMANCE_BENCHMARKS.md.
+
 Bug pass, December 30: aircraft wheels stand on the paving, phone buttons no longer overlap, flying works by touch, and lane paint stops at junctions where both streets are split in the map (`world_streets.py` version 11). A new `map-data` revision goes live only when `cloud/regional-release.json` names it: see "Paint-only map updates" in docs/REGIONAL_PLACEHOLDERS.md.
 
 Airport and flying, December 30: [docs/AIRPORT.md](docs/AIRPORT.md) covers the ROC airfield, round-the-clock traffic, 11 flyable aircraft and the far landscape. Next there: owner review, frame rate on a real graphics card, runways on the minimap, terminal interior.

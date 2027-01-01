@@ -179,6 +179,36 @@ function materials() {
 }
 const lanternGeo = new THREE.SphereGeometry(.17, 10, 8);
 
+// Lanterns share a draw per map batch. On Low there is no mirror or
+// shadow pass, so submit just the bulbs intersecting the street camera.
+// Keep the separate glow sprites and pavement lighting independent: their
+// contribution can extend onto the screen even when the bulb is outside.
+const bulbBatches = new Set(), bulbView = new THREE.Frustum(), bulbProjection = new THREE.Matrix4();
+const bulb = new THREE.Sphere(new THREE.Vector3(), .18), translation = new THREE.Matrix4();
+export function frameLanterns(camera) {
+  if (!bulbBatches.size) return;
+  camera.updateWorldMatrix(true, false);
+  bulbView.setFromProjectionMatrix(bulbProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+  for (const batch of bulbBatches) {
+    const {mesh, lamps, ids} = batch;
+    let count = 0, changed = false;
+    for (let i = 0; i < lamps.length; i++) {
+      const l = lamps[i];
+      bulb.center.set(l.x, l.ground + l.head - .12, -l.y);
+      if (!bulbView.intersectsSphere(bulb)) continue;
+      if (ids[count] !== i) {
+        mesh.setMatrixAt(count, translation.makeTranslation(bulb.center.x, bulb.center.y, bulb.center.z));
+        ids[count] = i;
+        changed = true;
+      }
+      count++;
+    }
+    mesh.count = count;
+    mesh.visible = count > 0;
+    if (changed) mesh.instanceMatrix.needsUpdate = true;
+  }
+}
+
 // Lamps: [{x, y, ground, head}] in game metres (head = height of the lantern above the ground).
 export function lampGlow(lamps, {low = false} = {}) {
   const m = materials(), group = new THREE.Group(), disposables = [];
@@ -190,6 +220,12 @@ export function lampGlow(lamps, {low = false} = {}) {
   const mx = new THREE.Matrix4(),lan = new THREE.InstancedMesh(lanternGeo, m.lantern, lamps.length);
   lamps.forEach((l, i) => lan.setMatrixAt(i,mx.makeTranslation(l.x,l.ground+l.head-.12,-l.y)));
   lan.computeBoundingSphere();group.add(lan);
+  if (low) {
+    const batch = {mesh:lan, lamps, ids:lamps.map((_, i) => i)};
+    bulbBatches.add(batch);
+    lan.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    lan.addEventListener('dispose', () => bulbBatches.delete(batch));
+  }
   // Pavement illumination is painted on actual opaque receiver materials via
   // GroundLightLayer. A transparent plane at lamp ground +.32m cut through
   // feet, poles and parked vehicle tyres. No floating pool or streak here.
@@ -307,6 +343,7 @@ export class Dressing {
 // Per frame: night drives lanterns, shop windows and neon (cheap: a few uniforms).
 export function tickStreet() {
   if (!M) return; const n = NIGHT.value;
+  M.halo.visible = n > 0; // zero additive contribution in full daylight
   M.lantern.emissiveIntensity = n * 3.2;
   M.sign.emissiveIntensity = .25 + n * 2.4;
 }

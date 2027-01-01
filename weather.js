@@ -74,12 +74,12 @@ export class Weather {
     m.onBeforeCompile = (shader, r) => {
       prev?.(shader, r);
       Object.assign(shader.uniforms, {sSight: SIGHT, sTint: SEASON.tint, sMix: SEASON.mix, sFall: SEASON.fall, sBloom: SEASON.blossom, sSnow: SNOW,sWind:TREE_WIND,sWinter:TREE_WINTER});
-      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute float rocEvergreen,rocBloom; uniform float sWind; varying float vEvergreen,vBloom; varying vec3 vTreePos;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTreePos = (modelMatrix * instanceMatrix * vec4(0.,0.,0.,1.)).xyz;\nvEvergreen=rocEvergreen;vBloom=rocBloom;\nfloat breeze=sin(sWind*1.3+dot(vTreePos.xz,vec2(.17,.11)))+.33*sin(sWind*2.7+vTreePos.x*.28);\ntransformed.xz+=vec2(.006,.004)*breeze*pow(max(0.,position.y),2.);\nvLeafW = (modelMatrix * instanceMatrix * vec4(transformed, 1.)).xyz;')
+      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 rocSeason; uniform float sWind; varying vec3 vSeason; varying vec3 vTreePos;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTreePos = (modelMatrix * instanceMatrix * vec4(0.,0.,0.,1.)).xyz;\nvSeason=rocSeason;\nfloat breeze=sin(sWind*1.3+dot(vTreePos.xz,vec2(.17,.11)))+.33*sin(sWind*2.7+vTreePos.x*.28);\ntransformed.xz+=vec2(.006,.004)*breeze*pow(max(0.,position.y),2.);\nvLeafW = (modelMatrix * instanceMatrix * vec4(transformed, 1.)).xyz;')
         .replace('varying vec3 vTreePos;', 'varying vec3 vTreePos; varying vec3 vLeafW;');
-      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 sTint, sSight; uniform float sMix, sFall, sBloom, sSnow,sWinter; varying vec3 vTreePos; varying vec3 vLeafW; varying float vEvergreen,vBloom;')
+      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 sTint, sSight; uniform float sMix, sFall, sBloom, sSnow,sWinter; varying vec3 vTreePos; varying vec3 vLeafW; varying vec3 vSeason;')
         .replace('#include <map_fragment>', `#include <map_fragment>
-          if(sWinter>.5 && vEvergreen<.5) discard;
+          if(sWinter>.5 && vSeason.x<.5) discard;
           { // leaves near the camera or between it and the player dissolve (dithered) so the view stays clear
             vec3 ab = sSight - cameraPosition; float t = clamp(dot(vLeafW - cameraPosition, ab) / max(dot(ab, ab), 1e-3), 0., 1.);
             float off = distance(vLeafW, cameraPosition + ab * t), dc = distance(vLeafW, cameraPosition);
@@ -88,15 +88,16 @@ export class Weather {
             if (n > keep) discard; }
           { float lum = dot(diffuseColor.rgb, vec3(.3,.59,.11)); float h = fract(sin(dot(floor(vTreePos.xz), vec2(12.9898,78.233))) * 43758.5453);
             vec3 red = vec3(.56,.11,.06), orange = vec3(.76,.31,.07), gold = vec3(.82,.54,.13), green = vec3(.30,.36,.11);
-            float turn = fract(sin(dot(floor(vLeafW * 1.7), vec3(12.9898,78.233,37.719))) * 43758.5453), late = fract(h * 7.3); // a crown turns unevenly: neighbouring hues, a few sprays still green
+            // The spray keeps its hue as the wind bends it. Offset repeated crowns by tree.
+            float turn = fract(vSeason.z + h), late = fract(h * 7.3);
             vec3 fall = h < .30 ? mix(red, orange, turn * .55) : h < .66 ? mix(orange, turn < .5 ? red : gold, turn * .5) : mix(gold, orange, turn * .4); fall = mix(fall, green, step(.72, turn) * late * .75);
             vec3 bloom = h < .4 ? vec3(.74,.5,.9) : h < .6 ? vec3(.98,.76,.88) : vec3(.55,.85,.35);
-            float lit = clamp(lum * 7., .35, 1.35); vec3 c = mix(diffuseColor.rgb * sTint, lit * fall, sFall*(1.-vEvergreen)); c = mix(c, lit * bloom, sBloom*vBloom*smoothstep(.42,.8,turn));
+            float lit = clamp(lum * 7., .35, 1.35); vec3 c = mix(diffuseColor.rgb * sTint, lit * fall, sFall*(1.-vSeason.x)); c = mix(c, lit * bloom, sBloom*vSeason.y*smoothstep(.42,.8,turn));
             c = mix(c, vec3(.93,.95,.98), sSnow * .35 * step(.5, lum * 5.));
             diffuseColor.rgb = mix(diffuseColor.rgb * 1.25, c, sMix); }`)
         .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.; vec3 normal = normalize(vNormal), nonPerturbedNormal = normal;'); // both faces of a leaf card belong to the same crown surface
     };
-    m.customProgramCacheKey = () => 'roc-crown-season-v7'; m.needsUpdate = true;
+    m.customProgramCacheKey = () => 'roc-crown-season-v8'; m.needsUpdate = true;
     this.crownMat = m;
   }
   set(settings) {

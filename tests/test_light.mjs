@@ -80,3 +80,35 @@ test('urban night skyglow remains below dusk, while the original daytime meter i
     for(const k of ['skyLux','sunLux']) assert.ok(Math.abs(twilight.m[k]-(dusk.m[k]+night.m[k])*.5)<1e-9, kind+' continuous '+k);
   }
 });
+
+test('Low filters bulbs on turns without moving the light sources or clipping halos', () => {
+  const src = fs.readFileSync('street_detail.js', 'utf8');
+  const glow = src.slice(src.indexOf('const lanternGeo'), src.indexOf('// Storefronts and fire escapes.'));
+  const tick = src.slice(src.indexOf('export function tickStreet'), src.indexOf('// Parked cars along the curb'));
+  const M = {halo:new THREE.ShaderMaterial(),lantern:new THREE.MeshStandardMaterial(),sign:{}};
+  const night = {value:0};
+  const {lampGlow,frameLanterns,tickStreet} = new Function('THREE','materials','M','NIGHT',
+    (glow+tick).replaceAll('export function','function')+'return {lampGlow,frameLanterns,tickStreet};')(THREE,()=>M,M,night);
+  const lamps = [20,-20,24].map(y=>({x:0,y,ground:0,head:4}));
+  const camera = new THREE.PerspectiveCamera(60,1,.1,100);
+  const {group} = lampGlow(lamps,{low:true}), [halo,mesh] = group.children;
+  const auto = lampGlow(lamps).group.children[1];
+  tickStreet(); frameLanterns(camera);
+  assert.equal(mesh.count,2);
+  assert.equal(mesh.instanceMatrix.array[30],-24);
+  assert.equal(auto.count,3);
+  assert.equal(halo.material.visible,false);
+  const version = mesh.instanceMatrix.version;
+  frameLanterns(camera);
+  assert.equal(mesh.instanceMatrix.version,version);
+  night.value = .6; camera.rotation.y = Math.PI;
+  tickStreet(); frameLanterns(camera);
+  assert.equal(mesh.count,1);
+  assert.equal(mesh.instanceMatrix.array[14],20);
+  assert.equal(halo.material.visible,true);
+  assert.equal(halo.geometry.attributes.position.count,3);
+  assert.equal(group.userData.lightSources,lamps);
+  mesh.dispose(); camera.rotation.y = 0;
+  frameLanterns(camera);
+  assert.equal(mesh.count,1,'released batch no longer updated');
+});

@@ -52,7 +52,7 @@ import {Radio} from '/radio.js';
 import {Life} from '/life.js';
 import {mainCurbPlan, curbPanels, roadJunctions} from '/curb_layout.mjs';
 import {facesNorth, streetEdges, ccw as curbRing} from '/kit_core.mjs';
-import {Dressing, lampGlow, tickStreet, parkedCars, tickParked} from '/street_detail.js';
+import {Dressing, lampGlow, frameLanterns, tickStreet, parkedCars, tickParked} from '/street_detail.js';
 import {GroundLightLayer} from '/ground_light3d.js';
 import {addRoadSurfaceDetails,pavedReceiver,projectPavedPaint} from '/road_surface3d.js';
 import {touchesLight,POOL_RADIUS} from '/lamp_receiver_core.mjs';
@@ -422,6 +422,7 @@ function prepareStreaming() {
 }
 function present() {
   prepareStreaming();
+  if (LOW) frameLanterns(camera);
   coatScene(scene,LOW);
   const su = sky.material.uniforms, metered = probe.userData.meter;
   setSunlight(SUN_DIR, sun.color, {night: NIGHT.value, cover: su.cover.value});
