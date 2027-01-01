@@ -31,6 +31,26 @@ export function underpasses(bridges) {
   return fixed;
 }
 
+// The ground survey took the sides of some bridges for hills: a street that goes under one met a wall of earth as high as the deck. Every street is followed
+// under every deck; where it is well below the deck on both sides, the ground in between runs straight from one side to the other, with a steep bank beside it.
+// Returns the corridors to cut: {path: [[x, y, z]], half}.
+export function underpassCuts(bridges, roads, ground) {
+  const cuts = [], R = 40, cells = new Map(); for (const b of bridges) { const p = resample(b.points, 2); for (const q of p) { const k = Math.floor(q[0] / R) + ':' + Math.floor(q[1] / R); (cells.get(k) || cells.set(k, []).get(k)).push([q[0], q[1], q[2], b]); } }
+  for (const r of roads) {
+    if (r.tags?.tunnel && r.tags.tunnel !== 'no' || r.tags?.bridge && r.tags.bridge !== 'no' || !r.points.some(p => { for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) if (cells.has(Math.floor(p[0] / R) + i + ':' + (Math.floor(p[1] / R) + j))) return true; return false; }) && dist(r.points[0], r.points.at(-1)) < 40) continue;
+    const P = resample(r.points, 1), over = P.map(p => { let low = null; for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const [x, y, z, b] of cells.get(Math.floor(p[0] / R) + i + ':' + (Math.floor(p[1] / R) + j)) || []) if (Math.hypot(x - p[0], y - p[1]) < b.width / 2 + 2.5 && !b.id.split('+').includes(r.id)) low = low === null ? z : Math.min(low, z); return low; });
+    for (let i = 0; i < P.length; i++) {
+      if (over[i] === null) continue; let e = i, deck = over[i]; for (let gap = 0, k = i; k < P.length && gap < 14; k++) if (over[k] !== null) { e = k; gap = 0; deck = Math.min(deck, over[k]); } else gap++;
+      let a = Math.max(0, i - 7), c = Math.min(P.length - 1, e + 7); const g = k => ground(P[k][0], P[k][1]), steep = (k, s) => { const u = g(k), v = g(Math.max(0, Math.min(P.length - 1, k + 2 * s))); return u && v && u.z - v.z > .3; };
+      for (let n = 0; n < 14 && a > 0 && steep(a, -1); n++) a--; for (let n = 0; n < 14 && c < P.length - 1 && steep(c, 1); n++) c++; const A = g(a), C = g(c); i = e;
+      if (!A || !C || A.river || C.river || a === 0 && A.z > deck - 3.4 || c - a > 90 || A.z > deck - 3.4 || C.z > deck - 3.4) continue;
+      const line = []; let worst = 0; for (let k = a; k <= c; k++) { const z = lerp(A.z, C.z, (k - a) / (c - a)), q = g(k); if (q?.river) { worst = 0; break; } worst = Math.max(worst, q ? q.z - z : 0); line.push([P[k][0], P[k][1], z]); }
+      if (worst > .35) cuts.push({path: line, half: half(r.tags), id: r.id, worst});
+    }
+  }
+  return cuts;
+}
+
 export function fitBridges(bridges, roads, ground) {
   bridges = bridges.map(b => ({...b})); const under = underpasses(bridges);
   const road = bridges.filter(b => b.kind === 'road').map(b => ({...b, points: b.points.map(p => [...p])})), stats = {ends: 0, ramps: 0, dropped: 0, cut: 0, kept: 0, under, moved: 0, removed: 0};
@@ -90,11 +110,19 @@ export function packBridges(map) {
   if (!all.size) return {bridges: 0};
   const near = new Set(); for (const b of all.values()) for (const p of b.points) for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) near.add(`256_${Math.floor(p[0] / 256) + i}_${Math.floor(p[1] / 256) + j}.json.gz`);
   const roads = new Map(); for (const f of near) { const q = path.join(C, f); if (fs.existsSync(q)) for (const r of gz(q).features || []) if (r.kind === 'road' && DRIVE.test(r.tags?.highway || '')) roads.set(r.id, r); }
-  const {bridges, stats} = fitBridges([...all.values()], [...roads.values()], terrainReader(tiles)), by = new Map(); for (const b of bridges) { const k = b.id.split('#')[0]; (by.get(k) || by.set(k, []).get(k)).push(b); }
+  const read = terrainReader(tiles), dirty = new Map(), cuts = underpassCuts([...all.values()], [...roads.values()], read);
+  for (const {path: line, half: h} of cuts) { // every survey point of the corridor comes down to the street; the bank beside it rises 1.5 to 1
+    const out = new Map(), W = h + 1.6, reach = W + 5; for (let i = 1; i < line.length; i++) { const a = line[i - 1], c = line[i]; for (let x = Math.floor((a[0] - reach) / 2) * 2; x <= a[0] + reach + 2; x += 2) for (let y = Math.floor((a[1] - reach) / 2) * 2; y <= a[1] + reach + 2; y += 2) { const dx = c[0] - a[0], dy = c[1] - a[1], u = ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1); if (u < 0 || u > 1) { if (i > 1 && i < line.length - 1 ? u < -.5 || u > 1.5 : true) continue; } const t = Math.max(0, Math.min(1, u)), d = Math.hypot(a[0] + dx * t - x, a[1] + dy * t - y); if (d > reach) continue; const z = lerp(a[2], c[2], t) + Math.max(0, d - W) * 1.5, k = x + ',' + y; if (!out.has(k) || out.get(k) > z) out.set(k, z); } }
+    for (const [k, z] of out) { const [x, y] = k.split(',').map(Number), on = []; let ok = true;
+      for (const cx of new Set([Math.floor(x / 256), Math.ceil(x / 256) - 1])) for (const cy of new Set([Math.floor(y / 256), Math.ceil(y / 256) - 1])) { const t = tiles(cx, cy); if (!t || t.grid !== 2) { ok = false; break; } const i = (x - cx * 256) / 2, j = (y - cy * 256) / 2; if (i >= 0 && j >= 0 && i < t.n && j < t.n) on.push([t, j * t.n + i, cx + '_' + cy]); }
+      if (!ok) continue; for (const [t, n, id] of on) if (!(t.wet && t.wet[n] !== NONE) && t.h[n] > z * 100) { t.h[n] = Math.round(z * 100); dirty.set(id, t); } }
+  }
+  const {bridges, stats} = fitBridges([...all.values()], [...roads.values()], read), by = new Map(); stats.underpasses = cuts.length; for (const b of bridges) { const k = b.id.split('#')[0]; (by.get(k) || by.set(k, []).get(k)).push(b); }
   // every chunk a bridge passes lists it; one that grew into a neighbour is added there
   const want = new Map(holders.map(([f, ids]) => [f, new Map(ids.flatMap(id => by.get(id) || []).map(b => [b.id, b]))]));
   for (const b of bridges) for (const p of b.points) { const f = `256_${Math.floor(p[0] / 256)}_${Math.floor(p[1] / 256)}.json.gz`; if (!want.has(f)) { if (!fs.existsSync(path.join(D, f))) continue; want.set(f, new Map()); } want.get(f).set(b.id, b); }
   for (const [f, list] of want) { const q = path.join(D, f), d = gz(q); if (!d.hydro) { if (!list.size || !d.origin) continue; d.hydro = {version: 2, n: d.n, grid: d.grid, origin: d.origin, water: null, falls: [], plunges: [], bridges: []}; } d.hydro.bridges = [...list.values()]; fs.writeFileSync(q, zlib.gzipSync(JSON.stringify(d), {level: 9, mtime: 0})); }
+  for (const [id, t] of dirty) { const q = path.join(D, `256_${id}.json.gz`), d = gz(q); d.terrain_cm = Buffer.from(t.h.buffer, t.h.byteOffset, t.h.byteLength).toString('base64'); fs.writeFileSync(q, zlib.gzipSync(JSON.stringify(d), {level: 9, mtime: 0})); }
   return {bridges: all.size, ...stats};
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) console.log(packBridges(process.argv[2]));

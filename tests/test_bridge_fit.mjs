@@ -1,4 +1,4 @@
-import assert from 'node:assert/strict'; import {fitBridges, underpasses} from '../tools/bridge_fit.mjs'; import {railStops} from '../road_grade_core.mjs';
+import assert from 'node:assert/strict'; import {fitBridges, underpasses, underpassCuts} from '../tools/bridge_fit.mjs'; import {railStops} from '../road_grade_core.mjs';
 // A street crosses a 12 m canal on a deck that stops 4 m short of one bank and stands 40 cm high; its sidewalk is mapped as a 7 m footbridge on the deck, and a trail bridge crosses the street.
 const ground = (x, y) => ({z: 0, river: x > -6 && x < 10}), road = {id: 'w1', tags: {highway: 'residential', bridge: 'yes'}, points: [[-6, 0], [6, 0]]}, on = {id: 'w2', tags: {highway: 'residential'}, points: [[6, 0], [60, 0]]}, back = {id: 'w3', tags: {highway: 'residential'}, points: [[-6, 0], [-60, 0]]};
 const B = [{id: 'w1', kind: 'road', width: 11, layer: '1', points: [[-6, 0, .4], [0, 0, .4], [6, 0, .4]], piers: []}, {id: 'p1', kind: 'path', width: 7, layer: '1', points: [[-6, 4, .9], [6, 4, .9]], piers: []}, {id: 'p2', kind: 'path', width: 4, layer: '1', points: [[30, -12, .3], [30, 12, .3]], piers: []}];
@@ -10,4 +10,7 @@ assert.ok(railStops(spans, 2, 5.1, 2, 5.45, .4, (a, b) => ground(a, b).river ? n
 const low = {id: 'a', kind: 'road', width: 8, layer: '1', points: [[0, -40, -9], [0, -20, -9], [0, 0, -1.2], [0, 20, -9], [0, 40, -9]]}, high = {id: 'b', kind: 'road', width: 10, layer: '2', points: [[-40, 0, -1], [40, 0, -1]]}; assert.equal(underpasses([low, high]), 1); assert.ok(low.points[2][2] < -8.9, 'no hump under the upper road'); assert.equal(stats.dropped, 1);
 const over = {id: 'r', kind: 'rail', width: 11, layer: '1', style: 'beam', points: [[100, -40, 7], [100, 40, 7]], piers: [[100, -25, 0, 15], [100, 1, 0, 41]]}, st = {id: 's', tags: {highway: 'secondary', lanes: '4'}, points: [[60, 0], [140, 0]]}, P = fitBridges([over], [st], () => ({z: 0, river: false})).bridges[0].piers;
 assert.equal(P.length, 2); assert.ok(P.every(p => Math.abs(p[1]) > 8), 'no support stands in a street');
+// A highway under a bridge: the survey left a 6 m wall of earth there. It is cut; the hill a street really climbs to reach a bridge is not.
+const loop = {id: 'loop', tags: {highway: 'motorway', lanes: '2'}, points: [[0, -60], [0, 60]]}, top = {id: 'top', kind: 'road', width: 20, layer: '1', points: [[-20, 0, 6.5], [20, 0, 6.5]]}, wall = (x, y) => ({z: Math.abs(y) < 9 ? 6.2 : 0, river: false}), cut = underpassCuts([top], [loop], wall);
+assert.equal(cut.length, 1); assert.ok(cut[0].path.every(p => p[2] < .1)); assert.equal(underpassCuts([top], [{...loop, points: [[40, 0], [21, 0]]}], (x, y) => ({z: Math.min(6.4, Math.max(0, (60 - x) * .2)), river: false})).length, 0);
 console.log('bridges fit their streets OK');
