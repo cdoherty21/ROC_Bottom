@@ -19,17 +19,24 @@ E0, N0 = Transformer.from_crs(4326, 32618, always_xy=True).transform(-77.596, 43
 rd = lambda f: json.load(gzip.open(f))
 
 
-def photo(x, y, n):
-    """Bands red, green, blue, infrared at half a metre; row 0 is south."""
-    q = dict(bbox=f'{E0+x},{N0+y},{E0+x+n},{N0+y+n}', bboxSR=32618, imageSR=32618, size=f'{2*n},{2*n}', format='tiff', pixelType='U8', bandIds='0,1,2,3', interpolation='RSP_BilinearInterpolation', compression='LZ77', f='image')
-    for t in range(7):
-        try:
-            with urllib.request.urlopen(URL+'?'+urllib.parse.urlencode(q), timeout=180) as r: a = tifffile.imread(io.BytesIO(r.read()))
-            a = a if a.shape[-1] == 4 else np.moveaxis(a, 0, -1)
-            if a.shape != (2*n, 2*n, 4): raise ValueError(f'shape {a.shape}')
-            return a[::-1].astype(np.float32).reshape(n, 2, n, 2, 4).mean((1, 3))
-        except Exception as e: err = e; time.sleep(4*2**t)
-    raise RuntimeError(f'no photograph at {x} {y}: {err!r}')
+def piece(x, y, n, k):
+    q = dict(bbox=f'{E0+x},{N0+y},{E0+x+n},{N0+y+n}', bboxSR=32618, imageSR=32618, size=f'{k*n},{k*n}', format='tiff', pixelType='U8', bandIds='0,1,2,3', interpolation='RSP_BilinearInterpolation', f='image')
+    with urllib.request.urlopen(URL+'?'+urllib.parse.urlencode(q), timeout=75) as r: a = tifffile.imread(io.BytesIO(r.read()))
+    a = a if a.shape[-1] == 4 else np.moveaxis(a, 0, -1)
+    if a.shape != (k*n, k*n, 4): raise ValueError(f'shape {a.shape}')
+    return a[::-1].astype(np.float32).reshape(n, k, n, k, 4).mean((1, 3))
+
+
+def photo(x, y, n, m=480):
+    """Bands red, green, blue, infrared, averaged from half a metre to a metre; row 0 is south. Asked for in pieces: the public server gives up on large ones."""
+    out = np.zeros((n, n, 4), np.float32)
+    for i in range(0, n, m):
+        for j in range(0, n, m):
+            for t in range(6):
+                try: out[j:j+m, i:i+m] = piece(x+i, y+j, m, 2 if t < 4 else 1); break
+                except Exception as e: err = e; time.sleep(2*2**t)
+            else: raise RuntimeError(f'no photograph at {x+i} {y+j}: {err!r}')
+    return out
 
 
 def spread(v, w, sizes=(1.5, 4, 10, 26)):
@@ -45,6 +52,11 @@ def poly(d, rings, x, y):
 
 
 def block(job):
+    try: return read_block(job)
+    except RuntimeError as e: print(e, flush=True); return None
+
+
+def read_block(job):
     x, y, ids, M, X = job; n = B+2*PAD; ox, oy = x-PAD, y-PAD; a = photo(ox, oy, n); R, G, Bl, N = (a[..., i]+1 for i in range(4)); roof, road = Image.new('L', (n, n)), Image.new('L', (n, n)); dr, dw = ImageDraw.Draw(roof), ImageDraw.Draw(road); crown = Image.new('L', (n, n)); dc = ImageDraw.Draw(crown)
     for i in range(math.floor(ox/256), math.floor((ox+n)/256)+1):
         for j in range(math.floor(oy/256), math.floor((oy+n)/256)+1):
@@ -81,12 +93,18 @@ def main():
     for q in sorted(ids): by.setdefault((q[0]//7, q[1]//7), []).append(q)
     print(len(ids), 'squares,', len(by), 'photographs', flush=True); index, parts, cur, size, notes, seen = {}, 0, open(O/'ground-0.bin', 'wb'), 0, {}, {}
     with cf.ProcessPoolExecutor(4) as ex:
-        for k, (x, y, out, small, note) in enumerate(ex.map(block, [(a*B, b*B, v, M, X) for (a, b), v in by.items()])):
+        jobs = [(a*B, b*B, v, M, X) for (a, b), v in by.items()]; todo, late = {ex.submit(block, j): j for j in jobs}, []; k = 0; again = False
+        while todo:
+            f = next(cf.as_completed(todo)); j = todo.pop(f); r = f.result()
+            if r is None: late.append(j)
+            if not todo and late and not again: again = True; todo = {ex.submit(block, q): q for q in late}; late = []
+            if r is None: continue
+            x, y, out, small, note = r; k += 1
             for q, b in out:
                 if size+len(b) > 40e6: cur.close(); parts += 1; cur = open(O/f'ground-{parts}.bin', 'wb'); size = 0
                 cur.write(b); index[q] = [parts, size, len(b)]; size += len(b)
-            seen[x, y] = small; notes[f'{x}_{y}'] = note; print(k+1, x, y, note, sum(v[2] for v in index.values())//1000, 'kB', flush=True)
-    cur.close(); ax, ay = min(p[0] for p in seen), min(p[1] for p in seen); w, h = (max(p[0] for p in seen)-ax+B)//8, (max(p[1] for p in seen)-ay+B)//8; big = np.zeros((h, w, 3), np.uint8)
+            seen[x, y] = small; notes[f'{x}_{y}'] = note; print(k, x, y, note, sum(v[2] for v in index.values())//1000, 'kB', flush=True)
+    cur.close(); print('missing:', [q[:2] for q in late], flush=True); assert len(late) <= len(jobs)*.02, 'too many photographs missing'; ax, ay = min(p[0] for p in seen), min(p[1] for p in seen); w, h = (max(p[0] for p in seen)-ax+B)//8, (max(p[1] for p in seen)-ay+B)//8; big = np.zeros((h, w, 3), np.uint8)
     for (x, y), s in seen.items(): big[(y-ay)//8:(y-ay)//8+B//8, (x-ax)//8:(x-ax)//8+B//8] = s
     Image.fromarray(big).save(O/'overview.webp', quality=72, method=6)
     json.dump(dict(schema='roc-ground/1', source='USDA NAIP via USGS The National Map (public domain)', url=URL, fetched=time.strftime('%Y-%m-%d'), parts=parts+1, overview=dict(origin=[ax, ay], metres=8, size=[w, h]), blocks=notes, squares=index), open(O/'index.json', 'w'), separators=(',', ':'))
