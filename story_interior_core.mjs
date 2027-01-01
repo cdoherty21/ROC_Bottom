@@ -63,9 +63,20 @@ export function interiorPlan(mission,step,work=0){
 const finite=n=>Number.isFinite(n);
 const inside=(r,x,z,eps=.001)=>Math.abs(x-r.x)<=r.w/2+eps&&Math.abs(z-r.z)<=r.d/2+eps;
 export function interiorFloor(layout,x,z){
- const surfaces=[...layout.floors.map(r=>[r,r.y]),...layout.stairs.map(r=>[r,r.y+r.h])];
- let best=-Infinity;for(const [r,y] of surfaces)if(inside(r,x,z))best=Math.max(best,y);
+ // This is called by both the collision sweep and grounded shoe probes.
+ // Avoid rebuilding a temporary surface array for each probe.
+ let best=-Infinity;for(const r of layout.floors)if(inside(r,x,z))best=Math.max(best,r.y);
+ for(const r of layout.stairs)if(inside(r,x,z))best=Math.max(best,r.y+r.h);
  return best===-Infinity?null:best;
+}
+// Render-only measured movement and bounded body yaw. The actual capsule,
+// saved position and camera-facing movement direction are unchanged.
+export function interiorMotionFrame(before,after,dt,renderHeading,paused=false){
+ const d=paused?0:Math.max(0,Math.min(.1,dt||0)),heading=Number.isFinite(renderHeading)?renderHeading:after.heading;
+ const travelled=d>0?Math.hypot(after.x-before.x,after.z-before.z):0;
+ const delta=Math.atan2(Math.sin(after.heading-heading),Math.cos(after.heading-heading));
+ const turn=d>0?Math.max(-8*d,Math.min(8*d,delta)):0;
+ return {travelled,speed:d>0?travelled/d:0,heading:Math.atan2(Math.sin(heading+turn),Math.cos(heading+turn)),turnRate:d>0?turn/d:0,dt:d};
 }
 const circleBox=(r,x,z,radius)=>{const dx=Math.max(Math.abs(x-r.x)-r.w/2,0),dz=Math.max(Math.abs(z-r.z)-r.d/2,0);return dx*dx+dz*dz<radius*radius;};
 export function interiorBlocked(layout,x,z,y,{radius=.35,height=1.8,hidden=[]}={}){

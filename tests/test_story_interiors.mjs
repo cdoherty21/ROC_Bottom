@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {STORY_INTERIORS,interiorPlan,interiorFloor,interiorBlocked,interiorCanStand,moveInterior,safeInteriorSave,homeWakePose,HOME_WAKE_DURATION} from '../story_interior_core.mjs';
+import {STORY_INTERIORS,interiorPlan,interiorFloor,interiorBlocked,interiorCanStand,moveInterior,interiorMotionFrame,safeInteriorSave,homeWakePose,HOME_WAKE_DURATION} from '../story_interior_core.mjs';
 import {ACT_ONE} from '../story_act_one.mjs';
 const near=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)<.62&&Math.abs(a.y-b.y)<.25;
 // Deterministic reachability on the exact swept movement/collision system.
@@ -52,3 +52,13 @@ assert(sleeping.pitch>1.5&&sleeping.y>0.5&&sitting.seat>.8);
 assert.equal(standing.pitch,0);assert.equal(standing.seat,0);
 assert.deepEqual([standing.x,standing.y,standing.z],[bedside.x,bedside.y,bedside.z]);
 console.log('Fictional bedroom: safe wake checkpoint, collidable bed, complete room reachability, reclining/seated/standing pose transitions');
+
+// Blocked or released movement may still leave requested player speed, but
+// animation and footstep cadence must use actual capsule displacement.
+const stopped=interiorMotionFrame({x:2,z:3},{x:2,z:3,heading:Math.PI/2,speed:3.5},1/60,0);
+assert.equal(stopped.speed,0);assert.equal(stopped.travelled,0);assert(Math.abs(stopped.turnRate-8)<1e-9);
+const flow=interiorMotionFrame({x:2,z:3},{x:2.04,z:3,heading:.12},.02,0);
+assert(Math.abs(flow.speed-2)<1e-9&&Math.abs(flow.heading-.12)<1e-9);
+const pause=interiorMotionFrame({x:2,z:3},{x:8,z:3,heading:2},.1,.1,true);
+assert.equal(pause.speed,0);assert.equal(pause.dt,0);assert(Math.abs(pause.heading-.1)<1e-9);
+console.log('Measured room footstep speed, bounded render yaw and paused pose passed');
