@@ -1,0 +1,43 @@
+name: One-shot actual Act One cinematic art comparison
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+concurrency:
+  group: roc-film-art-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  actual-cinematic:
+    if: github.head_ref == 'dot/act-one-film-visuals'
+    runs-on: ubuntu-latest
+    timeout-minutes: 23
+    strategy:
+      fail-fast: false
+      matrix:
+        quality: [low, auto]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v4
+        with:
+          ref: 1ad0b970115cb7ec81851caa1cb42af145af62d5
+          path: work/live
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Stage pinned actual published game and comparison modules
+        run: |
+          python -m pip install playwright pillow
+          if ! command -v google-chrome && ! command -v chromium; then python -m playwright install chromium; fi
+          python qa/stage_published_runtime.py
+          python qa/stage_film_visuals_review.py
+      - run: python qa/check_act_one_film.py work/main-fixture qa-act-one-film-${{ matrix.quality }} ${{ matrix.quality }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: act-one-film-review-${{ matrix.quality }}
+          path: qa-act-one-film-${{ matrix.quality }}
+          retention-days: 1
+          if-no-files-found: ignore

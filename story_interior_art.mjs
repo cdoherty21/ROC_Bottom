@@ -15,7 +15,7 @@ const PALETTE={
   darkwood:[0x593b29,.74],walnut:[0x77513a,.71],pine:[0xb48d60,.79],steel:[0x9da6ac,.39,.63],
   chrome:[0xb7c3c9,.27,.82],black:[0x252b2d,.81],gold:[0xb29861,.37,.58],rug:[0x806457,.96],
   fabric:[0x697c78,.94],cushion:[0xa89377,.95],felt:[0x245b49,.96],leather:[0x694c42,.72],redvelvet:[0x742936,.93],
-  carpet:[0x67434d,.96],cardboard:[0xad8955,.93],paper:[0xe6decb,.93],glass:[0xa5b8bc,.32,.05],darkglass:[0x394c55,.4,.1],
+  carpet:[0x67434d,.96],cardboard:[0xad8955,.93],paper:[0xe6decb,.93],glass:[0xa5b8bc,.32,.05],windowGlass:[0xc9d7d9,.44,0,0x9eadae],darkglass:[0x394c55,.4,.1],
   appliance:[0xc4c7c6,.38,.45],rubber:[0x363736,.97],green:[0x5c7352,.94],ceramic:[0xe0d6c5,.56],
   workRed:[0xb04632,.60,.25],safetyYellow:[0xcba438,.71],saltBag:[0xc9c3b3,.95],pegboard:[0x827b67,.95],
   light:[0xffe7bf,.38,0,0xffeac5],coollight:[0xe2f3ff,.38,0,0xcfeaff]
@@ -46,7 +46,7 @@ function surfaceTexture(T,name){
     for(let k=0;k<10;k++){const x=rand()*N,y=rand()*N,r=13+rand()*48;
       const g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,'rgba(89,65,47,'+(name==='warehouse'?.075:rand()*.035)+')');g.addColorStop(1,'rgba(89,65,47,0)');ctx.fillStyle=g;ctx.fillRect(x-r,y-r,r*2,r*2);}
   }
-  if(name==='oak'||name==='wornwood'){
+  if(name==='oak'||name==='wornwood'||['walnut','pine','darkwood'].includes(name)){
     for(let i=0;i<7;i++){
       const y=i*N/7,h=N/7-1,shift=(rand()-.5)*25;
       ctx.fillStyle=tone(shift);ctx.fillRect(0,y,N,h);
@@ -78,6 +78,10 @@ function surfaceTexture(T,name){
       ctx.strokeStyle='rgba(166,127,79,.43)';ctx.beginPath();ctx.moveTo(x-4,y);ctx.lineTo(x,y-4);ctx.lineTo(x+4,y);ctx.lineTo(x,y+4);ctx.closePath();ctx.stroke();
       ctx.strokeStyle=tone(15);
     }
+  } else if(['fabric','cushion','felt','redvelvet','leather'].includes(name)){
+    // Fine textile weave, intentionally shallow: not coarse procedural noise.
+    for(let row=0;row<N;row+=2){ctx.fillStyle=tone((row%4?1:-1)*5);ctx.fillRect(0,row,N,1);}
+    for(let col=0;col<N;col+=3){ctx.fillStyle='rgba(230,220,206,.07)';ctx.fillRect(col,0,1,N);}
   } else if(name==='concrete'){
     for(let k=0;k<22;k++){const x=rand()*N,y=rand()*N,r=5+rand()*27;
       let g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,'rgba(66,56,47,'+(rand()*.11)+')');g.addColorStop(1,'rgba(66,56,47,0)');ctx.fillStyle=g;ctx.fillRect(x-r,y-r,r*2,r*2);}
@@ -97,7 +101,7 @@ export function createStoryInteriorArt(T,layout){
   const themeKey=keyFor(layout),theme=THEMES[themeKey],materials=new Map(),textures=new Map(),batches=new Map();
   const cube=new T.BoxGeometry(1,1,1),cyl=new T.CylinderGeometry(1,1,1,16),sphere=new T.SphereGeometry(1,12,7),shadowPlane=new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),disc=new T.CylinderGeometry(1,1,1,24).rotateX(Math.PI/2);
   const missionItems=new Map();group.userData.missionItems=missionItems;let activeItem=null;
-  const tiled=new Set(['oak','wornwood','concrete','tile','block','carpet','cream','warehouse','sage','rug']);
+  const tiled=new Set(['oak','wornwood','concrete','tile','block','carpet','cream','warehouse','sage','rug','walnut','pine','darkwood','fabric','cushion','felt','redvelvet','leather']);
   function mat(name){
     if(name==='shadow'){
       if(!materials.has(name)){
@@ -111,8 +115,8 @@ export function createStoryInteriorArt(T,layout){
     name=PALETTE[name]?name:'walnut';
     if(!materials.has(name)){
       const p=PALETTE[name],params={color:p[0],roughness:p[1],metalness:p[2]??0};
-      if(tiled.has(name)){const map=surfaceTexture(T,name);if(map){params.map=map;params.color=0xffffff;textures.set(name,map);}}
-      if(p[3]){params.emissive=p[3];params.emissiveIntensity=.62;}
+      if(tiled.has(name)){const map=surfaceTexture(T,name);if(map){params.map=map;params.color=0xffffff;textures.set(name,map);params.bumpMap=map;params.bumpScale=name==='block'||name==='concrete'?.009:name==='oak'||name==='wornwood'?.004:.0016;}}
+      if(p[3]){params.emissive=p[3];params.emissiveIntensity=name==='windowGlass'?.24:.62;}
       materials.set(name,new T.MeshStandardMaterial(params));
     }
     return materials.get(name);
@@ -185,10 +189,20 @@ export function createStoryInteriorArt(T,layout){
       const winW=Math.min(1.25,span/n*.82),winH=Math.min(1.14,r.h*.45),ww=long?winW:r.w+.018,dd=long?r.d+.018:winW,cy=y+.79+winH/2;
       for(let k=0;k<n;k++){const offset=((k+.5)/n-.5)*span,cx=x+(long?offset:0),cz=z+(long?0:offset);
         box(cx,cy,cz,ww,winH,dd,'white');
-        box(cx,cy,cz,long?winW-.11:r.w+.024,winH-.11,long?r.d+.024:winW-.11,'glass');
+        box(cx,cy,cz,long?winW-.11:r.w+.024,winH-.11,long?r.d+.024:winW-.11,'windowGlass');
         box(cx,cy,cz,long?.038:r.w+.031,winH,long?r.d+.031:.038,'white');
         box(cx,cy,cz,ww,.038,dd+.006,'white');
         box(cx,cy-winH/2,cz,ww+.018,.05,dd+.025,'white');
+        if(themeKey==='home'){
+          // Thin interior fabric treatment at the sides of each framed window.
+          // Existing solid envelope remains authoritative.
+          const inward=long?(z<layout.depth/2?1:-1):(x<layout.width/2?1:-1);
+          for(const side of [-1,1])for(let fold=0;fold<3;fold++){
+            const off=side*(winW*.5-.03-fold*.055);
+            const fx=long?cx+off:cx+inward*(r.w*.5+.028),fz=long?cz+inward*(r.d*.5+.028):cz+off;
+            box(fx,cy,fz,long?.052:.026,winH+.10,long?.026:.052,'fabric');
+          }
+        }
       }
     }
     if(r.h>1.25){
@@ -372,7 +386,7 @@ export function createStoryInteriorArt(T,layout){
   // Concealed room lighting and modeled fixtures: bounded light count on Low.
   // Lamps are placed well above the playable capsule, with no new obstructions.
   const roomFloors=useFloors.filter(rect);
-  const ambient=new T.HemisphereLight(theme.fill,0xb69e83,themeKey==='casino'?1.55:1.4);ambient.name='room-diffuse';group.add(ambient);
+  const ambient=new T.HemisphereLight(theme.fill,0x8e8172,themeKey==='warehouse'?1.25:themeKey==='casino'?.95:themeKey==='basement'?.86:.96);ambient.name='room-diffuse';group.add(ambient);
   const maxLights=themeKey==='warehouse'?5:4;
   let lamps=0;
   for(const r of roomFloors){
@@ -383,8 +397,11 @@ export function createStoryInteriorArt(T,layout){
       const cols=run===1?1:Math.min(3,Math.ceil(Math.sqrt(run*r.w/r.d))),rows=Math.ceil(run/cols);
       const x=r.x+(cols===1?0:((i%cols+.5)/cols-.5)*r.w*.78),z=r.z+(rows===1?0:((Math.floor(i/cols)+.5)/rows-.5)*r.d*.78);
       const height=y+h-.19;
-      const light=new T.PointLight(theme.light,themeKey==='warehouse'?25:themeKey==='casino'?44:17,Math.max(8,h*3.6),2);
-      light.position.set(x,height,z);light.castShadow=false;group.add(light);lamps++;
+      const home=themeKey==='home',light=new T.PointLight(home?0xffefd7:theme.light,themeKey==='warehouse'?25:themeKey==='casino'?42:themeKey==='basement'?18:home?25:19,Math.max(8,h*3.6),2);
+      // The home windows are on the outer walls; keep the luminous practical
+      // centered but the day's dominant illumination off-axis at window height.
+      const lightX=home?Math.max(.55,r.x-r.w*.34):x;
+      light.position.set(lightX,home?y+Math.min(2.1,h-.38):height,z);light.castShadow=false;group.add(light);lamps++;
       if(themeKey==='warehouse'){
         box(x,height+.11,z,1.5,.12,.40,'steel');box(x,height+.039,z,1.36,.027,.31,'coollight');
       }else if(themeKey==='casino'){
