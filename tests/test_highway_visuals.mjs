@@ -40,7 +40,7 @@ assert(sourcePlan.rumble.length>0&&sourcePlan.wear.some(x=>x.kind==='salt'));
 // Load the actual render module with its normal bundled Three.js; only canvas
 // raster APIs are emulated here. Real browser shader/visual QA is separate.
 const modulePath=new URL('../highway_visuals3d.js',import.meta.url);
-const js=fs.readFileSync(modulePath,'utf8').replace(/from '([^']+)'/g,(full,p)=>p.startsWith('/')?"from '"+new URL('..'+p,import.meta.url).href+"'":full);
+const js=fs.readFileSync(modulePath,'utf8').replace("import {FX} from '/facade_fx.js';",'const FX={skyHorizon:new THREE.Color()};').replace(/from '([^']+)'/g,(full,p)=>p.startsWith('/')?"from '"+new URL('..'+p,import.meta.url).href+"'":full);
 const g=new Proxy({measureText:t=>({width:t.length*20})},{get:(o,k)=>k in o?o[k]:()=>{},set:(o,k,v)=>(o[k]=v,true)});
 globalThis.document={createElement:()=>({width:0,height:0,getContext:()=>g})};
 const {buildHighwayVisuals}=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'));
@@ -48,9 +48,9 @@ const render=buildHighwayVisuals({features:d.features,bounds:d.bounds,onRoad:sou
 assert(render.group.children.length>=4);
 const optical=render.group.children.filter(o=>o.renderOrder===-4&&o.material.transparent);assert.equal(optical.length,2);
 assert(sourcePlan.markings.some(x=>x.kind==='yellow'));assert(sourcePlan.markings.some(x=>x.kind==='white'));
-assert(sourcePlan.markings.length<=HIGHWAY_VISUAL_LIMITS.low.markings);assert(render.group.children.filter(o=>o.renderOrder===-4&&!o.material.transparent).length===1);
+assert(sourcePlan.markings.length<=HIGHWAY_VISUAL_LIMITS.low.markings);assert(render.group.children.filter(o=>o.renderOrder===-2&&o.material.transparent).length===1);
 assert(optical.every(o=>o.material.transparent&&!o.material.depthWrite&&!o.castShadow&&o.geometry.getAttribute('position').count>0));
-assert(render.group.children.filter(o=>o.isInstancedMesh).length<=2,'members and footings batched');
+assert(render.group.children.filter(o=>o.isInstancedMesh).length<=5,'members, footings, lenses and route plates batched');
 assert(render.disposables.every(x=>typeof x.dispose==='function'));
 render.group.traverse(o=>{if(o.isInstancedMesh)o.dispose()});for(const x of render.disposables)x.dispose();
 delete globalThis.document;

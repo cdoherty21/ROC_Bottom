@@ -9,6 +9,7 @@ import {spanProjection, reachableDeck, bridgeNormal, densifyBridge as densify, B
 import {bridgeVisualJoints} from '/highway_visual_core.mjs';
 import * as THREE from '/vendor/three.module.min.js';
 import {FX} from '/facade_fx.js';
+import {skyFill} from '/highway_visuals3d.js';
 import {waterAudio,soundCue} from '/sfx.js';
 
 import {calmUnderBridges} from '/river_levels.mjs';
@@ -240,14 +241,15 @@ const underArches = (x, y) => { const dx = x + 1140.27, dy = y + 170.27, u = dx 
 const onAqueduct = (x, y) => x > -1182 && x < -1026 && y > 196 && y < 233;
 class Members { // instanced boxes between two points
   constructor() { this.list = []; }
-  add(a, b, w, h = w) { this.list.push([a, b, w, h]); }
+  add(a, b, w, h = w, along = null) { this.list.push([a, b, w, h, along]); } // w across, h upright; for a pier: w along the bridge (direction `along`), h across it
   mesh(material) {
     if (!this.list.length) return null;
     const m = new THREE.InstancedMesh(unitBox, material, this.list.length), M = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
     const A = new THREE.Vector3(), B = new THREE.Vector3(), D = new THREE.Vector3(), S = new THREE.Vector3();
-    this.list.forEach(([a, b, w, h], i) => {
+    const X = new THREE.Vector3(), Z = new THREE.Vector3(), N = new THREE.Matrix4();
+    this.list.forEach(([a, b, w, h, along], i) => {
       A.set(...a); B.set(...b); D.subVectors(B, A); const L = D.length() || .01;
-      q.setFromUnitVectors(up, D.multiplyScalar(1 / L)); S.set(w, L, h);
+      D.multiplyScalar(1 / L); if (along) { X.set(along[0], 0, -along[1]).normalize(); D.copy(up); q.setFromRotationMatrix(N.makeBasis(X, D, Z.crossVectors(X, D))); } else if (Math.abs(D.y) < .96 && w !== h) { X.crossVectors(up, D).normalize(); q.setFromRotationMatrix(N.makeBasis(X, D, Z.crossVectors(X, D))); } else q.setFromUnitVectors(up, D); S.set(w, L, h);
       M.compose(A.clone().add(B).multiplyScalar(.5), q, S); m.setMatrixAt(i, M);
     });
     m.castShadow = m.receiveShadow = true; m.computeBoundingSphere();
@@ -257,6 +259,8 @@ class Members { // instanced boxes between two points
 
 const ROAD_JOINT = new THREE.MeshStandardMaterial({color:0x393937,roughness:.88,metalness:.06,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
 const JOINT_EDGE = new THREE.MeshStandardMaterial({color:0x8b877b,roughness:.88,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+const GIRDER = skyFill(new THREE.MeshStandardMaterial({color: 0x6a7068, roughness: .7, metalness: .1}), .22); // grey-green bridge paint, dulled
+const YELLOW_PAINT = new THREE.MeshStandardMaterial({color: 0xd9a92f, roughness: .7, polygonOffset: true, polygonOffsetFactor: -2, side: THREE.DoubleSide});
 const LINE_PAINT = new THREE.MeshStandardMaterial({color: 0xe8e6df, roughness: .6, polygonOffset: true, polygonOffsetFactor: -2, side: THREE.DoubleSide});
 export function buildBridges(hydro, chunkBox, deckMaterials) {
   const group = new THREE.Group(); group.name = 'bridges';
@@ -266,13 +270,16 @@ export function buildBridges(hydro, chunkBox, deckMaterials) {
     const steel = mat(look.steel || (b.kind === 'rail' ? '#5b5047' : '#8d8a83'), .55, look.steel ? .45 : 0);
     const railMat = mat(look.rail || (path ? '#2d3033' : '#a19d95'), .5, look.rail ? .5 : 0);
     const deckTop = double(look.top ? mat(look.top, .8) : skyway ? mat('#8f8d83',.76) : path ? deckMaterials.walk : b.kind === 'rail' ? mat('#4d4842', .95) : deckMaterials.road);
-    const slab = mat(look.deck || '#9d988e', .85);
+    const slab = mat(look.deck || '#9d988e', .85); if (!slab.userData.fill) { slab.userData.fill = true; skyFill(slab, .28); }
     // One profile per bridge: the one collision uses (registerBridges), so every chunk draws the same deck.
     const pts = densify(spans.get(b.id)?.pts || b.points, 3), top = [], sides = [], lines = [], windows=[], metal=[], roof=[], joints=[], jointEdges=[];
     const posts = new Members(), rails = new Members(), truss = new Members(), bents = new Members();
-    const thick = path || skyway ? .45 : .9;
+    // A road on steel girders: a 23 cm slab on I-beams 2.4 m apart, about a metre deep (typical for the expressway bridges here; sizes are estimates).
+    const girders = b.kind === 'road' && b.style === 'beam' && !look.bare && !look.steel && w > 6 && !b.points.some(p => underArches(p[0], p[1])) && !b.points.some(p => onAqueduct(p[0], p[1])), beams = new Members(), caps = new Members();
+    const thick = path || skyway ? .45 : girders ? .34 : .9, wayTags = deckMaterials.tags?.(b.id.split('#')[0].split('+')[0]) || {}, oneway = ['yes', '-1'].includes(wayTags.oneway), express = /^(motorway|trunk)/.test(wayTags.highway || '');
     // Interstate 490 is one way on each deck: dashed lane lines, 3 m long every 12 m.
-    const lanes = b.kind === 'road' && w > 10 && (b.name === 'Eastern Expressway' || b.points.some(p => underArches(p[0], p[1]))) ? Math.round((w - 1.6) / 3.8) : 0;
+    const lanes = b.kind === 'road' && w > 10 && (b.name === 'Eastern Expressway' || b.points.some(p => underArches(p[0], p[1]))) ? Math.round((w - 1.6) / 3.8) : b.kind === 'road' && oneway ? Math.max(1, Math.min(6, Number(wayTags.lanes) || Math.round((w - 3.6) / 3.3))) : 0;
+    const laneW = lanes ? Math.min(3.7, (w - 1.6) / lanes) : 0, edgeO = lanes && express ? Math.min(half - .4, lanes * laneW / 2 + (lanes === 1 ? .4 : 0)) : half - .46, yellow = [];
     for (let i = 1; i < pts.length; i++) {
       const [ax, ay, az] = pts[i - 1], [bx, by, bz] = pts[i];
       if (!owns((ax + bx) / 2, (ay + by) / 2)) continue;
@@ -299,15 +306,16 @@ export function buildBridges(hydro, chunkBox, deckMaterials) {
 
       const merged = sgn => (b.kind === 'road' || path) && [.15, .85].every(t => { const x = ax + (bx - ax) * t + nx * (half - .3) * sgn, y = ay + (by - ay) * t + ny * (half - .3) * sgn; return insideOtherDeck(spans.get(b.id), spanIndex.around(x, y), x, y, az + (bz - az) * t); });
       if (lanes > 1 && Math.floor((pts[i - 1][3] + .01) / 3) % 4 === 0) for (let k = 1; k < lanes; k++) {
-        const o = -half + .8 + (w - 1.6) * k / lanes; lines.push([edge(pts[i-1],na,o+.06,.025),edge(pts[i-1],na,o-.06,.025),edge(pts[i],nb,o-.06,.025),edge(pts[i],nb,o+.06,.025)]);
+        const o = -lanes * laneW / 2 + laneW * k; lines.push([edge(pts[i-1],na,o+.06,.025),edge(pts[i-1],na,o-.06,.025),edge(pts[i],nb,o-.06,.025),edge(pts[i],nb,o+.06,.025)]);
       }
       if (b.kind === 'road' && w > 6) { // painted edge lines, 0.12 m wide, 0.4 m in from each parapet
         for (const sgn of [1, -1]) {
           if (merged(sgn)) continue;
           const lift = .025;
-          lines.push([edge(pts[i-1],na,(half-.4)*sgn,lift),edge(pts[i-1],na,(half-.52)*sgn,lift),edge(pts[i],nb,(half-.52)*sgn,lift),edge(pts[i],nb,(half-.4)*sgn,lift)]);
+          (express && oneway && sgn > 0 !== (wayTags.oneway === '-1') ? yellow : lines).push([edge(pts[i-1],na,(edgeO+.075)*sgn,lift),edge(pts[i-1],na,(edgeO-.075)*sgn,lift),edge(pts[i],nb,(edgeO-.075)*sgn,lift),edge(pts[i],nb,(edgeO+.075)*sgn,lift)].map((q,j,a)=>sgn>0?q:a[[1,0,3,2][j]]));
         }
       }
+      if (girders) { const n = Math.max(2, Math.round((w - 1.4) / 2.4) + 1); for (let k = 0; k < n; k++) { const o = -half + .7 + (w - 1.4) * k / (n - 1), P = dz => edge(pts[i - 1], na, o, dz), Q = dz => edge(pts[i], nb, o, dz); beams.add(P(-thick - .5), Q(-thick - .5), .05, .96); beams.add(P(-thick - .99), Q(-thick - .99), .36, .05); } }
       for (const sgn of [1, -1]) {
         sides.push([c(ax, ay, az, sgn), c(bx, by, bz, sgn), c(bx, by, bz, sgn, -thick), c(ax, ay, az, sgn, -thick)]);
         const r = half - .08;
@@ -359,7 +367,7 @@ export function buildBridges(hydro, chunkBox, deckMaterials) {
       if (!owns(px, py) || underArches(px, py) || onAqueduct(px, py)) continue;
       const at = pts.reduce((best, p) => Math.abs(p[3] - s) < Math.abs(best[3] - s) ? p : best, pts[0]);
       const i = Math.max(1, pts.indexOf(at)), [ax, ay] = pts[i - 1], [bx, by] = pts[i], L = Math.hypot(bx - ax, by - ay) || 1;
-      const tx = (bx - ax) / L, ty = (by - ay) / L, nx = -ty, ny = tx, deck = at[2] - thick - (b.style === 'truss_trestle' ? 3.6 : 0);
+      const tx = (bx - ax) / L, ty = (by - ay) / L, nx = -ty, ny = tx, deck = at[2] - thick - (b.style === 'truss_trestle' ? 3.6 : girders ? 1.02 : 0);
       if (b.style === 'truss_trestle' || b.style === 'trestle') {
         const spread = (deck - ground) / 7, legs = [];
         for (const sn of [1, -1]) for (const st of [1, -1]) {
@@ -375,7 +383,7 @@ export function buildBridges(hydro, chunkBox, deckMaterials) {
             bents.add(V(...lerp(legs[a], f), z), V(...lerp(legs[c], f2), Math.max(ground, z - 6)), .12);
           }
         }
-      } else bents.add(V(px, py, ground - 1), V(px, py, deck), Math.min(2.2, w * .25), Math.min(3, w * .6));
+      } else { bents.add(V(px, py, ground - 1), V(px, py, deck), girders ? 1.15 : Math.min(2.2, w * .25), Math.min(3, w * .6), [tx, ty]); if (girders) caps.add(V(px - nx * (half - .55), py - ny * (half - .55), deck - .5), V(px + nx * (half - .55), py + ny * (half - .55), deck - .5), 1.25, 1.0); } // hammerhead pier: one stem, a cap under every girder
     }
     const quads = (list, material, flip) => {
       if (!list.length) return;
@@ -385,7 +393,7 @@ export function buildBridges(hydro, chunkBox, deckMaterials) {
       g.computeVertexNormals(); const m = new THREE.Mesh(g, material); m.castShadow = m.receiveShadow = true; group.add(m);
       return m;
     };
-    quads(lines, LINE_PAINT, false);
+    quads(lines, LINE_PAINT, false); quads(yellow, YELLOW_PAINT, false);
     for(const [list,material] of [[joints,ROAD_JOINT],[jointEdges,JOINT_EDGE]]){const m=quads(list,material,false);if(m)m.castShadow=false;}
     if(skyway){
       const panel=mat(look.variant==='sibley'?'#b7aea0':'#b8c1c3',.56,.25);
@@ -394,7 +402,7 @@ export function buildBridges(hydro, chunkBox, deckMaterials) {
     }
     quads(top, deckTop, false); quads(top.map(([a, b, c, d]) => [a, b, c, d].map(q => [q[0], q[1] - thick, q[2]])), slab, true);
     const sm = quads(sides, slab, false); if (sm) sm.material = slab;
-    for (const [mem, m] of [[posts, skyway ? mat('#6d7476',.42,.4) : railMat], [rails, skyway||path||look.rail ? railMat : slab], [truss, steel], [bents, b.style === 'beam' ? slab : steel]]) { const x = mem.mesh(m); if (x) group.add(x); }
+    for (const [mem, m] of [[posts, skyway ? mat('#6d7476',.42,.4) : railMat], [rails, skyway||path||look.rail ? railMat : slab], [truss, steel], [bents, b.style === 'beam' ? slab : steel], [beams, GIRDER], [caps, slab]]) { const x = mem.mesh(m); if (x) group.add(x); }
   }
   return group.children.length ? group : null;
 }

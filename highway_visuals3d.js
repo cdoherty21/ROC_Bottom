@@ -1,17 +1,22 @@
 // Visual-only interstate dressing. Two batched surface draws per chunk and a
 // modest number of tagged representative signs. No physics or routing hooks.
 import * as THREE from '/vendor/three.module.min.js';
-import {planHighwayVisuals} from '/highway_visual_core.mjs';
-let wearMat,rumbleMat,paintMat,steelMat,concreteMat;
-const palette={salt:new THREE.Color('#a49d89'),wheel:new THREE.Color('#494743'),seam:new THREE.Color('#292a28'),patch:new THREE.Color('#3b3b39'),yellow:new THREE.Color('#dfb746'),white:new THREE.Color('#f0eee7')};
+import {FX} from '/facade_fx.js';
+// Shaded sides of concrete and steel take their light from the whole sky; without this they came out nearly black. The sky colour follows weather and hour.
+export function skyFill(m,k=.34){const prev=m.onBeforeCompile,key=m.customProgramCacheKey.bind(m);m.onBeforeCompile=function(s,r){prev.call(this,s,r);s.uniforms.sfSky={value:FX.skyHorizon};s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 sfSky;').replace('#include <opaque_fragment>',`outgoingLight+=diffuseColor.rgb*sfSky*${k.toFixed(3)}*(.55+.45*dot(normal,normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz)));\n#include <opaque_fragment>`);};m.customProgramCacheKey=()=>key()+'|sky'+k;return m;}
+import {planHighwayVisuals,routeShield} from '/highway_visual_core.mjs';
+let lensMat,wearMat,rumbleMat,paintMat,steelMat,concreteMat;
+const palette=Object.fromEntries(Object.entries({salt:'#b9b4a6',wheel:'#3a3835',seam:'#17171a',patch:'#2c2c2d',pale:'#77746c',slab:'#a39d90',yellow:'#d9a92f',white:'#dddbd2',gore:'#c9c7be',grate:'#333434'}).map(([k,v])=>[k,new THREE.Color(v)]));
+// The game's setting for estimated wear hides all generated marks at once.
+export function showHighwayWear(on){materials();wearMat.visible=!!on;}
 function texture(kind){
  const width=32,height=16,data=new Uint8Array(width*height*4);
  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
   const i=(y*width+x)*4,edge=Math.sin(Math.PI*y/(height-1))**.66;
   if(kind==='wear'){data[i]=data[i+1]=data[i+2]=255;data[i+3]=Math.round(255*edge*(.75+.25*Math.sin(x*.41)**2));}
   else if(kind==='rumble'){
-   const groove=x>10&&x<22,lip=x===10||x===22,c=groove?63:lip?137:102;
-   data[i]=c;data[i+1]=c-2;data[i+2]=c-5;data[i+3]=Math.round(255*edge*(groove?.68:lip?.36:.06));
+   const groove=x>10&&x<22,lip=x===10||x===22,c=groove?38:lip?150:96;
+   data[i]=c;data[i+1]=c-2;data[i+2]=c-5;data[i+3]=Math.round(255*edge*(groove?.9:lip?.5:.05));
   }else{
    // Representative concrete staining, repeating macro/pore texture.
    const stain=.965+.014*Math.sin(x*.41)+.01*Math.cos(x*.96+y*.1)+.011*Math.cos(y*.59+x*.14);
@@ -20,6 +25,7 @@ function texture(kind){
  }
  const t=new THREE.DataTexture(data,width,height);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=THREE.RepeatWrapping;t.wrapT=kind==='barrier'?THREE.RepeatWrapping:THREE.ClampToEdgeWrapping;t.generateMipmaps=true;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.needsUpdate=true;return t;
 }
+const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 export function weatherHighwayBarrier(material){
  // Existing barrier UVs span each section; apply subtle visual-only mottling
  // without changing its geometry, collider or the measured road material.
@@ -28,9 +34,18 @@ export function weatherHighwayBarrier(material){
 function materials(){
  wearMat??=new THREE.MeshStandardMaterial({color:0xffffff,map:texture('wear'),vertexColors:true,transparent:true,depthWrite:false,roughness:.97,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
  rumbleMat??=new THREE.MeshStandardMaterial({map:texture('rumble'),color:0xffffff,transparent:true,depthWrite:false,roughness:.92,opacity:.7,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
- paintMat??=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.88,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});
- steelMat??=new THREE.MeshStandardMaterial({color:0x929697,roughness:.52,metalness:.55});
- concreteMat??=new THREE.MeshStandardMaterial({color:0xaea79a,roughness:.88});
+ if(!paintMat){paintMat=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,transparent:true,depthWrite:false,roughness:.8,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});paintMat.userData.clean=true;
+  // Thermoplastic wears off the high stones first: small chips, longer bare spots where ploughs and wheels cross. The amount is typical, the places are generated.
+  paintMat.onBeforeCompile=s=>{s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vHw;').replace('#include <begin_vertex>','#include <begin_vertex>\nvHw=position;');
+   s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
+    varying vec3 vHw; float hwH(vec2 p){vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+    float hwN(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hwH(i),hwH(i+vec2(1.,0.)),f.x),mix(hwH(i+vec2(0.,1.)),hwH(i+1.),f.x),f.y);}`)
+    .replace('#include <color_fragment>',`#include <color_fragment>
+    {float away=smoothstep(.004,.05,fwidth(vHw.x)+fwidth(vHw.z)),chip=hwN(vHw.xz*46.)*.62+hwN(vHw.xz*17.)*.38,zone=hwN(vHw.xz*.42);
+     if(away<.9&&chip<.27+.20*zone)discard; diffuseColor.rgb*=mix(.80+.28*hwN(vHw.xz*7.),.84,away)*(.84+.22*zone);}`);};
+  paintMat.customProgramCacheKey=()=>'roc-highway-paint-2';}
+ if(!steelMat){steelMat=new THREE.MeshStandardMaterial({color:0xa4a8a8,roughness:.58,metalness:.12});steelMat.userData.clean=true;skyFill(steelMat);} if(!lensMat){lensMat=new THREE.MeshStandardMaterial({color:0xe9ecec,roughness:.3});lensMat.userData.clean=true;}
+ concreteMat??=skyFill(new THREE.MeshStandardMaterial({color:0xaea79a,roughness:.88}));
 }
 function surface(records,ground,rumble,paint=false){
  const positions=[],uvs=[],colors=[];
@@ -51,53 +66,77 @@ function shield(g,label,x,y,w,h){
  else {g.fillStyle='#252622';fit(g,label.system==='NY'?'NEW YORK':'US',w*.5,h*.23,w*.84,h*.14,700);}
  g.fillStyle=interstate?'#fff':'#141513';fit(g,label.number,w*.5,h*.65,w*.85,h*.51,700);g.restore();
 }
-function panelTexture(sign){
- const c=document.createElement('canvas');c.width=sign.kind==='route'?256:512;c.height=256;const g=c.getContext('2d'),W=c.width,H=c.height;
- g.fillStyle='#154e38';g.fillRect(0,0,W,H);g.strokeStyle='#eef0e8';g.lineWidth=4;g.strokeRect(6,6,W-12,H-12);g.fillStyle='#f1f1e9';g.textAlign='center';g.textBaseline='middle';
- if(sign.kind==='route'){
-  const {label}=sign;shield(g,label,44,27,168,label.direction?165:201);
-  if(label.direction){g.fillStyle='#f1f1e9';fit(g,label.direction,W/2,H-29,W-22,34);}
- }else{
-  const {label}=sign;g.fillStyle='#e9eee5';g.fillRect(W-144,11,130,45);g.fillStyle='#174834';fit(g,'EXIT '+label.exit,W-79,33,123,26);
-  let y=66;g.fillStyle='#eff4eb';const refs=label.refs.join('  ·  ');
-  if(refs){fit(g,refs,W/2,y,W-35,43);y+=48;}
-  for(const n of label.names){fit(g,n,W/2,y,W-38,label.names.length>1?39:48);y+=48;}
-  // The OSM destination tags do not specify the exact depicted lane arrow.
-  // Leave it blank rather than manufacture a real-world lane instruction.
- }
- const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t;
+const SIGN_FONT="'Overpass','Highway Gothic','Interstate','Roadgeek 2005 Series D','Arial Narrow',Arial,sans-serif";
+const routeTexture=new Map();
+function plate(c){const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t;}
+function confirmTexture(label){
+ const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d'),W=256,H=256;
+ g.fillStyle='#0b5a3c';g.fillRect(0,0,W,H);g.strokeStyle='#eef0e8';g.lineWidth=4;g.strokeRect(6,6,W-12,H-12);g.fillStyle='#f1f1e9';g.textAlign='center';g.textBaseline='middle';
+ shield(g,label,44,27,168,label.direction?165:201);if(label.direction){g.fillStyle='#f1f1e9';fit(g,label.direction,W/2,H-29,W-22,34);}return plate(c);
+}
+// Small green route plates as on New York roads; the county and distance lines of the real ones are left out because the map does not record them.
+function markerTexture(text){
+ if(!routeTexture.has(text)){const c=document.createElement('canvas');c.width=64;c.height=160;const g=c.getContext('2d');g.fillStyle='#0b5a3c';g.fillRect(0,0,64,160);g.strokeStyle='#eee';g.lineWidth=3;g.strokeRect(3,3,58,154);g.fillStyle='#f4f4ee';g.textAlign='center';g.textBaseline='middle';[...text].forEach((d,i)=>fit(g,d,32,32+i*48,50,46));const m=new THREE.MeshStandardMaterial({map:plate(c),roughness:.55});m.userData.clean=true;routeTexture.set(text,m);}
+ return routeTexture.get(text);
+}
+// One overhead panel, sized by its own text like the real ones: 64 px to the metre. Route shields and direction, places, lane arrows, yellow EXIT ONLY strip.
+export function panelLayout(p,measure=(s,px)=>s.length*px*.56){
+ const shields=p.refs.map(routeShield).filter(Boolean).slice(0,2),plain=p.refs.filter(r=>!routeShield(r)&&r!=='IL').slice(0,1);if(p.refs.includes('IL'))plain.unshift('Inner Loop');
+ const names=[...plain,...p.names].slice(0,3),top=shields.length?58:0,rows=names.length*36,foot=p.only?40:p.arrow==='down'||p.arrow==='exit'?38:0;
+ const wShield=shields.reduce((s,r)=>s+62+(r.direction?measure(r.direction,26)+14:0),0),wide=Math.max(wShield,...names.map(n=>measure(n,31)),p.only?190:0,130)+44;
+ return {shields,names,w:Math.min(480,Math.ceil(wide)),h:22+top+rows+foot+(p.only?4:0),top,foot};
+}
+function panelTexture(p){
+ const probe=document.createElement('canvas').getContext('2d'),measure=(s,px)=>{probe.font='600 '+px+'px '+SIGN_FONT;return probe.measureText(s).width;},L=panelLayout(p,measure),k=2,tab=p.exit?34:0,c=document.createElement('canvas');c.width=L.w*k;c.height=(L.h+tab)*k;
+ const g=c.getContext('2d');g.scale(k,k);g.clearRect(0,0,L.w,L.h+tab);g.textAlign='center';g.textBaseline='middle';
+ const box=(x,y,w,h,r,fill,line)=>{g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath();g.fillStyle=fill;g.fill();if(line){g.strokeStyle=line;g.lineWidth=2.4;g.stroke();}};
+ if(p.exit)box(L.w-118,1,116,tab+4,6,'#0b5a3c','#f2f2ea');
+ box(0,tab,L.w,L.h,9,'#0b5a3c');box(3.5,tab+3.5,L.w-7,L.h-7,7,'#0b5a3c','#f2f2ea');
+ if(p.exit){g.fillStyle='#f4f4ee';fit(g,'EXIT '+p.exit,L.w-60,19,100,23,600);}
+ let y=tab+12;if(L.shields.length){let x=L.w/2-L.shields.reduce((s,r)=>s+62+(r.direction?measure(r.direction,26)+14:0),0)/2+4;for(const r of L.shields){shield(g,r,x,y+1,52,50);x+=58;if(r.direction){g.textAlign='left';g.fillStyle='#f4f4ee';fit(g,r.direction,x,y+28,260,26,600);x+=measure(r.direction,26)+14;g.textAlign='center';}x+=4;}y+=L.top;}
+ g.fillStyle='#f4f4ee';for(const n of L.names){fit(g,n,L.w/2,y+18,L.w-26,31,600);y+=36;}
+ const arrow=(x,y2,a,col,s=1)=>{g.save();g.translate(x,y2);g.rotate(a);g.scale(s,s);g.fillStyle=col;g.beginPath();g.moveTo(-3.6,-14);g.lineTo(3.6,-14);g.lineTo(3.6,2);g.lineTo(11,2);g.lineTo(0,15);g.lineTo(-11,2);g.lineTo(-3.6,2);g.closePath();g.fill();g.restore();};
+ const fy=tab+L.h-9-L.foot/2;
+ if(p.only){box(7,tab+L.h-46,L.w-14,39,4,'#f0b51c');g.fillStyle='#111';fit(g,'EXIT',L.w/2-52,fy-3,66,25,700);fit(g,'ONLY',L.w/2+54,fy-3,66,25,700);arrow(L.w/2,fy-3,-2.45,'#111',.95);}
+ else if(p.arrow==='down')for(let i=0;i<(p.lanes||1);i++)arrow(L.w*(i+.5)/(p.lanes||1),fy,0,'#f4f4ee');else if(p.arrow==='exit')arrow(L.w-34,fy,-2.45,'#f4f4ee');
+ return {tex:plate(c),w:L.w/64*1.25,h:(L.h+tab)/64*1.25};
 }
 export function buildHighwayVisuals({features,bounds,onRoad,safeSupport,ground,low=false}){
  const plan=planHighwayVisuals(features,bounds,{onRoad,safeSupport,low});const group=new THREE.Group(),disposables=[];group.name='highway-visual-dressing';
- if(!plan.wear.length&&!plan.rumble.length&&!plan.markings.length&&!plan.signs.length)return {group,disposables,plan};
+ if(!plan.wear.length&&!plan.rumble.length&&!plan.markings.length&&!plan.signs.length&&!plan.lights.length)return {group,disposables,plan,glow:[]};
  materials();
  for(const [list,mat,kind,paint] of [[plan.wear,wearMat,false],[plan.rumble,rumbleMat,true],[plan.markings,paintMat,false,true]]){
-  const geo=surface(list,ground,kind,paint);if(!geo)continue;const m=new THREE.Mesh(geo,mat);m.renderOrder=-4;m.castShadow=false;m.receiveShadow=true;group.add(m);disposables.push(geo);
+  const geo=surface(list,ground,kind,paint);if(!geo)continue;const m=new THREE.Mesh(geo,mat);m.renderOrder=paint?-2:-4;m.castShadow=false;m.receiveShadow=true;group.add(m);disposables.push(geo);
  }
- const members=[],feet=[];
+ const members=[],feet=[],lenses=[];
  const V=(x,y,z)=>new THREE.Vector3(x,z,-y);
  const member=(a,b,w,d=w)=>{if(a.distanceTo(b)>.01)members.push({a,b,w,d});};
+ const board=(p,w,h,z,s,tex)=>{
+  const mat=new THREE.MeshStandardMaterial({map:tex,color:0xffffff,emissive:0xffffff,emissiveMap:tex,emissiveIntensity:.10,roughness:.6,transparent:true,alphaTest:.4});mat.userData.clean=true;
+  const geo=new THREE.PlaneGeometry(w,h),panel=new THREE.Mesh(geo,mat);panel.position.copy(V(...p,z));panel.rotation.y=Math.atan2(-s.dx,s.dy);panel.castShadow=false;group.add(panel);
+  const backGeo=new THREE.BoxGeometry(w*.985,h*.97,.05),back=new THREE.Mesh(backGeo,steelMat);back.position.copy(panel.position).add(new THREE.Vector3(s.dx,0,-s.dy).multiplyScalar(.04));back.rotation.y=panel.rotation.y;back.castShadow=!low;group.add(back);disposables.push(geo,mat,tex,backGeo);
+ };
  for(const s of plan.signs){
-  const base=ground(s.x,s.y)+.16;const rg=ground(...s.right),lg=s.left?ground(...s.left):null;
-  if(!Number.isFinite(base)||!Number.isFinite(rg)||Math.abs(base-rg)>2.7||(s.left&&(!Number.isFinite(lg)||Math.abs(base-lg)>2.7)))continue;
-  const route=s.kind==='route',bottom=route?rg+2.03:base+5.65,width=route?1.15:4.25,height=route?1.12:2.1,top=bottom+height+.2;
-  const p=route?s.right:[s.x+s.dy*Math.min(s.half*.50,2.1),s.y-s.dx*Math.min(s.half*.50,2.1)];
-  const upper=V(...s.right,top);member(V(...s.right,rg),upper,route?.095:.23,route?.08:.25);
-  feet.push({at:V(...s.right,rg+.07),w:route?.24:.53});
-  if(!route){
-   const end=s.left||[p[0]-s.dy*(width/2+.1),p[1]+s.dx*(width/2+.1)];
-   const other=V(...end,top);member(upper,other,.23,.28);member(V(...s.right,top-.48),V(...end,top-.48),.14,.18);
-   if(s.left){member(V(...s.left,lg),other,.23,.25);feet.push({at:V(...s.left,lg+.07),w:.53});}
-   if(!low){const span=upper.distanceTo(other),count=Math.min(12,Math.ceil(span/1.4));for(let i=0;i<count;i++){const a=upper.clone().lerp(other,i/count),b=upper.clone().lerp(other,(i+1)/count);a.y-=.48;member(a,b,.06,.07);}}
-  }
-  const tex=panelTexture(s),mat=new THREE.MeshStandardMaterial({map:tex,color:0xffffff,emissive:0xffffff,emissiveMap:tex,emissiveIntensity:.11,roughness:.68,metalness:.01});
-  const geo=new THREE.PlaneGeometry(width,height),panel=new THREE.Mesh(geo,mat);panel.position.copy(V(...p,bottom+height/2));panel.rotation.y=Math.atan2(-s.dx,s.dy);panel.receiveShadow=!low;panel.castShadow=false;group.add(panel);disposables.push(geo,mat,tex);
-  // Thin aluminium board backing, visible from the opposite carriageway.
-  const backingGeo=new THREE.BoxGeometry(width,height,.06),backing=new THREE.Mesh(backingGeo,steelMat);
-  backing.position.copy(panel.position).add(new THREE.Vector3(s.dx,0,-s.dy).multiplyScalar(.041));backing.rotation.y=panel.rotation.y;group.add(backing);disposables.push(backingGeo);
+  const base=ground(s.x,s.y)+.16,rg=ground(...s.right),lg=s.left?ground(...s.left):null;
+  if(!Number.isFinite(base)||!Number.isFinite(rg)||Math.abs(base-rg)>4.5)continue;
+  if(s.kind==='route'){const bottom=rg+2.03,z=bottom+.56;member(V(...s.right,rg),V(...s.right,bottom+1.2),.095,.08);feet.push({at:V(...s.right,rg+.07),w:.24});board(s.right,1.15,1.12,z,s,confirmTexture(s.label));continue;}
+  const left=s.left&&Number.isFinite(lg)&&Math.abs(base-lg)<4.5?s.left:null,at=o=>[s.x-s.dy*o,s.y+s.dx*o],drawn=s.panels.map(p=>({...p,...panelTexture(p)})),tall=Math.max(...drawn.map(p=>p.h)),bottom=base+5.5,mid=bottom+tall/2;
+  // Panels over neighbouring lanes never overlap: squeeze them apart, left to right.
+  drawn.sort((a,b)=>b.off-a.off);for(let i=1;i<drawn.length;i++){const need=(drawn[i-1].w+drawn[i].w)/2+.25;if(drawn[i-1].off-drawn[i].off<need){const d=(need-(drawn[i-1].off-drawn[i].off))/2;for(let k=0;k<i;k++)drawn[k].off+=d;drawn[i].off-=d;}}
+  // Galvanised box truss: four chords, posts and diagonals; square tube legs on concrete footings.
+  const end=left||at(Math.max(...drawn.map(p=>p.off+p.w/2))+.3),hi=mid+.62,lo=mid-.62,A=(q,z,f)=>V(q[0]+s.dx*f,q[1]+s.dy*f,z),F=[.28,1.18];
+  for(const f of F)for(const z of [lo,hi])member(A(s.right,z,f),A(end,z,f),.13);
+  for(const q of left?[s.right,left]:[s.right])for(const f of F){const g0=q===s.right?rg:lg;member(A(q,g0,f),A(q,hi+.1,f),.24);if(f===F[0])for(let z=g0+1.2;z<lo-.8;z+=1.7)member(A(q,z,F[0]),A(q,z+1.7,F[1]),.07);feet.push({at:A(q,g0+.12,f),w:.62});}
+  const span=dist(s.right,end),n=Math.min(low?8:16,Math.ceil(span/1.5)),P=u=>[s.right[0]+(end[0]-s.right[0])*u,s.right[1]+(end[1]-s.right[1])*u];
+  for(let i=0;i<=n;i++){const a=P(i/n);member(A(a,lo,F[0]),A(a,hi,F[0]),.06);if(!low)member(A(a,lo,F[0]),A(a,lo,F[1]),.05);if(i<n){const b=P((i+1)/n);member(A(a,i%2?lo:hi,F[0]),A(b,i%2?hi:lo,F[0]),.06);if(!low)member(A(a,hi,F[i%2]),A(b,hi,F[1-i%2]),.05);}}
+  for(const p of drawn){const c=at(p.off);board(c,p.w,p.h,bottom+p.h/2,s,p.tex);for(const o of [-p.w*.3,p.w*.3]){const q=at(p.off+o);member(A(q,bottom+.1,.1),A(q,bottom+p.h-.1,.1),.08);}}
  }
+ // Cobra-head lights: tapered pole, curved arm over the road, flat LED head.
+ const glow=[];for(const s of plan.lights){const g0=ground(s.x,s.y);if(!Number.isFinite(g0))continue;const T=(o,z)=>V(s.x-s.dy*o,s.y+s.dx*o,z);feet.push({at:T(0,g0+.12),w:.6});member(T(0,g0),T(0,g0+5.2),.19);member(T(0,g0+5.2),T(0,g0+10.4),.14);member(T(0,g0+10.4),T(1.1,g0+11.05),.085);member(T(1.1,g0+11.05),T(2.6,g0+11.25),.075);member(T(2.45,g0+11.22),T(3.25,g0+11.22),.30,.11);lenses.push(T(2.88,g0+11.155));glow.push({x:s.x-s.dy*2.9,y:s.y+s.dx*2.9,ground:g0,head:11.1,cobra:true});}
+ for(const text of new Set(plan.markers.map(m=>m.text))){const list=plan.markers.filter(m=>m.text===text&&Number.isFinite(ground(m.x,m.y))),geo=new THREE.PlaneGeometry(.26,.62),im=new THREE.InstancedMesh(geo,markerTexture(text),list.length),Q=new THREE.Quaternion(),E=new THREE.Euler();list.forEach((m,i)=>{const z=ground(m.x,m.y);member(V(m.x,m.y,z),V(m.x,m.y,z+1.75),.05,.03);im.setMatrixAt(i,new THREE.Matrix4().compose(V(m.x-m.dx*.03,m.y-m.dy*.03,z+1.42),Q.setFromEuler(E.set(0,Math.atan2(-m.dx,m.dy),0)),new THREE.Vector3(1,1,1)));});im.computeBoundingSphere();group.add(im);disposables.push(geo);}
  const up=new THREE.Vector3(0,1,0),M=new THREE.Matrix4(),q=new THREE.Quaternion();
- if(members.length){const geo=new THREE.BoxGeometry(1,1,1),m=new THREE.InstancedMesh(geo,steelMat,members.length);members.forEach(({a,b,w,d},i)=>{const v=b.clone().sub(a);q.setFromUnitVectors(up,v.clone().normalize());M.compose(a.clone().add(b).multiplyScalar(.5),q,new THREE.Vector3(w,v.length(),d));m.setMatrixAt(i,M);});m.computeBoundingSphere();m.castShadow=!low;group.add(m);disposables.push(geo);}
+ if(members.length){const geo=new THREE.BoxGeometry(1,1,1),m=new THREE.InstancedMesh(geo,steelMat,members.length);members.forEach(({a,b,w,d},i)=>{const v=b.clone().sub(a);const D=v.clone().normalize();if(Math.abs(D.y)<.96){const X=new THREE.Vector3().crossVectors(up,D).normalize();q.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X,D,new THREE.Vector3().crossVectors(X,D)));}else q.setFromUnitVectors(up,D);M.compose(a.clone().add(b).multiplyScalar(.5),q,new THREE.Vector3(w,v.length(),d));m.setMatrixAt(i,M);});m.computeBoundingSphere();m.castShadow=!low;group.add(m);disposables.push(geo);}
  if(feet.length){const geo=new THREE.BoxGeometry(1,.14,1),m=new THREE.InstancedMesh(geo,concreteMat,feet.length);feet.forEach(({at,w},i)=>{M.makeScale(w,1,w);M.setPosition(at);m.setMatrixAt(i,M);});m.computeBoundingSphere();group.add(m);disposables.push(geo);}
- return {group,disposables,plan};
+ if(lenses.length){const geo=new THREE.BoxGeometry(.5,.03,.24),m=new THREE.InstancedMesh(geo,lensMat,lenses.length);lenses.forEach((p,i)=>{M.makeTranslation(p.x,p.y,p.z);m.setMatrixAt(i,M);});m.computeBoundingSphere();group.add(m);disposables.push(geo);}
+ return {group,disposables,plan,glow};
 }

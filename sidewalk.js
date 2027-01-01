@@ -31,10 +31,13 @@ export function flagstones(m, {size = 1.52, tone = [.315, .300, .272]} = {}) {
         float tool = (1.-smoothstep(.056,.075,e)) * smoothstep(.006,.012,e) * (1.-far); // tooled edge
         float wornEdge=tool*(.35+.65*swHash(swI+vec2(23.,4.)));
         c *= 1. + tool*.055-wornEdge*.095; c = mix(c, vec3(.10,.092,.082),joint*.78);
+        // A slab cannot lie on a 40 degree bank: where a mapped walk runs along the top of a cut, the face below it is a poured retaining wall.
+        vec3 swN3 = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))); float swUp = abs(dot(swN3, normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz))), steep = smoothstep(.88, .76, swUp);
+        if (steep > .001) { float j1 = min(fract(swP.x / 4.9), 1. - fract(swP.x / 4.9)) * 4.9; vec3 w = vec3(.33, .315, .283) * (.85 + .3 * swNoise(swP * .5)); w = mix(w, vec3(.14, .13, .112), smoothstep(.5, .85, swNoise(vec2(swP.x * 2.4, swP.y * .3))) * .5); w *= 1. - .45 * (1. - smoothstep(.0, .04, j1)) * (1. - smoothstep(.1, .5, swW)); c = mix(c, w, steep); }
         diffuseColor.rgb *= c / .82; }
       #include <map_fragment>`); // the include stays: the grain map, puddles (wet_reflect.js) and snow (weather.js) attach to it
   };
-  m.customProgramCacheKey = () => key() + '|flags-6:' + size + tone; m.needsUpdate = true; return m;
+  m.customProgramCacheKey = () => key() + '|flags-7:' + size + tone; m.needsUpdate = true; return m;
 }
 
 

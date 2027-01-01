@@ -76,8 +76,8 @@ import {addPuddles, addLowRelief, updateReflection} from '/wet_reflect.js';
 import {attach as attachRelief, detach as detachRelief, RELIEF as STREET_RELIEF} from '/relief3d.js';
 import {build as buildDefects} from '/defects3d.js';
 import {initPavement, attachPavement, detachPavement, pave, GRAIN, PAVE} from '/pavement3d.js';
-import {buildHighwayVisuals,weatherHighwayBarrier} from '/highway_visuals3d.js';
-import {roadVisualIndex} from '/highway_visual_core.mjs';
+import {skyFill,buildHighwayVisuals,weatherHighwayBarrier,showHighwayWear} from '/highway_visuals3d.js';
+import {roadVisualIndex, highwayLayout, highwayPaintIndex} from '/highway_visual_core.mjs';
 import {FAMILIES as CITY, classify, lookOf, zoneEligible} from '/city_families.mjs';
 import {FormBatch, tickForms} from '/forms3d.js';
 import {KIT, KIT_SPECS, buildKit, MAIN_STREET, mainStreetSpec, streetHeight} from '/kit3d.js';
@@ -712,11 +712,11 @@ function paverMaterial() {
 }
 const CURB = kerbFinish(new THREE.MeshStandardMaterial({map:WALK.map,color:0xcdc9bf,roughness:.78,side:THREE.DoubleSide}));
 // Highway roadside: cast-concrete median barrier and galvanised W-beam guardrail (generic NY-style, estimated).
-const BARRIER = weatherHighwayBarrier(new THREE.MeshStandardMaterial({color: 0xb9b4a9, roughness: .86,side:THREE.DoubleSide}));
-const GUARDRAIL = new THREE.MeshStandardMaterial({color: 0xa9adb0, roughness: .38, metalness: .65,side:THREE.DoubleSide});
+const BARRIER = skyFill(weatherHighwayBarrier(new THREE.MeshStandardMaterial({color: 0xa39f94, roughness: .9,side:THREE.DoubleSide})));
+const GUARDRAIL = new THREE.MeshStandardMaterial({color: 0xaeb2b2, roughness: .52, metalness: .12,side:THREE.DoubleSide}); skyFill(GUARDRAIL); GUARDRAIL.userData.clean = BARRIER.userData.clean = true; // galvanised steel reads pale grey; as bare metal with no sky to mirror it came out black
 // Cross-sections as [offset from the road edge (m, outward), height (m)], bottom inner edge first.
-const JERSEY = [[-.3, 0], [-.25, .08], [-.1, .33], [-.08, .82], [.08, .82], [.1, .33], [.25, .08], [.3, 0]];
-const WBEAM = [[0, .5], [.06, .55], [0, .62], [.06, .7], [0, .76]];
+const JERSEY = [[-.305, 0], [-.305, .075], [-.185, .255], [-.12, .81], [.12, .81], [.185, .255], [.305, .075], [.305, 0]]; // F-shape, 32 inches high
+const WBEAM = [[0, .44], [.075, .475], [.075, .52], [0, .575], [0, .615], [.075, .67], [.075, .715], [0, .75]];
 // Kerb profile: [metres in from the face, metres above the terrain mesh, texture v]. Road paving sits at
 // +.16 and sidewalks at +.28, so the face shows ~12 cm; the top strip covers the sidewalk's outer edge.
 const KERB = [[0, .02, 0], [0, .235, .215], [.008, .262, .243], [.025, .279, .267], [.05, .287, .293], [.16, .29, .4]];
@@ -1365,13 +1365,14 @@ function buildChunk(id, features, d, streets) {
       fronts.push({a:outline[e.i],b:outline[(e.i+1)%outline.length],seed:hash(key),door:style==='atrium' ? .157 : .5});
     }
   }
-  let grassAreas=[],bikePaint=null,vergeShoulders=[];
+  let grassAreas=[],bikePaint=null,vergeShoulders=[],highwayGlow=[];
   if (streets) {
     const parking = new Builder(), bike = new Builder(), grass = new Builder();
     const plaza = new Builder(), marketBrick=new Builder(), marketStone=new Builder();
     const builders = {parking, sidewalk:walks, road:roads, white, yellow, bike, grass, plaza, crosswalk:white};
     const lift = {parking:.12, sidewalk:.28, road:.16, white:.19, yellow:.19, bike:.18, grass:.07, plaza:.04, crosswalk:.195};
     const roadRings = streets.filter(s => s.kind === 'road').map(s => s.rings.map(r => r.map(([x, y]) => [x + x0, y + y0])));
+    const highwayPaint = features.some(f=>f.kind==='road'&&/^(motorway|trunk)(_link)?$/.test(f.tags?.highway||''))?highwayPaintIndex(features):null;
     const onRoad = (x, y) => roadRings.some(([outer, ...holes]) => insideRing(x, y, outer) && !holes.some(h => insideRing(x, y, h)));
     // Parks whose lawns are mapped separately are paved between the lawns (e.g. Parcel 5); the
     // stale aerial photo underneath still shows paint that is no longer there.
@@ -1409,6 +1410,7 @@ function buildChunk(id, features, d, streets) {
           const nrm=k=>[ix*pn[k][0],pn[k][1],-iy*pn[k][0]];
           for(let j=0;j<n;j++){
             const p=[a[0]+dx*j/n,a[1]+dy*j/n],q=[a[0]+dx*(j+1)/n,a[1]+dy*(j+1)/n],ph=meshHeight(...p),qh=meshHeight(...q);
+            if(highwayPaint?.((p[0]+q[0])/2,(p[1]+q[1])/2,true))continue;
             if(roadside)seam(p,q,-ix,-iy,.22,.16,.39);
             const at=(pt,h,k)=>V(pt[0]+ix*prof[k][0],pt[1]+iy*prof[k][0],h+prof[k][1]), u0=j*len/n, u1=(j+1)*len/n;
             for(let k=1;k<prof.length;k++){
@@ -1429,7 +1431,7 @@ function buildChunk(id, features, d, streets) {
       const pts = rs.flat();
       const triangles = THREE.ShapeUtils.triangulateShape(rs[0].map(p=>new THREE.Vector2(...p)),
         rs.slice(1).map(r=>r.map(p=>new THREE.Vector2(...p))));
-      const paved=surface.kind==='sidewalk'||surface.kind==='plaza',turn=paved?flagAngle(rs):0;
+      const repaint=highwayPaint&&['white','yellow','sidewalk'].includes(surface.kind),paved=surface.kind==='sidewalk'||surface.kind==='plaza',turn=paved?flagAngle(rs):0;
       const draw = (a,b,c) => {
         const d1=Math.hypot(a[0]-b[0],a[1]-b[1]), d2=Math.hypot(b[0]-c[0],b[1]-c[1]), d3=Math.hypot(c[0]-a[0],c[1]-a[1]);
         if(terrain && Math.max(d1,d2,d3)>4){
@@ -1437,6 +1439,7 @@ function buildChunk(id, features, d, streets) {
           if(d3>d1&&d3>d2) return draw(c,a,b);
           const m=[(a[0]+b[0])/2,(a[1]+b[1])/2]; draw(a,m,c); draw(m,b,c); return;
         }
+        if(repaint&&highwayPaint((a[0]+b[0]+c[0])/3,(a[1]+b[1]+c[1])/3,surface.kind==='sidewalk'))return;
         if((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])<0) [b,c]=[c,b];
         const xyz=pt=>V(...pt,meshHeight(...pt)+(surface.lift??lift[surface.kind])), uv=pt=>surface.marketSurface==='brick'?flagUV(pt[0],pt[1],turn).map(v=>v*2.5):paved?flagUV(pt[0],pt[1],turn):pt.map(v=>v/(surface.kind==='grass'?2:4));
         // On steep terrain, intersect the pavement with the very same diagonal
@@ -1453,6 +1456,7 @@ function buildChunk(id, features, d, streets) {
         const builder=surface.marketSurface==='brick'?marketBrick:surface.marketSurface==='stone'?marketStone:builders[surface.kind];
         for(const [p,q,r] of pieces)builder?.tri(xyz(p),xyz(q),xyz(r),up,uv(p),uv(q),uv(r));
       };
+      // The older lane paint on expressways is replaced by highway_visuals3d.js (real lane widths, yellow on the left).
       for(const tri of triangles) draw(...tri.map(i=>pts[i]));
     }
     // Parking paint is driven by mapped spaces or conservative bay estimates beside mapped aisles.
@@ -1481,6 +1485,7 @@ function buildChunk(id, features, d, streets) {
           const h0=meshHeight(ax+nx*half,ay+ny*half)+.16,h1=meshHeight(bx+nx*half,by+ny*half)+.16;
           // Avoid blocking an adjacent ramp, opposite motorway or intersecting
           // local pavement. Reject the full barrier footprint, not just its centre.
+          if(Math.abs(meshHeight(ax+nx*half,ay+ny*half)-meshHeight(ax+nx*Math.max(0,half-2.6),ay+ny*Math.max(0,half-2.6)))>1.1)continue; // up on the bank, no rail
           if(!ring.every(([x,y],j)=>{const z=ring[(j+1)%ring.length];return safeRail(x,y)&&safeRail((x+z[0])/2,(y+z[1])/2);})||!Number.isFinite(h0)||!Number.isFinite(h1)||Math.abs(h0-h1)>1.3)continue;
           barrierSolids.push({rings:[ring],box:bbox(ring),base:Math.min(h0,h1),top:Math.max(h0,h1)+Math.max(...prof.map(p=>p[1])),barrier:true});
           if(b===steel&&(!LOW||i%2===0)){const x=ax+nx*half,y=ay+ny*half;posts.push([x,y,h0]);}
@@ -1493,6 +1498,17 @@ function buildChunk(id, features, d, streets) {
             // duplicate triangles (same profile and lighting, half the rail mesh).
           }
         }
+      };
+      // Where the two directions run side by side with only a few metres between their yellow lines, one barrier stands on the middle line.
+      const ways = features.filter(f => f.kind === 'road' && f.tags?.highway === 'motorway' && ['yes','1','true','-1'].includes(f.tags.oneway) && !(f.tags.bridge && f.tags.bridge !== 'no'));
+      const medianBarrier = (f, HL, b) => {
+        const P = f.points, line = []; let run = 0, last = -9;
+        for (let i = 1; i < P.length; i++) { const [ax, ay] = P[i - 1], [bx, by] = P[i], L = Math.hypot(bx - ax, by - ay); if (L < .05) continue; const ux = (bx - ax) / L, uy = (by - ay) / L;
+          for (let s = 0; s < L; s += 1) { if (run + s - last < 3) continue; const x = ax + ux * s, y = ay + uy * s; last = run + s; if (x < x0 - 12 || x > x1 + 12 || y < y0 - 12 || y > y1 + 12) { line.push(null); continue; }
+            let best = null; for (const g of ways) { if (g === f) continue; for (let j = 1; j < g.points.length; j++) { const [cx, cy] = g.points[j - 1], [ex, ey] = g.points[j], vx = ex - cx, vy = ey - cy, M = Math.hypot(vx, vy); if (M < .05 || (vx * ux + vy * uy) / M > -.9) continue; const u = ((x - cx) * vx + (y - cy) * vy) / (M * M); if (u < 0 || u > 1) continue; const d = (cx + vx * u - x) * -uy + (cy + vy * u - y) * ux; if (d > 0 && (!best || d < best.d)) best = {d, g}; } }
+            if (!best) { line.push(null); continue; } const other = highwayLayout(best.g.tags), gap = best.d - HL.edge - other.edge; line.push(gap > .75 && gap < 2 * (HL.left + .35) + .6 && String(f.id) < String(best.g.id) ? [x - uy * (HL.edge + gap / 2), y + ux * (HL.edge + gap / 2), (run + s) / 4] : null); }
+          run += L; }
+        let part = []; for (const q of [...line, null]) { if (q) part.push(q); else { if (part.length > 1) sweep(b, part, 1, 0, JERSEY); part = []; } }
       };
       for (const f of features) {
         const t = f.tags || {}, hw = t.highway;
@@ -1510,8 +1526,10 @@ function buildChunk(id, features, d, streets) {
         if (pts.length < 2) continue;
         const lanes = Math.max(1, Math.min(10, Number(t.lanes) || 2)), half = (Number(t.width) > 0 && Number(t.width) < 20 ? Number(t.width) : lanes * 3.3) / 2;
         const oneway = ['yes','1','true','-1'].includes(t.oneway) || hw !== 'motorway';
-        if (hw === 'motorway' && oneway) sweep(conc, pts, 1, half + 1.10, JERSEY); else sweep(steel, pts, 1, half + .9, WBEAM);
-        sweep(steel, pts, -1, half + (hw==='motorway'?1.85:.9), WBEAM);
+        const HL = highwayLayout(t), shaped = oneway && HL.edge > 0; // outside the paved shoulders of highway_visual_core.mjs
+        if (hw === 'motorway' && oneway) sweep(conc, pts, 1, shaped ? HL.edge + HL.left + .32 : half + 1.10, JERSEY); else sweep(steel, pts, 1, shaped ? HL.edge + HL.left + .25 : half + .9, WBEAM);
+        if (shaped && hw === 'motorway' && oneway) medianBarrier(f, HL, conc);
+        sweep(steel, pts, -1, shaped ? HL.edge + HL.right + .25 : half + (hw==='motorway'?1.85:.9), WBEAM);
       }
       const medianMesh=add(conc.geometry(), BARRIER, !LOW, true),railMesh=add(steel.geometry(), GUARDRAIL, !LOW, true);
       if(medianMesh)medianMesh.name='highway-batched-median';if(railMesh)railMesh.name='highway-batched-guardrail';
@@ -1533,10 +1551,12 @@ function buildChunk(id, features, d, streets) {
       });
       const highwayVisuals=buildHighwayVisuals({features,bounds:[x0,y0,x1,y1],ground:meshHeight,onRoad:visualRoad,safeSupport,low:LOW});
       if(highwayVisuals.group.children.length){group.add(highwayVisuals.group);disposables.push(...highwayVisuals.disposables);}
+      highwayGlow=highwayVisuals.glow||[];
       // Shoulders share the actual road support/physics layer and existing asphalt
       // material; never float above a terrain triangle or widen routing centre lines.
       for(const poly of highwayVisuals.plan.shoulders){
-        const p=poly.map(v=>v.slice(0,2));vergeShoulders.push(p);
+        const p=poly.map(v=>v.slice(0,2)),hs=p.map(q=>meshHeight(...q));if(Math.max(...hs)-Math.min(...hs)>1.05)continue; // the bank starts here: no asphalt up a slope
+        vergeShoulders.push(p);
         for(let i=1;i<p.length-1;i++){
           let tri=[p[0],p[i],p[i+1]];
           if((tri[1][0]-tri[0][0])*(tri[2][1]-tri[0][1])-(tri[1][1]-tri[0][1])*(tri[2][0]-tri[0][0])<0)tri=[tri[0],tri[2],tri[1]];
@@ -1583,6 +1603,7 @@ function buildChunk(id, features, d, streets) {
   }
   support(add(curbs.geometry(),CURB,false,true,true),'curb');
   const streetGlow=ls=>{group.userData.groundLightSources.push(...streetLightSources(ls));return lampGlow(ls,{low:LOW});};
+  if(highwayGlow.length){const g=streetGlow(highwayGlow);group.add(g.group);disposables.push(...g.disposables);}
   // Street furniture placed from evidence (world_furniture.py: Mapillary detections, then OSM points).
   // Observed municipal, OSM, and Mapillary lights replace estimated curb patterns where mapped.
   const furniture = mergedPoints(d.data?.furniture || [],[x0,y0,x1,y1]);
@@ -1754,7 +1775,7 @@ function buildChunk(id, features, d, streets) {
   const waterMesh = Water.buildWater(hydro);
   if (waterMesh) { group.add(waterMesh); disposables.push(waterMesh.geometry); }
   Water.registerBridges(hydro); // before drawing: chunks share one deck profile per bridge
-  const bridgeGroup = Water.buildBridges(hydro, [x0, y0, x1, y1], {walk: WALK, road: ROAD});
+  const bridgeGroup = Water.buildBridges(hydro, [x0, y0, x1, y1], {walk: WALK, road: ROAD, tags: id => features.find(f => f.id === id)?.tags});
   if (bridgeGroup) { group.add(bridgeGroup); bridgeGroup.traverse(o => { if (o.isMesh && !o.isInstancedMesh) disposables.push(o.geometry); }); }
   Water.register(id, hydro);
   // Buildings: walls owned by the chunk containing each edge midpoint; roofs clipped to the chunk square.
@@ -2377,7 +2398,8 @@ function buildChunk(id, features, d, streets) {
   // LiDAR "trees" standing in the river or on a bridge deck are spray, rapids or steel, not trees.
   const tall = features.filter(f => f.kind === 'building').map(f => { const r = rings(f)[0]; if (!r) return null; const m = massingFor(f), H = m ? m.tiers.at(-1).top - m.base : f.height_m || 0; return H > 7 ? {r, H, box: bbox(r)} : null; }).filter(Boolean);
   const wallNear = (x, y, near) => tall.reduce((best, {r, H, box}) => H > best && x > box[0] - near && y > box[1] - near && x < box[2] + near && y < box[3] + near && (insideRing(x, y, r) || r.some((p, i) => segmentDistance(x, y, p, r[(i + 1) % r.length]) < near)) ? H : best, 0);
-  const trees = settleHeights(QUALITY.trees ? (d.data?.trees || []).filter(([x, y, h]) => { if (depotCleared(x,y) || Water.waterAt(x, y) || photorealCovers(x, y)) return false; const deck = Water.nearDeck(x, y); return deck === null || groundAt(x, y) + h < deck - 6; }) : [], wallNear);
+  const treeRoad = features.some(f => f.kind === 'road' && /^(motorway|trunk)(_link)?$/.test(f.tags?.highway || '')) ? highwayPaintIndex(features) : null; // no trunk on an expressway or its shoulders
+  const trees = settleHeights(QUALITY.trees ? (d.data?.trees || []).filter(([x, y, h]) => { if (treeRoad?.(x, y, true) || depotCleared(x,y) || Water.waterAt(x, y) || photorealCovers(x, y)) return false; const deck = Water.nearDeck(x, y); return deck === null || groundAt(x, y) + h < deck - 6; }) : [], wallNear);
   if (trees.length) {
     plantTrees(trees, group, {groundAt:(x,y,record)=>landscapeTreeGround(record,x,y,groundAt,meshHeight), woodMat: TRUNK, leafMat: CROWN, seed: hash(id) % 4, shadows: !LOW}); // 3D trees (tree3d.js)
     // Conservative trunk only, never the canopy radius. Include only trees actually rendered.
@@ -2957,7 +2979,7 @@ addEventListener('pagehide', () => { if (me.ready && SHELL?.playing) writeSave()
 function applySettings(st, key) {
   configureSound(st);setAudioQuality(LOW);
   renderDirty = true;
-  wear.value = REVIEW || st.estimatedWear===false ? 0 : 1;
+  wear.value = REVIEW || st.estimatedWear===false ? 0 : 1; showHighwayWear(!!wear.value);
   jointMat.visible = !!wear.value;
   streetMM = Number(st.lensMM) || 38; rig.fovBase=verticalFov(streetMM,camera.aspect); rig.fov=rig.fovBase; cam.sens = Number(st.mouse) || 1; cam.invertY = !!st.invertY;
   if (CLOCK) { if (key === 'time') CLOCK.hour = START_HOUR[st.time] ?? CLOCK.hour; CLOCK.running = st.clock !== 'frozen'; }

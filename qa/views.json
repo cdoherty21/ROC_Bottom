@@ -3600,6 +3600,222 @@
     630
    ],
    "quality": "low"
+  },
+  "hw-innerloop": {
+   "note": "Inner Loop westbound, driver height",
+   "x": -800,
+   "y": 949,
+   "h": 2.2,
+   "yaw": 98,
+   "pitch": -3,
+   "fov": 66,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1120,
+    630
+   ],
+   "quality": "low"
+  },
+  "hw-490": {
+   "note": "I-490 westbound deck",
+   "x": -2210,
+   "y": 590,
+   "h": 9,
+   "yaw": 88,
+   "pitch": -3,
+   "fov": 66,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1120,
+    630
+   ],
+   "quality": "low"
+  },
+  "hw-canofworms": {
+   "note": "Can of Worms from the air",
+   "x": 3700,
+   "y": -1230,
+   "h": 60,
+   "yaw": 290,
+   "pitch": -22,
+   "fov": 66,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1120,
+    630
+   ],
+   "quality": "low"
+  },
+  "hw-canroad": {
+   "note": "Ramp in the Can of Worms",
+   "x": 3700,
+   "y": -1100,
+   "h": 45,
+   "yaw": 180,
+   "pitch": -24,
+   "fov": 66,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1120,
+    630
+   ],
+   "quality": "low"
+  },
+  "hw-underpass": {
+   "note": "Inner Loop, under East Main Street",
+   "x": 12,
+   "y": 777,
+   "h": 2.0,
+   "yaw": 205,
+   "pitch": 1,
+   "fov": 66,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1120,
+    630
+   ],
+   "quality": "low"
+  },
+  "hw-sign-590": {
+   "note": "I-590 north: signs for I-490 West and East",
+   "x": 3489,
+   "y": -1577,
+   "h": 2.3,
+   "yaw": 346,
+   "pitch": 6,
+   "fov": 60,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1120,
+    630
+   ],
+   "quality": "low"
+  },
+  "hw-sign-loop": {
+   "note": "Inner Loop eastbound: East Main, Union, Scio",
+   "x": -600,
+   "y": 1003,
+   "h": 2.3,
+   "yaw": 286,
+   "pitch": 5,
+   "fov": 60,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1120,
+    630
+   ],
+   "quality": "low"
+  },
+  "hw-sign-18": {
+   "note": "I-490 west at exit 18",
+   "x": 1215,
+   "y": -1171,
+   "h": 2.3,
+   "yaw": 96,
+   "pitch": 5,
+   "fov": 60,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1120,
+    630
+   ],
+   "quality": "low"
+  },
+  "hw-sign-close": {
+   "note": "Lane signs close",
+   "x": -592,
+   "y": 1005,
+   "h": 3,
+   "yaw": 286,
+   "pitch": 10,
+   "fov": 34,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1120,
+    630
+   ],
+   "quality": "low"
+  },
+  "hw-gore": {
+   "note": "I-590 north: the split for I-490, gore and lanes",
+   "x": 3480,
+   "y": -1660,
+   "h": 16,
+   "yaw": 350,
+   "pitch": -18,
+   "fov": 62,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1120,
+    630
+   ],
+   "quality": "low"
+  },
+  "hw-girders": {
+   "note": "I-490 under a street bridge",
+   "x": -60,
+   "y": -1185,
+   "h": 2.2,
+   "yaw": 96,
+   "pitch": 6,
+   "fov": 62,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1120,
+    630
+   ],
+   "quality": "low"
+  },
+  "hw-night": {
+   "note": "Inner Loop at night",
+   "x": -600,
+   "y": 1003,
+   "h": 2.3,
+   "yaw": 286,
+   "pitch": 5,
+   "fov": 60,
+   "time": "night",
+   "hour": 21.5,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1120,
+    630
+   ],
+   "quality": "low"
   }
  },
  "parcel-five-turf": {

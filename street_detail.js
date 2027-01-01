@@ -218,7 +218,7 @@ export function lampGlow(lamps, {low = false} = {}) {
   const hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); hg.computeBoundingSphere(); disposables.push(hg);
   const halo = new THREE.Points(hg, m.halo); halo.renderOrder = 3; group.add(halo);
   const mx = new THREE.Matrix4(),lan = new THREE.InstancedMesh(lanternGeo, m.lantern, lamps.length);
-  lamps.forEach((l, i) => lan.setMatrixAt(i,mx.makeTranslation(l.x,l.ground+l.head-.12,-l.y)));
+  lamps.forEach((l, i) => lan.setMatrixAt(i,l.cobra?mx.makeScale(.25,.06,.25).setPosition(l.x,l.ground+l.head-.02,-l.y):mx.makeTranslation(l.x,l.ground+l.head-.12,-l.y)));
   lan.computeBoundingSphere();group.add(lan);
   if (low) {
     const batch = {mesh:lan, lamps, ids:lamps.map((_, i) => i)};
