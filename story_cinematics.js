@@ -9,7 +9,7 @@ import {vehicleModel} from '/vehicles.js';
 import {shrubMesh} from '/shrub3d.js';
 import {createStoryInteriorArt} from '/story_interior_art.mjs';
 import {interiorCanStand,interiorBlocked,interiorFloor} from '/story_interior_core.mjs';
-import {makeScenePlan,lineDuration,shotStyle} from '/story_cinematic_core.mjs';
+import {makeScenePlan,lineDuration,shotStyle,filmLightPreset} from '/story_cinematic_core.mjs';
 import {expandedHook,expandedVoiceFor} from './act_one_voice_runtime.mjs';
 import {speechArbiter} from './speech_arbiter.mjs';
 export const CUTSCENE_CSS=`
@@ -62,7 +62,7 @@ function texture(type,color){
 }
 function buildSet(scene,plan,room){
   const k=plan.set,p=palette[k],resources=new Set(),root=new THREE.Group();scene.add(root);root.name='cinematic-fictional-'+k;
-  const track=r=>(resources.add(r),r),material=(color,opts={})=>track(new THREE.MeshStandardMaterial({color,roughness:.79,...opts})),
+  const track=r=>(resources.add(r),r),material=(color,opts={})=>track(new THREE.MeshStandardMaterial({color,roughness:.79,...opts,...(opts.map&&opts.roughness!==.99?{bumpMap:opts.map,bumpScale:.004}:opts.map?{bumpMap:opts.map,bumpScale:.002}:{})})),
     basic=(color,opts={})=>track(new THREE.MeshBasicMaterial({color,...opts}));
   const m=(mesh,x,y,z,parent=root)=>{mesh.position.set(x,y,z);parent.add(mesh);return mesh;};
   const box=(w,h,d,x,y,z,mat,parent=root)=>m(new THREE.Mesh(track(new THREE.BoxGeometry(w,h,d)),mat),x,y,z,parent);
@@ -82,10 +82,16 @@ function buildSet(scene,plan,room){
     scene.background=new THREE.Color(0x777e8b);scene.fog=new THREE.Fog(0x777e8b,14,40);
     box(12,.055,5,0,.005,-2.7,material(0x77736c,{map:track(texture('grain','#a6a299'))}));
     box(15,3.3,.24,0,1.65,-5.0,wall);
-    for(let y=.18;y<3.1;y+=.18)box(15,.021,.035,0,y,-4.86,trim);
+    const seam=material(0x9b9788,{roughness:.91});
+    for(let y=.18;y<3.1;y+=.18)box(15,.012,.016,0,y,-4.866,seam);
     box(15,.18,.55,0,3.2,-4.9,wood);box(15,.22,1.9,0,3.45,-5.3,dark);
+    const glazing=document.createElement('canvas');glazing.width=128;glazing.height=128;const gg=glazing.getContext('2d');
+    const grad=gg.createLinearGradient(0,0,0,128);grad.addColorStop(0,'#718899');grad.addColorStop(.55,'#566d7c');grad.addColorStop(1,'#364849');gg.fillStyle=grad;gg.fillRect(0,0,128,128);
+    gg.fillStyle='#d4dde61c';gg.beginPath();gg.moveTo(0,19);gg.lineTo(128,4);gg.lineTo(128,17);gg.lineTo(0,49);gg.closePath();gg.fill();
+    const gt=track(new THREE.CanvasTexture(glazing));gt.colorSpace=THREE.SRGBColorSpace;
+    const windowMat=material(0xffffff,{map:gt,roughness:.22,metalness:.05,bumpScale:0});
     for(const x of [-3.15,2.8]) {
-      box(1.8,1.45,.12,x,1.7,-4.83,trim);box(1.65,1.3,.13,x,1.7,-4.75,basic(0x536879));
+      box(1.8,1.45,.12,x,1.7,-4.83,trim);box(1.65,1.3,.13,x,1.7,-4.75,windowMat);
       box(.065,1.3,.15,x,1.7,-4.70,cream);box(1.65,.055,.15,x,1.7,-4.70,cream);
       box(1.93,.08,.36,x,.97,-4.73,trim);
     }
@@ -96,6 +102,14 @@ function buildSet(scene,plan,room){
     const plants=shrubMesh([-6.3,-4.8,-2,-1.1,4.2,6.3].map((x,i)=>[x,4.45,0,.48,.72,i+117,85]),true,true);
     if(plants){root.add(plants);resources.add(plants.geometry);}
     if(k==='lawn'){
+      // Original fictional lot dressing, no surveyed address or real dealership branding.
+      const signCanvas=document.createElement('canvas');signCanvas.width=384;signCanvas.height=96;const sg=signCanvas.getContext('2d');
+      sg.fillStyle='#f4ebd4';sg.fillRect(0,0,384,96);sg.strokeStyle='#253b44';sg.lineWidth=5;sg.strokeRect(5,5,374,86);sg.fillStyle='#263b42';sg.textAlign='center';sg.font='bold 29px sans-serif';sg.fillText('MARIO’S AUTO',192,41);sg.font='16px sans-serif';sg.fillText('PRE-OWNED CARS',192,68);
+      const st=track(new THREE.CanvasTexture(signCanvas));st.colorSpace=THREE.SRGBColorSpace;
+      plane(2.5,.63,.15,2.65,-4.732,material(0xffffff,{map:st,roughness:.74}),0);
+      // Thin worn stalls sit exactly above the existing fictional drive surface.
+      const paint=material(0xb4a575,{roughness:.95});
+      for(const x of [-5.1,-2.15,2.15,5.1])box(.075,.003,4.5,x,.035,-2.7,paint);
       for(const [x,kind,color,variant] of [[-3.65,'sedan',0x4b5963,5],[3.85,'suv',0x776750,12]]){
         const car=vehicleModel(kind,color,variant,{low:true,parked:true,far:false});car.position.set(x,0,-2.65);car.rotation.y=x<0?1.03:-.88;root.add(car);
         resources.add({dispose(){car.userData.disposeGroundContact?.();}});
@@ -144,13 +158,17 @@ function buildSet(scene,plan,room){
     }
   }
   }
-  // Motivated soft key + rim. Only a small, off-world scene is drawn.
-  scene.add(new THREE.HemisphereLight(outdoor?0xd2e5fa:0xcecfca,outdoor?0x847e5c:0x625248,room?.32:outdoor?1.55:.95));
-  const key=new THREE.DirectionalLight(p.light,room?.82:2.1);key.position.set(-3,4.3,2.5);key.castShadow=true;key.shadow.mapSize.set(512,512);Object.assign(key.shadow.camera,{left:-5,right:5,top:5,bottom:-5,near:.5,far:14});key.shadow.bias=-.001;key.shadow.normalBias=.035;scene.add(key);resources.add({dispose(){key.shadow.map?.dispose();}});
-  if(!room)root.traverse(o=>{if(o.isMesh){o.receiveShadow=true;o.castShadow=true;}});
-  const fill=new THREE.DirectionalLight(p.shade,room?.38:outdoor?.8:1.0);fill.position.set(4.5,2,1.1);scene.add(fill);
-  const rim=new THREE.DirectionalLight(outdoor?0xffd1a1:0xceb28e,room?.48:1.0);rim.position.set(1,3,-4);scene.add(rim);
-  if(!outdoor&&!room){for(const x of [-3.0,3]){box(1.2,.045,.26,x,3.37,-1.9,basic(k==='casino'?0xf8d896:0xdde5de));const l=new THREE.PointLight(k==='casino'?0xffb675:0xf5ece0,9,7,2);l.position.set(x,3.13,-1.9);scene.add(l);}}
+  // Same bounded lighting rig, now motivated by windows/practicals and
+  // local eye/table height. No global renderer changes or extra shadow pass.
+  const film=filmLightPreset(k,!!room);
+  scene.add(new THREE.HemisphereLight(outdoor?0xdce8f2:0xe1e2dd,outdoor?0x827f6d:0x8b796c,film.hemi));
+  const key=new THREE.DirectionalLight(film.color,film.strength);
+  key.position.set(...film.key);key.target.position.set(0,k==='casino'?1.18:1.32,0);
+  key.castShadow=true;key.shadow.mapSize.set(512,512);Object.assign(key.shadow.camera,{left:-3.5,right:3.5,top:3.5,bottom:-3.5,near:.15,far:11});key.shadow.bias=-.0003;key.shadow.normalBias=.018;key.shadow.radius=2.4;
+  scene.add(key,key.target);resources.add({dispose(){key.shadow.map?.dispose();}});
+  const fill=new THREE.DirectionalLight(0xd7e2ed,film.fill);fill.position.set(3.7,1.65,k==='casino'?-1.3:1.0);scene.add(fill);
+  const rim=new THREE.DirectionalLight(k==='casino'?0xffd6ad:0xe4e9ed,film.rim);rim.position.set(.8,2.35,k==='casino'?3.2:-3.3);scene.add(rim);
+  if(!outdoor&&!room){for(const x of [-3.0,3]){box(1.2,.045,.26,x,3.37,-1.9,basic(k==='casino'?0xf8d896:0xdde5de));const l=new THREE.PointLight(k==='casino'?0xffd1a0:0xffecd2,k==='casino'?13:9,6.2,2);l.position.set(x,3.13,-1.9);scene.add(l);}}
   const props={};
   // Theater of the fixed story discovery: tangible assets, not an interactive cash system.
   if(plan.art==='basement'||plan.art==='cash'){
@@ -158,12 +176,24 @@ function buildSet(scene,plan,room){
     const crate=material(0x68543d,{map:track(texture('wood','#9d815a'))}),paper=material(0x91a88d),strap=material(0xd4cba0),leather=material(0x663938);
     box(.98,.06,.62,0,.89,.15,crate);for(const x of [-.47,.47])box(.06,.31,.62,x,1.04,.15,crate);for(const z of [-.13,.43])box(.88,.31,.06,0,1.04,z,crate);
     const lid=new THREE.Group();lid.position.set(0,1.205,-.135);root.add(lid);box(.985,.055,.625,0,0,.31,wood,lid);props.lid=lid;
-    for(let i=0;i<6;i++){const x=(i%3-1)*.24,z=.045+Math.floor(i/3)*.23;box(.195,.075,.145,x,.97,z,paper);box(.045,.079,.148,x,.97,z,strap);for(let j=0;j<3;j++)box(.196,.003,.146,x,.934+j*.017,z,cream);}
+    const noteCanvas=document.createElement('canvas');noteCanvas.width=196;noteCanvas.height=128;
+    const ng=noteCanvas.getContext('2d');ng.fillStyle='#b4b9a1';ng.fillRect(0,0,196,128);ng.strokeStyle='#6d8066';ng.lineWidth=2;ng.strokeRect(9,9,178,110);ng.strokeRect(15,15,166,98);
+    ng.lineWidth=.8;for(let i=0;i<12;i++){ng.beginPath();ng.moveTo(20,23+i*7);ng.lineTo(176,23+i*7);ng.stroke();}
+    ng.fillStyle='#8b9d81';ng.beginPath();ng.ellipse(98,64,35,42,0,0,Math.PI*2);ng.fill();ng.strokeStyle='#53664e';ng.stroke();ng.fillStyle='#35493b';ng.font='bold 13px Georgia';ng.textAlign='center';ng.fillText('ROC PROP',98,68);
+    const nt=track(new THREE.CanvasTexture(noteCanvas));nt.colorSpace=THREE.SRGBColorSpace;
+    const noteGeometry=track(new THREE.PlaneGeometry(.191,.142)).rotateX(-Math.PI/2),noteMat=material(0xffffff,{map:nt}),notes=new THREE.InstancedMesh(noteGeometry,noteMat,6),matrix=new THREE.Matrix4();
+    for(let i=0;i<6;i++){const x=(i%3-1)*.24,z=.045+Math.floor(i/3)*.23;box(.195,.075,.145,x,.97,z,paper);box(.045,.079,.148,x,.97,z,strap);for(let j=0;j<3;j++)box(.196,.002,.146,x,.936+j*.017,z,cream);notes.setMatrixAt(i,matrix.makeTranslation(x,1.008,z));}notes.instanceMatrix.needsUpdate=true;root.add(notes);
     const ledger=box(.25,.052,.31,.26,1.032,.20,leather);ledger.rotation.y=-.14;box(.22,.028,.28,.26,1.02,.2,cream);
     const ledgerLabel=document.createElement('canvas');ledgerLabel.width=192;ledgerLabel.height=128;const lc=ledgerLabel.getContext('2d');lc.fillStyle='#633b35';lc.fillRect(0,0,192,128);lc.strokeStyle='#c8ae74';lc.strokeRect(7,7,178,114);lc.fillStyle='#e5ce9c';lc.font='bold 24px Georgia';lc.textAlign='center';lc.fillText('LEDGER',96,72);const lt=track(new THREE.CanvasTexture(ledgerLabel));lt.colorSpace=THREE.SRGBColorSpace;const cover=plane(.22,.15,.26,1.06,.2,basic(0xffffff,{map:lt}),-Math.PI/2,root);cover.rotation.z=.14;
   }
   if(plan.art?.startsWith('cards')||plan.art==='loss'){
-    const felt=material(0x24493a,{roughness:.99,map:track(texture('grain','#a9b3a5'))});
+    const feltCanvas=document.createElement('canvas');feltCanvas.width=feltCanvas.height=512;const fc=feltCanvas.getContext('2d');
+    fc.fillStyle='#244b3c';fc.fillRect(0,0,512,512);const rnd=seeded(716);
+    for(let i=0;i<30000;i++){fc.fillStyle=rnd()>.5?'#e8e8c808':'#171b170c';fc.fillRect(rnd()*512,rnd()*512,1+rnd()*2,1);}
+    fc.strokeStyle='#b6ad7770';fc.lineWidth=3;fc.beginPath();fc.ellipse(256,256,224,224,0,0,Math.PI*2);fc.stroke();
+    fc.fillStyle='#c9bc8672';fc.font='bold 20px Georgia';fc.textAlign='center';fc.fillText('GENESEE CROWN',256,369);fc.font='11px Georgia';fc.fillText('ROC BOTTOM',256,390);
+    const ft=track(new THREE.CanvasTexture(feltCanvas));ft.colorSpace=THREE.SRGBColorSpace;
+    const felt=material(0xffffff,{roughness:.99,map:ft});
     // The card outcome is fixed by the canon; no RNG, bet, or real-world payment.
     const t=cyl(1.34,1.34,.14,0,.86,0,wood,root,48);t.scale.z=.78;
     const f=cyl(1.22,1.22,.018,0,.941,0,felt,root,48);f.scale.z=.78;
@@ -179,6 +209,12 @@ function buildSet(scene,plan,room){
     // Purely decorative game tokens; the story amount is never a wager mechanic.
     const token=material(0x859ba6),red=material(0x9f3940);for(let i=0;i<3;i++)for(let j=0;j<5;j++)cyl(.041,.041,.012,.53+i*.11,.957+j*.013,.32,i===1?red:token);
   }
+  if(!room)root.traverse(o=>{if(!o.isMesh)return;o.receiveShadow=true;
+    // Shell floor/ceiling/walls remain receivers but not occluders of the
+    // interior key. Compact furniture and story props cast contact shadows.
+    const gp=o.geometry?.parameters;
+    o.castShadow=outdoor||(!gp||gp.width<6&&gp.height<2.8&&gp.depth<6||gp.radiusTop!==undefined);
+  });
   return {root,resources,props,palette:p,outdoor,room};
 }
 function modelFor(id,index,makeActor){
@@ -188,9 +224,9 @@ function modelFor(id,index,makeActor){
   a.userData.pedRig=rig;a.userData.anim=rig.skinned?new ClipAnimator(rig,{seed:21}):new Animator(rig,{seed:21});return a;
 }
 function fakeShadow(scene,at){
-  const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),r=g.createRadialGradient(32,32,3,32,32,30);r.addColorStop(0,'#0009');r.addColorStop(1,'#0000');g.fillStyle=r;g.fillRect(0,0,64,64);const texture=new THREE.CanvasTexture(c);
+  const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),r=g.createRadialGradient(32,32,3,32,32,30);r.addColorStop(0,'#19151099');r.addColorStop(.28,'#19151066');r.addColorStop(.62,'#19151029');r.addColorStop(1,'#19151000');g.fillStyle=r;g.fillRect(0,0,64,64);const texture=new THREE.CanvasTexture(c);
   const mat=new THREE.MeshBasicMaterial({map:texture,transparent:true,depthWrite:false,opacity:.66});
-  const geo=new THREE.PlaneGeometry(.94,.65),mesh=new THREE.Mesh(geo,mat);mesh.rotation.x=-Math.PI/2;mesh.position.set(at.x,.015,at.z);scene.add(mesh);return [geo,mat,texture];
+  const geo=new THREE.PlaneGeometry(.82,.61),mesh=new THREE.Mesh(geo,mat);mesh.rotation.x=-Math.PI/2;mesh.position.set(at.x,.015,at.z);scene.add(mesh);return [geo,mat,texture];
 }
 function actorPlacements(plan){
   const cards=plan.art?.startsWith('cards')||plan.art==='loss',discovery=plan.art==='basement'||plan.art==='cash';
@@ -241,13 +277,15 @@ function shot(plan,list,index,room=null){
     if(plan.art?.startsWith('cards'))return {at:V(.24,2.7,.48),look:V(.08,.95,-.06),fov:38};
     return {at:V(.22,2.53,1.16),look:V(0,1.03,.15),fov:36};
   }
-  if(style==='establish')return {at:V(.1,1.68,room?3.1:4.75),look:V(0,1.0,-.15),fov:45};
+  if(style==='establish')return {at:V(.1,1.52,room?3.1:4.75),look:V(0,1.18,-.15),fov:43};
   const p=person.pos,seat=person.pose==='seated',head=seat?1.26:1.61;
-  if(seat)return {at:V(p.x+(person.id==='connor'?.75:-.75),head+.16,p.z-1.25),look:V(p.x,head-.12,p.z),fov:42};
+  if(seat&&plan.art==='loss')return {at:V(0,1.46,-.52),look:V(0,1.14,1.02),fov:43};
+  if(seat)return {at:V(p.x+(person.id==='connor'?.75:-.75),head+.10,p.z-1.25),look:V(p.x,head-.035,p.z),fov:40};
+  if(plan.set==='home'&&list.length===2&&style==='medium-close'&&index===0)return {at:V(0,1.57,2.16),look:V(0,1.31,0),fov:43};
   if(style==='over-shoulder'&&other!==person){const dx=p.x-other.pos.x;
     // Near shoulder is offset to remain readable, never clips the lens.
-    return {at:V(other.pos.x-Math.sign(dx)*.25,head+.16,other.pos.z+1.34),look:V(p.x,head-.15,p.z),fov:45};}
-  return {at:V(p.x+(p.x>=0?-1.12:1.12),head+.07,p.z+1.62),look:V(p.x,head-.14,p.z-.06),fov:38};
+    return {at:V(other.pos.x-Math.sign(dx)*.25,head+.08,other.pos.z+1.34),look:V(p.x,head-.06,p.z),fov:43};}
+  return {at:V(p.x+(p.x>=0?-1.12:1.12),head+.02,p.z+1.62),look:V(p.x,head-.06,p.z-.06),fov:36};
 }
 // Find a filmable orientation within the *same authored playable room*.
 // Actors, floor and every shot ray must fit. Never reposition the player's
