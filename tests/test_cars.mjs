@@ -1,9 +1,13 @@
 // Pure checks of the car bodies (car_core.mjs): sizes, clean meshes at both detail levels, wheels in their
 // arches, trim lying on the body, and the traffic mix against the NY DMV counts it is taken from.
 import assert from 'node:assert/strict';
-import {BODIES, STYLES, DMV, PAINTS, TRAFFIC_MIX, PARK_MIX, bodyFor, demoCar, fleetVariant, trafficVariant, roadShell, buildCar, buildWheel, buildDriver, curve} from '../car_core.mjs';
+import {BODIES, STYLES, DMV, PAINTS, TRAFFIC_MIX, PARK_MIX, bodyFor, demoCar, fleetVariant, trafficVariant, roadShell, buildCar, buildWheel, buildDriver, curve, VEHICLE_ART, HAND_CAR_ART} from '../car_core.mjs';
 import {LANE} from '../gameplay.js';
 
+assert.deepEqual(Object.keys(VEHICLE_ART).sort(),Object.keys(BODIES).sort(),'all existing road catalog IDs hand-directed');
+assert.equal(Object.keys(HAND_CAR_ART).length,4,'four intensive hand-directed review bodies');
+assert.equal(new Set(Object.entries(VEHICLE_ART).map(([,p])=>JSON.stringify(p))).size,Object.keys(BODIES).length,'distinct original authored profiles');
+assert.ok(!VEHICLE_ART.bus&&!VEHICLE_ART.plow,'separate municipal vehicle art unaffected');
 const count = g => Object.values(g).reduce((n, o) => n + o.position.length / 9, 0);
 for (const [name, S] of Object.entries(BODIES)) for (const detail of [1, 0]) {
   const car = buildCar(name, {detail}), tag = `${name}/${detail}`, box = [9, 9, 9, -9, -9, -9];
