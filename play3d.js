@@ -2423,7 +2423,9 @@ function buildChunk(id, features, d, streets) {
     // Use the final actual support triangles, including curbs and garden walks.
     // The same index is retained for collision/sole queries; no decorative grade.
     supportIndex=new RenderedGround(supportLayers);
-    const hAt=(x,y)=>supportIndex.height(x,y);
+    // The final mesh uses Float32 positions; sample at the same precision so a
+    // sub-millimetre rounding near crossing geometry cannot put a film on the lower face.
+    const hAt=(x,y)=>supportIndex.height(Math.fround(x),Math.fround(y));
     vergeRoad=(x,y)=>{const h=hAt(x,y);return h&&!['terrain','grass'].includes(h.kind)?h:null;};
     const turfMasks=grassAreas.map(a=>({rings:a.rings,box:bbox(a.rings[0]),lift:a.lift??.07})),turfBins=spatialCells(turfMasks,a=>a.box);
     const turfAt=(x,y)=>cellItems(turfBins,x-x0,y-y0).find(v=>insideSurface(x-x0,y-y0,v.rings));
@@ -2432,7 +2434,7 @@ function buildChunk(id, features, d, streets) {
     const landIndex=(x,y)=>2*(Math.floor((y-y0)/4)*64+Math.floor((x-x0)/4));
     nearBlocks(x0,y0); // reuse the existing feature records, but spatially index the verge's repeated probes
     const vergeBuildingBins=spatialCells(regionPoleBlock||[],c=>c.box);
-    const sourceBlocked=(x,y)=>depotCleared(x,y)||cellItems(vergeBuildingBins,x,y).some(c=>insideSurface(x,y,c.rs))||Water.waterAt(x,y)||Water.nearDeck(x,y,.5)!==null||photorealCovers(x,y);
+    const sourceBlocked=(x,y)=>depotCleared(x,y)||cellItems(vergeBuildingBins,x,y).some(c=>insideSurface(x,y,c.rs))||Water.waterAt(x,y)||Water.nearDeck(x,y,7)!==null||FLIGHT?.near(x,y,7)||(x>-855&&x<-716&&y>505&&y<615)||photorealCovers(x,y);
     vergeNatural=(x,y)=>{
       if(x<=x0||x>=x1||y<=y0||y>=y1||!hAt(x,y)||vergeRoad(x,y)||sourceBlocked(x,y)||cellItems(hardBins,x-x0,y-y0).some(v=>insideSurface(x-x0,y-y0,v.rings)))return false;
       const i=landIndex(x,y);if(cropTile?.raw[i]||rawLand?.[i])return false;

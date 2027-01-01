@@ -57,13 +57,13 @@ function bladeAtlas(){
   const width=256,height=128,pixels=new Uint8Array(width*height*4);
   let seed=80637;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
   for(let i=0;i<28;i++){
-    const x=14+rand()*228,root=4+rand()*8,h=35+rand()*91,w=1.2+rand()*3.7,lean=(rand()-.5)*48,shade=169+rand()*81;
+    const x=14+rand()*228,root=4+rand()*8,h=35+rand()*91,w=1.2+rand()*3.7,lean=(rand()-.5)*48,shade=210+rand()*45;
     // Bottom-up RGBA raster (same UV orientation as the bent blade cards).
     // Original antialiased silhouettes are generated without a DOM or image
     // download, including in the real Three.js Node runtime regression.
     for(let y=Math.floor(root);y<Math.min(height,Math.ceil(root+h));y++){
       const t=Math.max(0,Math.min(1,(y+.5-root)/h)),center=x+lean*(.25*t+.75*t*t),half=w*.5*Math.pow(1-t,.65);
-      const left=center-half,right=center+half,tip=Math.min(1,(1-t)*18),tone=shade*(.76+.24*t);
+      const left=center-half,right=center+half,tip=Math.min(1,(1-t)*18),tone=shade*(.84+.16*t);
       for(let X=Math.max(0,Math.floor(left));X<Math.min(width,Math.ceil(right));X++){
         const coverage=Math.max(0,Math.min(X+1,right)-Math.max(X,left))*tip;if(coverage<=0)continue;
         const k=(y*width+X)*4,old=pixels[k+3]/255,alpha=coverage+old*(1-coverage);
@@ -80,7 +80,7 @@ function tuft(){
   const p=[],c=[],i=[],uv=[];
   for(let k=0;k<3;k++){
     const a=k*Math.PI/3+.13*k,x=Math.cos(a),z=Math.sin(a),nx=-z,nz=x,b=p.length/3,w=.22+k*.035,lean=.045+k*.036;
-    for(const [y,r,v,shade] of [[0,w,0,.72],[.52,w*.94,.52,.88],[1,w*.81,1,1.02]]){
+    for(const [y,r,v,shade] of [[0,w,0,.85],[.52,w*.94,.52,.97],[1,w*.81,1,1.04]]){
       for(const sign of [-1,1]){
         p.push(nx*r*sign+x*lean*y*y,y,nz*r*sign+z*lean*y*y);
         c.push(shade,shade,shade);uv.push(sign<0?0:1,v);
@@ -93,7 +93,7 @@ function tuft(){
   g.computeBoundingSphere();return g;
 }
 let pool,lastX=Infinity,lastY=Infinity,last=0,lastSeason=null;
-const fresh=new THREE.Color(0x6d8a46), autumn=new THREE.Color(0x9f935d),dryGrass=new THREE.Color(0x85854c);
+const fresh=new THREE.Color(0x829957), autumn=new THREE.Color(0x9f935d),dryGrass=new THREE.Color(0x99945c);
 const mat=new THREE.Matrix4(),pos=new THREE.Vector3(),quat=new THREE.Quaternion(),axis=new THREE.Vector3(0,1,0),scale=new THREE.Vector3(),col=new THREE.Color();
 function makePool(scene,low){
   const geometry=tuft(),material=new THREE.MeshStandardMaterial({color:0xffffff,map:bladeAtlas(),alphaTest:.28,vertexColors:true,roughness:.94,side:THREE.DoubleSide});
@@ -226,7 +226,7 @@ export function tickGrass(scene,camera,{low,dt,season,enabled=true}){
   for(const t of selected){
     // Grass fades into its underlying photographic texture at the outer band.
     const fade=Math.max(.12,Math.min(1,(fadeRange-t.d)/2));
-    const h=t.height*fade*(t.verge?1.35:.88);pos.set(t.x,t.ground-.008,-t.y);quat.setFromAxisAngle(axis,t.angle);scale.set(t.spread*.70,h,t.spread*.70);
+    const h=t.height*fade*(t.verge?1.10:.88);pos.set(t.x,t.ground-.008,-t.y);quat.setFromAxisAngle(axis,t.angle);scale.set(t.spread*.85,h,t.spread*.85);
     mat.compose(pos,quat,scale);pool.setMatrixAt(n,mat);
     col.copy(dryGrass).lerp(fresh,t.hue);if(t.verge)col.lerp(autumn,.08*(1-t.hue));
     if(season==='fall')col.lerp(autumn,.35);

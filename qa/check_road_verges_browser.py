@@ -41,9 +41,9 @@ SNAP="""async(q)=>{const r=roc3d,c=r.camera,old=c.position.clone(),rot=c.quatern
  const draw=r.renderer.info.render.calls,triangles=r.renderer.info.render.triangles;
  const vp=c.position.toArray(),quat=c.quaternion.toArray();
  const mesh=[...r.chunks.values()].flatMap(c=>(c.group?.children||[]).filter(o=>o.name==='Representative weathered natural road edges'));
- const blades=r.scene.getObjectByName('near turf blades')?.count??0;let count=0,error=0,bad=0;
- for(const o of mesh){const p=o.geometry.attributes.position;for(let i=0;i<p.count;i+=Math.max(1,Math.floor(p.count/100))){const x=p.getX(i),z=p.getY(i),y=-p.getZ(i),h=r.walkGround(x,y,z+.4);if(!Number.isFinite(h))continue;const d=Math.abs(z-h);error=Math.max(error,d);if(d>.045)bad++;count++;}}
- const veneer={meshes:mesh.length,segments:mesh.reduce((s,o)=>s+o.userData.vergeCount,0),vertices:count,maxSupportError:error,bad};
+ const blades=r.scene.getObjectByName('near turf blades')?.count??0;let count=0,error=0,bad=0,badPositions=[];
+ for(const o of mesh){const p=o.geometry.attributes.position;for(let i=0;i<p.count;i+=Math.max(1,Math.floor(p.count/100))){const x=p.getX(i),z=p.getY(i),y=-p.getZ(i),h=r.walkGround(x,y,z+.4);if(!Number.isFinite(h))continue;const d=Math.abs(z-h);error=Math.max(error,d);if(d>.045){bad++;if(badPositions.length<12)badPositions.push({x,y,z,h,base:r.groundAt?.(x,y),surface:r.audioSurfaceAt(x,y,h)});}count++;}}
+ const veneer={meshes:mesh.length,segments:mesh.reduce((s,o)=>s+o.userData.vergeCount,0),vertices:count,maxSupportError:error,bad,badPositions};
  r.setView(null);c.position.copy(old);c.quaternion.copy(rot);c.fov=fov;c.updateProjectionMatrix();r.renderer.setPixelRatio(ratio);
  return {png,draw,triangles,samples,blades,veneer,ground,camera:vp,quat,loaded:[...r.chunks.keys()].sort()};}"""
 SETUP_WALK="""q=>{const r=roc3d,m=r.me,v=q.edge;if(!v)return null;
@@ -117,7 +117,7 @@ try:
       data=snap(page,variant+'-'+name+'-'+weather,q)
       report[variant][name][weather]=data;assert data['veneer']['bad']==0,(name,weather,data['veneer']);print(variant,name,weather,{k:v for k,v in data.items() if k not in ('camera','quat')},flush=True)
      if name in ('crescent','rural') and q.get('edge') and 'movement' not in report[variant]:
-      page.evaluate(FREEZE,'sun');report[variant]['movement']=movement(page,q)
+      page.evaluate(FREEZE,'sun');report[variant]['movement']=movement(page,q);print(variant,'movement',report[variant]['movement'],flush=True)
     report[variant]['errors']=errors;report[variant]['missing_assets']=bad_http;assert not errors and not bad_http,(errors,bad_http)
     page.close()
    assert views['crescent'].get('edge') or views['rural'].get('edge'),'No mapped natural verge selected'
