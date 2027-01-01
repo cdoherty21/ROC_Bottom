@@ -8,7 +8,7 @@ const a=planRoadVerges({...args,low:true}),b=planRoadVerges({...args,low:false})
 assert.ok(a.length>70&&a.length<=160&&b.length>a.length&&b.length<=300,[a.length,b.length]);
 assert.deepEqual(a,planRoadVerges({...args,low:true}));
 for(const s of a){
- assert.ok(s.nx*s.nx+s.ny*s.ny>.99);assert.ok(s.A.outer>.1&&s.A.outer<.42);
+ assert.ok(s.nx*s.nx+s.ny*s.ny>.99);assert.ok(s.A.outer>.1&&s.A.outer<.46&&s.A.inner>.05&&s.A.inner<.30);
  const [x,y]=s.m;
  assert.ok(roadAt(x-s.nx*.05,y-s.ny*.05));assert.equal(roadAt(x+s.nx*.4,y+s.ny*.4),null);
  assert.ok(vergeContains(s,x+s.nx*.6,y+s.ny*.6));assert.ok(!vergeContains(s,x-s.nx*.6,y-s.ny*.6));

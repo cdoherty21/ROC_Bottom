@@ -7,8 +7,11 @@ let sharedMaterial;
 function material(){
  if(sharedMaterial)return sharedMaterial;
  const c=document.createElement('canvas');c.width=256;c.height=128;const g=c.getContext('2d');
- const mask=g.createLinearGradient(0,128,0,0);mask.addColorStop(0,'rgba(118,111,93,0.9)');mask.addColorStop(.32,'rgba(105,100,84,.57)');mask.addColorStop(.72,'rgba(116,108,86,.13)');mask.addColorStop(1,'rgba(112,102,83,0)');
- g.fillStyle=mask;g.fillRect(0,0,256,128);
+ for(let i=0;i<256;i+=2){
+  const jitter=.55+.4*vergeHash(i,1,47)+.18*Math.sin(i*.19),depth=82+34*vergeHash(i,5,17);
+  const strip=g.createLinearGradient(0,128,0,128-depth);strip.addColorStop(0,'rgba(123,115,96,0.88)');strip.addColorStop(.38,'rgba(107,102,88,.53)');strip.addColorStop(1,'rgba(107,102,88,0)');
+  g.globalAlpha=Math.min(1,jitter);g.fillStyle=strip;g.fillRect(i,128-depth,2,depth);
+ }g.globalAlpha=1;
  for(let i=0;i<4200;i++){
   const x=vergeHash(i,8,3)*256,y=vergeHash(i,13,7)*128,k=vergeHash(i,17,11),f=y/128,w=.35+1.9*k;
   if(vergeHash(i,19,17)>f*f*.95+.07)continue;

@@ -51,7 +51,7 @@ export function planRoadVerges({rings,features,bounds,roadAt,groundAt,naturalAt,
   if(!pass)continue;
   const g=[p,m,q].map(([x,y])=>groundAt(x+nx*.22,y+ny*.22));if(g.some(v=>!finite(v))||Math.max(...g)-Math.min(...g)>.55)continue;
   const extent=1.1+vergeHash(...m,17)*1.45;
-  const art=([x,y])=>({inner:.045+.125*vergeHash(x,y,31),outer:.11+.29*vergeHash(x,y,43),gain:.42+.46*vergeHash(x,y,59)});
+  const art=([x,y])=>({inner:.06+.23*vergeHash(x,y,31),outer:.11+.34*vergeHash(x,y,43),gain:.42+.46*vergeHash(x,y,59)});
   const A=art(p),B=art(q),C=art(m);
   const test=([x,y],v)=>roadAt(x-nx*v.inner,y-ny*v.inner)?.kind==='road'&&!blocked(x+nx*v.outer,y+ny*v.outer)&&naturalAt(x+nx*v.outer,y+ny*v.outer)&&!roadAt(x+nx*v.outer,y+ny*v.outer);
   if(!test(p,A)||!test(m,C)||!test(q,B))continue;
