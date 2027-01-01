@@ -68,6 +68,17 @@ try:
    turn=keys(page,['w','d'],2.0);assert heading_delta(forward,turn)>.12 and turn['ground'],turn
    page.screenshot(path=str(out/'taxi-turn.png'))
    report['ramp']=[start,back,stopped,forward,turn]
+   # A6 was the overlooked large-jet case: authored gate placement with real
+   # streamed airport geometry and the same keyboard controls as normal boarding.
+   report['terminal']=[]
+   for type in ['regional175','narrow320','narrow738']:
+    page.evaluate("""(type)=>{const f=roc3d.flight;f.abort();for(const p of f.airport.traffic.planes)f.airport.traffic.remove(p);
+      const stand=f.airport.A.stands.find(s=>s.id==='A6');const q=f.airport.traffic.parkPose(stand, f.airport.parked.find(p=>p.type===type)?.T || ({regional175:{len:31.68},narrow320:{len:37.57},narrow738:{len:39.47}}[type]));f.spawn(type,q.x,q.y,q.h); }""",type)
+    page.wait_for_function("()=>{const r=roc3d,a=r.flight.craft?.a;return a&&r.chunks.get(r.stream().id(a.x,a.y))?.group}",timeout=240000)
+    waitsim(page,1.5);before=snap(page);reverse=keys(page,['s'],4)
+    assert reverse['pushback'] and not reverse['blocked'] and signed_delta(before,reverse)<-3 and reverse['health']==100 and reverse['ground'],(type,before,reverse)
+    page.screenshot(path=str(out/('gate-A6-'+type+'.png')))
+    report['terminal'].append([before,reverse])
    # Same actual aircraft input path, isolated runway fixture.
    before=runway_fixture(page)
    page.evaluate("""()=>{window.qaPad={connected:true,id:'QA DualSense',index:0,mapping:'standard',timestamp:0,axes:[0,0,0,0],buttons:Array.from({length:18},()=>({value:0,pressed:false,touched:false}))};
