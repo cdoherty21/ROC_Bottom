@@ -1,0 +1,47 @@
+name: Actual unique NPC voice playback and persistence
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+concurrency:
+  group: npc-voice-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  real-crowd:
+    if: github.head_ref == 'dot/npc-distinct-original-voices'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        quality: [low, auto]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v4
+        with:
+          ref: e218546daf2d7876f176e8fbdeda9485aec2dcae
+          path: work/live
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: |
+          git fetch origin 0ebbb6b5cfdc8a80ccca0545a42e1440a22eca5e --depth=1
+          python qa/stage_published_runtime.py
+          python -m pip install playwright
+          if ! command -v google-chrome && ! command -v chromium; then python -m playwright install chromium; fi
+          node tests/test_npc_voice.mjs
+          node tests/test_expanded_named_voice.mjs
+      - run: python -u qa/check_npc_voice_browser.py work/main-fixture qa-npc-output '${{ matrix.quality }}'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: npc-playback-${{ matrix.quality }}
+          path: qa-npc-output
+          retention-days: 1
+          if-no-files-found: ignore
