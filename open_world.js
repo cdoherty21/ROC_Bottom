@@ -11,6 +11,7 @@ import {PAINTS, BODIES, fleetVariant} from '/car_core.mjs';
 import {PlayerVehicleController,chassisSpeed,chasePitch} from '/driving_core.mjs';
 import {TireFX} from '/tire_fx3d.js';
 import {createSpeedometer} from '/drive_hud.mjs';
+import {HighwayTraffic} from '/highway_traffic.mjs';
 import {initialFuel,normalizedFuel,initializeFuel,mappedFuelStation,fuelStop,refillAtStation,fuelCapacity} from '/vehicle_fuel.mjs';
 import {createVehicle, CLASSES, highwayHalf, footprint, vehicleGroundContact, vehicleContains} from '/vehicle_physics.js';
 import {CHARACTER,capsuleHitsPrism,vehiclePrism,hullRing,polygonHitsPrism,vehicleContactEnabled,sweepVehiclePlayer,vehicleImpactVector} from '/collision_core.mjs';
@@ -142,13 +143,14 @@ export function createOpenWorld(api) {
   const cyclists=new BikeTraffic();
   const bikePool=new Map(),bikeSphere=new THREE.Sphere(new THREE.Vector3(),1.4);
   let graph = {nodes: new Map(), edges: []}, segGrid = new Map(), roadSig = '', fuelStations=[];
+  const highwayTraffic=new HighwayTraffic({max:34});
   function refreshRoads() {
     const chunks=api.stream().cache;
     // Compare actual loaded tile keys. Different tiles can have identical point counts.
     const sig=[...chunks.keys()].sort().join('|');
     if(sig===roadSig)return;
     roadSig=sig;
-    const roads = [], footpaths=[], highways=[], bikeFeatures=[], seen = new Set(),stations=new Map(),venues=new Map(),serviceSites=new Map();
+    const roads = [], footpaths=[], motorways=[], highways=[], bikeFeatures=[], seen = new Set(),stations=new Map(),venues=new Map(),serviceSites=new Map();
     for (const c of chunks.values()) for (const f of c.features) {
       if(!serviceSites.has(f.id)&&f.points?.length&&(['school','house','detached','residential','semidetached_house'].includes(f.tags?.building)||f.tags?.amenity==='school'||f.tags?.leisure==='park'||f.tags?.shop||['restaurant','cafe','fast_food'].includes(f.tags?.amenity))){
         const pp=f.points; const kind=f.tags?.building==='school'||f.tags?.amenity==='school'?'school':f.tags?.leisure==='park'?'park':f.tags?.shop||['restaurant','cafe','fast_food'].includes(f.tags?.amenity)?'commerce':'home';
@@ -164,6 +166,7 @@ export function createOpenWorld(api) {
       seen.add(f.id);
       if(['footway','pedestrian','path'].includes(t.highway)&&!bridge&&!Number(t.layer)&&t.area!=='yes'&&t.footway!=='crossing'&&!['private','no','customers','permit'].includes(t.access)&&!['no','private'].includes(t.foot)&&!String(t.name||'').toLowerCase().includes('skyway')&&f.points?.length>=2)
         footpaths.push({id:f.id,points:f.points,name:t.name||''});
+      if(/^motorway(_link)?$/.test(t.highway||''))motorways.push(f);
       const half=highwayHalf(t),drivable=DRIVABLE.has(t.highway);
       if(half||bridge&&drivable){
         const width=Number(t.width),lanes=Number(t.lanes),w=width>0&&width<=20?width/2:lanes>0&&lanes<=10?lanes*1.65:ROAD_HALF[t.highway]||4.5;
@@ -173,7 +176,7 @@ export function createOpenWorld(api) {
       if(!drivable||bridge||Number(t.layer)>0)continue;
       roads.push({id:f.id,points:f.points,highway:t.highway,oneway:t.oneway==='yes',name:t.name||'',driveTags:t});
     }
-    fuelStations=[...stations.values()];graph = roadGraph(roads); segGrid = new Map();
+    fuelStations=[...stations.values()];highwayTraffic.setRoads(motorways);graph = roadGraph(roads); segGrid = new Map();
     for (const r of roads.concat(highways)) for (let i = 1; i < r.points.length; i++) {
       const [a, b] = [r.points[i - 1], r.points[i]], half = r.half || ROAD_HALF[r.highway] || 4.5;
       for (let gx = Math.floor((Math.min(a[0], b[0]) - half) / 20); gx <= Math.floor((Math.max(a[0], b[0]) + half) / 20); gx++)
@@ -1852,7 +1855,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       cross.hidden = api.failureActive?.() || sights > .5 || wheelOpen || driving || arsenal.current === 'unarmed';
       // Traffic and pedestrians
       for (const c of commotion) c.t -= rdt; while (commotion.length && commotion[0].t <= 0) commotion.shift();
-      const obstacles = [{x: me.x, y: me.y, r: .5}, {x: ringo.x, y: ringo.y, r: .3}];
+      const obstacles = [{x: me.x, y: me.y, z: me.z, r: .5}, {x: ringo.x, y: ringo.y, r: .3}];
       if (car.placed) obstacles.push({x: car.x, y: car.y, r: 2.2});
       const scared = driving && Math.abs(car.speed) > 4 ? [{x: car.x, y: car.y, r: 7, t: 1}] : [];
       for (const c of police.cars) obstacles.push({x: c.v.x, y: c.v.y, r: 2.2, id: c.id});
@@ -1893,6 +1896,12 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
         const clear=(a,b)=>{const surface=api.sidewalkAt?.(a,b);return loaded(a,b)&&(surface==='vehicle'||surface==null&&!!roadAt(a,b))&&!colliderHit(a,b,groundAt(a,b)+.6);};
         const w=bus?1.2:.85,s=Math.sin(h)*w,c=Math.cos(h)*w;return clear(x,y)&&clear(x+s,y-c)&&clear(x-s,y+c);
       }, carSpawnAllowed: (x,y) => loaded(x,y) && !colliderHit(x,y,groundAt(x,y)+.7), commotion: [...commotion, ...scared], blocked: (x,y)=>walkBlocked(x,y)||cyclists.actors.some(b=>Math.hypot(x-b.x,y-b.y)<.9), sidewalk:pedSidewalk, ambientShops:plaquesPlaced?SHOPS.filter(sh=>sh.kind!=='courier'&&sh.lit):[], sirens: police.sirens, ...(api.world ? {density: api.world().density, rain: api.world().rain, hour:api.world().hour, day:api.world().day} : {})});
+      { // Expressway cars share the drawing, collision and carjacking of the city's cars; their driving is highway_traffic.mjs.
+        const city=traffic.cars.filter(c=>!c.hw),at=(x,y,z)=>vehicleGroundAt(x,y,z===80?80:z===null||z===undefined?groundAt(x,y)+.6:z+.6);highwayTraffic.cars=highwayTraffic.cars.filter(c=>traffic.cars.includes(c)&&c.speed>=0);
+        const block=[...obstacles.filter(o=>!o.bike),...city.map(c=>({x:c.x,y:c.y,z:c.z,r:1.1,heading:c.heading,speed:c.speed}))];if(car.placed)block.push({x:car.x,y:car.y,z:car.z,r:1.1,len:carDims.len,heading:car.heading,speed:car.vx||0});
+        const density=api.world?.().density?.cars??1;
+        highwayTraffic.update(dt,{player:{x:driving?car.x:me.x,y:driving?car.y:me.y},obstacles:block,hidden,loaded,ground:at,cap:Math.round(Math.max(3,(LOW?18:34)*Math.min(1,.25+density*.75)-city.length*.25)),rain:!!api.world?.().rain,allowed:trafficMotionAllowed});
+        traffic.cars=[...city,...highwayTraffic.cars]; }
       for (const ev of traffic.events.splice(0)) if(ev.type==='greg-plow'){markPlowedDrive(ev);const dx=ev.x-camera.position.x,dy=ev.y+camera.position.z,f=viewDir(),L=Math.hypot(f.x,f.y)||1;if(Math.hypot(dx,dy)<22)soundCue('engine-heavy-load',{gain:.10,cooldown:7,emitter:'greg-plow',rel:{x:dx*f.y/L-dy*f.x/L,y:dx*f.x/L+dy*f.y/L}});}else if(ev.type==='greg-job-complete'){try{store.setItem('roc.greg.plow.v1',JSON.stringify({day:traffic.gregDay,keys:[...traffic.gregDone]}));}catch{}}else if (ev.type === 'honk') { const d = camera.position, f = viewDir(), dx = ev.x - d.x, dy = ev.y + d.z, L = Math.hypot(f.x, f.y) || 1; blip('horn', {x: dx * f.y / L - dy * f.x / L, y: dx * f.x / L + dy * f.y / L}); }
       npcAudioTick(dt);
       police.update(dt);

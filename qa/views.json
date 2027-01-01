@@ -3816,6 +3816,42 @@
     630
    ],
    "quality": "low"
+  },
+  "hw-traffic": {
+   "note": "I-490 traffic",
+   "x": 1500,
+   "y": -1150,
+   "h": 7,
+   "yaw": 88,
+   "pitch": -6,
+   "fov": 62,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1120,
+    630
+   ],
+   "quality": "low"
+  },
+  "hw-flyover": {
+   "note": "Flyover in the Can of Worms",
+   "x": 3660,
+   "y": -1120,
+   "h": 30,
+   "yaw": 190,
+   "pitch": -20,
+   "fov": 62,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1120,
+    630
+   ],
+   "quality": "low"
   }
  },
  "parcel-five-turf": {
