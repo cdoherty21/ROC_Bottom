@@ -43,7 +43,7 @@ def actual(browser,path,label,catalog=False):
    img=Image.open(io.BytesIO(base64.b64decode(state.pop('png').split(',',1)[1]))).convert('RGB')
    img.save(OUT/f'{label}-{type}-{view}.png');shots[type+'-'+view]=state;print(label,type,view,state,flush=True)
   for view in ['chase','onboard']:
-   p.evaluate("""async onboard=>{if(window.qaBoat)window.qaBoat.dispose();const v=(await fetch('./release.json').then(q=>q.json())).version,B=await import('./boat_activity.js?v='+v),P=await import('./boat_practice.js?v='+v);window.qaBoat=B.createView(document.getElementById('host'));qaBoat.draw(new P.BoatPractice(),onboard);}""",view==='onboard')
+   p.evaluate("""async onboard=>{if(window.qaBoat)window.qaBoat.dispose();const v=(await fetch('./release.json').then(q=>q.json())).version,B=await import('./boat_activity.js?v='+v),P=await import('./boat_practice.js?v='+v);window.qaBoat=B.createView(document.getElementById('host'));qaBoat.draw(new P.BoatPractice(),onboard);}""",view=='onboard')
    p.locator('#host canvas').screenshot(path=str(OUT/f'{label}-boat-{view}.png'));p.evaluate('qaBoat.dispose();window.qaBoat=null')
   assert not errors,errors
  finally:p.close();s.shutdown()
