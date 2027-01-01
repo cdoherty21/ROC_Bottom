@@ -846,11 +846,15 @@ export class ClipAnimator {
     if (lead) {
       const scale=this.rig.stockGait?this.rig.root.scale.y:0;
       const measured=Number.isFinite(o.travelled)&&dt>0?o.travelled/dt:speed;
-      const advance=dt*gaitCyclesPerSecond(this.canAnchorFeet?Math.min(speed,measured):speed,this.w,this.durations,scale);
+      // The library's jog is a long, low sprinter's stride. People jog at about 165 steps a minute whatever their speed, so a slow jog takes shorter, quicker
+      // steps (trim), and the hips ride higher over straighter legs (rise).
+      const jogW=this.rig.stockGait?(this.w.Jog_Fwd_Loop||0)/Math.max(1e-3,(this.w.Walk_Loop||0)+(this.w.Jog_Fwd_Loop||0)+(this.w.Sprint_Loop||0)):0;
+      this.trim=1-(1-Math.max(.70,Math.min(1,speed/(3.56+.9*Math.min(1,Math.max(0,speed-3)))) ))*jogW;this.jogW=jogW;
+      const advance=dt*gaitCyclesPerSecond(this.canAnchorFeet?Math.min(speed,measured):speed,this.w,this.durations,scale)/this.trim;
       this.footfall=!!(this.rig.stockGait&&this.canAnchorFeet&&measured>.3&&crossedGaitContact(this.phase,advance));
       this.phase=(this.phase+advance)%1;
       for (const n of ['Walk_Loop', 'Jog_Fwd_Loop', 'Sprint_Loop']) if (this.a[n]) { this.a[n].time = this.phase * this.a[n].getClip().duration; this.a[n].timeScale = 0; }
-    } else for (const n of ['Walk_Loop', 'Jog_Fwd_Loop', 'Sprint_Loop']) if (this.a[n]) this.a[n].timeScale = 0;
+    } else { this.trim=1;this.jogW=0; for (const n of ['Walk_Loop', 'Jog_Fwd_Loop', 'Sprint_Loop']) if (this.a[n]) this.a[n].timeScale = 0; }
     // A bounded crossfade, including an interrupted gesture, always sums
     // to one. Advance to the requested wall-time phase explicitly.
     let shotW=0,fadeW=0;
@@ -883,6 +887,10 @@ export class ClipAnimator {
     for(let i=0;i<this.blinkTargets.length;i++){const t=this.blinkTargets[i];this.blinkBase[i]=t.mesh.morphTargetInfluences[t.index];}
     this.layerApplied=true;
     this.procedural(dt, o, act);
+    if(o.carAction?.feet&&this.legs.length===2){
+      this.rig.root.parent?.updateMatrixWorld(true);const A=new THREE.Vector3();
+      this.legs.forEach((l,i)=>{const f=o.carAction.feet[i];if(!(f?.hold>.01))return;l.ankle.getWorldPosition(A);twoBone(l,(f.y+.095-A.y)*f.hold,(f.x-A.x)*f.hold,(f.z-A.z)*f.hold);});
+    }
     if(o.carAction?.handle){
       const c=o.carAction;reachArmTo(this.reaching[1],c.handle,c.reach*(1-c.seat));reachArmTo(this.reaching[0],c.handle,c.pull);
     }
@@ -899,8 +907,12 @@ export class ClipAnimator {
     // While walking the clip lifts feet itself; plant fully when standing, half when moving.
     const w = Math.max(.35, 1 - Math.min(1, moving / 2.5)), k = 1 - Math.exp(-dt * 12);
     const drop = Math.min(0, ...gaps) * w; this.drop += (drop - this.drop) * k;
-    root.position.y = this.baseY + this.drop / (root.parent.getWorldScale(new THREE.Vector3()).y || 1); root.updateMatrixWorld(true);
-    this.legs.forEach((l, i) => { this.footOff[i] += (gaps[i] * w - this.footOff[i]) * k; const lift = this.footOff[i] - this.drop; if (Math.abs(lift) > .004) twoBone(l, lift); });
+    // A jogger's hips travel nearly level. The clip sinks deep after each landing and springs high in the air, so most of that
+    // swing is taken out around a height of 1.1 leg lengths; the weight-bearing knee then bends like a runner's, not a squat.
+    let need=0;if(this.jogW>.02){const H=new THREE.Vector3(),K=new THREE.Vector3(),F=new THREE.Vector3();let y=0,len=0;for(const l of this.legs){l.hip.getWorldPosition(H);l.knee.getWorldPosition(K);l.ankle.getWorldPosition(F);y+=H.y/this.legs.length;len+=(H.distanceTo(K)+K.distanceTo(F))/this.legs.length;}need=Math.max(-.08,Math.min(.14,(R.y+1.095*len-y)*.7));}
+    this.riseW=(this.riseW||0)+((this.jogW||0)-(this.riseW||0))*(1-Math.exp(-dt*10));this.rise=need*this.riseW;
+    const rise=this.rise;root.position.y = this.baseY + (this.drop+rise) / (root.parent.getWorldScale(new THREE.Vector3()).y || 1); root.updateMatrixWorld(true);
+    this.legs.forEach((l, i) => { this.footOff[i] += (gaps[i] * w - this.footOff[i]) * k; const lift = this.footOff[i] - this.drop - rise; let dx=0,dz=0;if((this.trim??1)<.995){const h=l.hip.getWorldPosition(new THREE.Vector3()),a=l.ankle.getWorldPosition(new THREE.Vector3());dx=(h.x-a.x)*(1-this.trim);dz=(h.z-a.z)*(1-this.trim);} if (Math.abs(lift) > .004||dx||dz) twoBone(l, lift, dx, dz); });
     // Small horizontal stance correction on the planted toe. Capture its
     // world contact while low, release on swing or a grade/position jump;
     // never pull the collider or force a planted foot across a kerb.
@@ -1026,14 +1038,22 @@ export class ClipAnimator {
     turn(spine, fwd, this.lean);
     // Life in the walk: the library walk holds the arms and chest still. Each arm swings against the leg on its own side, the shoulders
     // turn against the hips, and a run stands taller than the library's hunched sprint.
+    // Nobody walks alike: each person has their own arm swing, hip sway, slouch and head carriage (from their seed), and shifts weight while standing.
+    const me=this.manner??=(()=>{let s=(this.mannerSeed??Math.floor(Math.random()*9999))*7919+13;const r=()=>((s=(s*16807)%2147483647)/2147483647);return {arms:.55+r()*.75,sway:.02+r()*.05,slouch:-.03+r()*.12,nod:r()*.06,hold:r(),beat:r()*9};})();
+    if(free&&o.manner&&!this.wasAction&&!o.carAction){
+      const still=this.w.Idle_Loop||0,go=this.w.Walk_Loop||0,t=(this.standing=(this.standing||0)+dt)*.55+me.beat,shift=Math.sin(t)*Math.min(1,Math.abs(Math.sin(t*.37))*1.6),roll=Math.sin(this.phase*Math.PI*2)*me.sway*go;
+      turn(spine,side,me.slouch*(still+go));turn(neck,side,-me.slouch*.8*(still+go)-me.nod*go*Math.abs(Math.sin(this.phase*Math.PI*2)));
+      turn(spine,fwd,roll+.035*shift*still);turn(neck,fwd,-roll*.7-.03*shift*still);turn(head,up,.10*Math.sin(t*.61)*still);
+    }
+    const swing=o.manner?me.arms:1;
     if(free&&this.canAnchorFeet&&!o.talking&&!this.wasAction){
       const stroll=(this.w.Walk_Loop||0),jog=(this.w.Jog_Fwd_Loop||0),dash=(this.w.Sprint_Loop||0),A=new THREE.Vector3(),B=new THREE.Vector3();
       const reach=this.legs.map(l=>{l.hip.getWorldPosition(A);l.knee.getWorldPosition(B);B.sub(A);return Math.atan2(B.dot(fwd),-B.y);});
       if(reach.length===2){
-        for(let i=0;i<2;i++){turn(this.arms[i],side,(reach[i]-(reach[0]+reach[1])/2)*(.85*stroll+.12*jog));}
+        for(let i=0;i<2;i++){turn(this.arms[i],side,(reach[i]-(reach[0]+reach[1])/2)*(.85*stroll+.12*jog)*(o.manner&&o.busyArm===i?.15:swing));}
         const twist=(reach[0]-reach[1])*(.13*stroll+.1*jog);turn(this.chest,up,twist);turn(neck,up,-twist);
       }
-      if(dash+jog>.01){const tall=.17*dash+.05*jog;turn(this.chest,side,-tall);turn(neck,side,tall*.45);}
+      if(dash+jog>.01){const tall=.17*dash+.15*jog;turn(this.chest,side,-tall);turn(neck,side,tall*.45);}
     }
     turn(spine,side,this.pitchLean);
   }

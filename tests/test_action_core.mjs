@@ -45,3 +45,6 @@ for(const name of ['hatch','sedanM','crossover','pickup','van']){
   }
 }
 console.log('Reversible boarding timeline, all door profiles and actual high-poly mesh partitions passed.');
+// Feet when getting in: the right foot goes first and lands before the left one leaves the ground; getting out mirrors it.
+{ const {carFeet}=await import('../action_core.mjs'); let rightIn=null,leftOff=null; for(let i=0;i<=200;i++){const [l,r]=carFeet('enter',i/200);if(rightIn===null&&r.into>=1)rightIn=i;if(leftOff===null&&l.into>0)leftOff=i;for(const f of [l,r]){if(!(f.into>=0&&f.into<=1&&f.arc>=-1e-9&&f.arc<=1&&f.hold>=0&&f.hold<=1))throw Error('feet out of range');}}
+  if(!(rightIn<leftOff))throw Error('one foot always stays down'); const a=carFeet('enter',.3),b=carFeet('exit',.7); if(Math.abs(a[1].into-b[1].into)>1e-9)throw Error('exit is not the reverse'); console.log('car entry footwork OK'); }

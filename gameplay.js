@@ -1198,7 +1198,10 @@ export class Traffic {
   pedMove(p, q, speed, dt, ctx, sidewalk=false) {
     const dx=q.x-p.x,dy=q.y-p.y,L=Math.hypot(dx,dy);
     if(L<.0001)return true;
-    const step=Math.min(L,speed*dt), nx=p.x+dx/L*step,ny=p.y+dy/L*step;
+    // A walker takes a step or two to get going, and slows to let someone by instead of stopping dead.
+    const near=sidewalk?this.peds.reduce((m,o)=>{if(o===p)return m;const ox=o.x-p.x,oy=o.y-p.y,f=(ox*dx+oy*dy)/L;return f>.1&&f<1.9&&Math.abs(ox*dy-oy*dx)/L<.5?Math.min(m,f):m;},9):9;
+    p.v=Math.min(speed*(near<1.9?.35+.34*near:1),(p.movedAt>this.t-.12?p.v||0:0)+2.4*dt+(p.movedAt>this.t-.12?0:.25));p.movedAt=this.t;
+    const step=Math.min(L,p.v*dt), nx=p.x+dx/L*step,ny=p.y+dy/L*step;
     if(ctx.blocked?.(nx,ny) || sidewalk && ctx.sidewalk?.(nx,ny)===false) return false;
     // A car stopped on the actual crosswalk is not empty space. Ordinary
     // cars already see pedestrians as obstacles; both sides now yield.

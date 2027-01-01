@@ -69,7 +69,13 @@ assert.equal(ctx.occupant.model,actor);assert.equal(traffic.peds.length,0);
   assert.ok(ctx.boarding);
   for(let i=0;i<24;i++)vm.runInContext('advanceBoarding(1/30)',ctx);
   assert.ok(door>.8);assert.equal(hero.root.visible,true);assert.equal(carMesh.visible,true);
-  for(let i=0;i<28;i++)if(ctx.boarding)vm.runInContext('advanceBoarding(1/30)',ctx);
+  // Check the configured exit duration rather than an old hardcoded
+  // 1.73-second choreography. It must still be active one tick before
+  // the authored end, and complete on the first tick at/after it.
+  const exitTicks=Math.ceil(ctx.CAR_ACTION_SECONDS*30);
+  for(let i=24;i<exitTicks-1;i++)vm.runInContext('advanceBoarding(1/30)',ctx);
+  assert.ok(ctx.boarding,'exit cannot finish before its authored duration');
+  vm.runInContext('advanceBoarding(1/30)',ctx);
   assert.equal(ctx.boarding,null);assert.equal(door,0);assert.equal(hero.root.visible,true);
   assert.ok(Math.hypot(me.x-car.x,me.y-car.y)>1);
   assert.equal(carMesh.visible,true,'the parked borrowed car stays visible after exit');
