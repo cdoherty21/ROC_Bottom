@@ -2618,6 +2618,36 @@
    "owner_reviewed": false
   },
   {
+   "id": "lyell392",
+   "name": "392 Lyell Avenue",
+   "district": "remaining-city",
+   "osm_id": "msft-global-b09216d2823857d9c723",
+   "map_names": [],
+   "model": "photographic model (photoreal/lyell392)",
+   "published_height_m": null,
+   "current_status": "Bar; confirm on site.",
+   "sources": [
+    "https://www.loopnet.com/Listing/392-Lyell-Ave-Rochester-NY/5227577/"
+   ],
+   "next_step": "Owner review.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "auditorium",
+   "name": "Auditorium Theatre and former Masonic Temple",
+   "district": "east-main-outer",
+   "osm_id": "osm-way-134651920",
+   "map_names": [],
+   "model": "photographic model (photoreal/auditorium)",
+   "published_height_m": null,
+   "current_status": "Theater and performing arts center, open.",
+   "sources": [
+    "https://rbtl.org/about/history/"
+   ],
+   "next_step": "Owner review.",
+   "owner_reviewed": false
+  },
+  {
    "id": "stjacob",
    "name": "740 Hudson Avenue (corner shop)",
    "district": "remaining-city",

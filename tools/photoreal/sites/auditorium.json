@@ -1,0 +1,131 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2026-12-31",
+  "use": "Theater and performing arts center",
+  "address": "875-885 East Main Street",
+  "built": "1930",
+  "about": "Built as a Masonic temple with a huge hall. Broadway tours, concerts and a famous theater organ play here now.",
+  "tenants": [
+   {
+    "name": "Auditorium Theatre",
+    "kind": "Theater",
+    "where": "east part",
+    "status": "open"
+   },
+   {
+    "name": "Performing arts center",
+    "kind": "Halls and offices",
+    "where": "west part",
+    "status": "open"
+   }
+  ],
+  "evidence": "Street fronts from three photographs. West side, back and details behind the tree are estimates. Carvings are left plain.",
+  "sources": [
+   "https://rbtl.org/about/history/",
+   "https://rbtl.org/venue-info/directions-parking/"
+  ],
+  "signs": {
+   "name": {
+    "text": "AUDITORIUM",
+    "style": "letters",
+    "fg": "#f2efe6",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   }
+  }
+ },
+ "photos": [
+  {
+   "url": "https://rbtl.org/venue-info/directions-parking/",
+   "credit": "Rochester Broadway Theatre League (looked at only)",
+   "shows": "Both fronts from the air"
+  },
+  {
+   "url": "https://rbtl.org/about/history/",
+   "credit": "Rochester Broadway Theatre League (looked at only)",
+   "shows": "Both fronts about 1930"
+  },
+  {
+   "url": "https://michaelminn.net/theatres/new_york_state/rochester_auditorium_theatre/index.html",
+   "credit": "Michael Minn (looked at only)",
+   "shows": "Theater front, straight on, 2002"
+  }
+ ],
+ "evidence": "Three photographs, OSM outlines, LiDAR heights.",
+ "views": {
+  "auditorium-front": {
+   "note": "Theater front, straight on",
+   "x": 619,
+   "y": 861,
+   "h": 1.7,
+   "yaw": 196,
+   "pitch": 22,
+   "fov": 86,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "auditorium-temple": {
+   "note": "Temple front",
+   "x": 572,
+   "y": 868,
+   "h": 1.7,
+   "yaw": 196,
+   "pitch": 18,
+   "fov": 84,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "auditorium-air": {
+   "note": "As in the drone photograph",
+   "x": 612,
+   "y": 912,
+   "h": 42,
+   "yaw": 190,
+   "pitch": -22,
+   "fov": 70,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "auditorium-west": {
+   "note": "From the west",
+   "x": 535,
+   "y": 850,
+   "h": 1.7,
+   "yaw": 255,
+   "pitch": 12,
+   "fov": 80,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

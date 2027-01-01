@@ -4,7 +4,7 @@ Made by `python3 tools/photoreal/status.py`; do not edit by hand. The same mark 
 
 | Mark | Meaning | Count |
 |---|---|---|
-| Built from real pictures | At least the main front follows photographs or video of that building | 129 buildings, 0 homes |
+| Built from real pictures | At least the main front follows photographs or video of that building | 131 buildings, 0 homes |
 | Estimate | Real outline, style, year and size from public records; no picture was used for its looks | 9541 homes |
 | Invented | Made for the story | 1 |
 | Plain map shape | Not built yet | everything else |
@@ -920,6 +920,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | 318 to 328 East Avenue (`eastrow`) | the back and most of the Lawrence Street side are estimates. |
 | 344 East Avenue (`iron344`) | the western bay repeats them. Ornament is simplified. Sides and back are estimates. |
 | 360 East Avenue (`east360`) | Sides and back are estimates. |
+| 392 Lyell Avenue (`lyell392`) | The rear is an estimate. |
 | 400 Packett's Landing (`porterhouse`) | West and east walls are estimates. |
 | 41 Chestnut Street (Yawman and Erbe) (`chestnut41`) | Sides and back are estimates. |
 | 47 to 55 State Street (`lovehate`) | the 47 awning lettering is replaced by the shop name, and the nonprofit has a plain sign in an estimated place. Backs and sides are estimates. |
@@ -928,6 +929,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Alliance Building (`alliance`) | nothing noted |
 | Anthology (`anthology`) | The East Avenue front carries the corner’s pattern round and is an estimate, with no shop signs because no current shop was confirmed. The north end and back are estimates. |
 | Atrium Building (`atrium`) | The sloping roof glass and the rear are estimates. |
+| Auditorium Theatre (`auditorium`) | West side, back and details behind the tree are estimates. |
 | Bausch & Lomb Public Library (`bauschlib`) | the hidden south and east walls of the blocks behind are estimates. |
 | Bethel Christian Fellowship (`bethel`) | South and east walls are estimates. |
 | Bethel Christian Fellowship, stone church (`asbury`) | A tree hides the wall above the porch, so its three tall windows are estimates, like the east side and the additions behind. |

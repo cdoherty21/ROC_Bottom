@@ -1,0 +1,105 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2026-12-31",
+  "use": "Bar",
+  "address": "392 Lyell Avenue",
+  "built": "",
+  "about": "An old gabled bar with a fieldstone base and a black barrel canopy, at Sherman Street.",
+  "tenants": [
+   {
+    "name": "392 Lyell Avenue",
+    "kind": "Bar",
+    "where": "ground floor",
+    "status": "confirm on site"
+   }
+  ],
+  "evidence": "Front and east side from two photographs. The rear is an estimate.",
+  "sources": [
+   "https://www.loopnet.com/Listing/392-Lyell-Ave-Rochester-NY/5227577/"
+  ],
+  "signs": {
+   "no": {
+    "text": "392",
+    "style": "letters",
+    "fg": "#e9e6dc",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   }
+  }
+ },
+ "photos": [
+  {
+   "url": "https://www.loopnet.com/Listing/392-Lyell-Ave-Rochester-NY/5227577/",
+   "credit": "GENRIS via LoopNet (looked at only)",
+   "shows": "Front"
+  },
+  {
+   "credit": "Sent by the owner of this game, December 31, 2026 (looked at only)",
+   "shows": "East side"
+  },
+  {
+   "url": "https://orthos.its.ny.gov/arcgis/rest/services/wms/Latest/MapServer",
+   "credit": "NYS ITS Geospatial Services (looked at only)",
+   "shows": "Roofs from the air"
+  }
+ ],
+ "evidence": "Two photographs, mapped outline, State aerial.",
+ "views": {
+  "lyell392-front": {
+   "note": "Across Lyell Avenue, as in the photograph",
+   "x": -3200,
+   "y": 1387,
+   "h": 1.7,
+   "yaw": 14,
+   "pitch": 10,
+   "fov": 78,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "lyell392-side": {
+   "note": "From the sidewalk, as in the photograph",
+   "x": -3190,
+   "y": 1400,
+   "h": 1.7,
+   "yaw": 68,
+   "pitch": 8,
+   "fov": 74,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "lyell392-air": {
+   "note": "From the air",
+   "x": -3190,
+   "y": 1385,
+   "h": 24,
+   "yaw": 38,
+   "pitch": -28,
+   "fov": 66,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}
