@@ -14,6 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         district: [downtown-day, downtown-evening, market-day, park-avenue-day]
+        mode: [before, after]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -37,13 +38,18 @@ jobs:
           git clone --single-branch --branch gh-pages --depth 1 https://github.com/cdoherty21/ROC_Bottom.git work/live
           git -C work/live fetch --depth=1 origin 566ffa484138edbf174a5183c1ed1ce5dc649ded
           git -C work/live checkout --detach 566ffa484138edbf174a5183c1ed1ce5dc649ded
+          if [ "${{ matrix.mode }}" = before ]; then
+            git show 478cc01101715b398fe33150fa4db0dbc68aab70:gameplay.js > gameplay.js
+            git show 478cc01101715b398fe33150fa4db0dbc68aab70:ambient_stops.mjs > ambient_stops.mjs
+          fi
           python qa/stage_published_runtime.py
+          sha256sum gameplay.js ambient_stops.mjs
       - name: Measure real district street activity
-        run: python qa/check_ambient_districts.py work/main-fixture ambient-audit-output ${{ matrix.district }}
+        run: python qa/check_ambient_districts.py work/main-fixture ambient-audit-output ${{ matrix.district }} ${{ matrix.mode }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ambient-audit-${{ matrix.district }}
+          name: ambient-audit-${{ matrix.district }}-${{ matrix.mode }}
           path: ambient-audit-output
           retention-days: 1
           if-no-files-found: ignore

@@ -91,3 +91,14 @@ const venue=mappedAmbientVenue({id:'mapped1',geometry:{type:'Point'},points:[[3,
 assert.ok(venue&&venue.recorded);assert.equal(activeAmbientVenues([venue],{x:0,y:0},0,9).length,1);assert.equal(activeAmbientVenues([venue],{x:0,y:0},6,9).length,0);
 assert.equal(mappedAmbientVenue({id:'private',geometry:{type:'Point'},points:[[0,0]],tags:{amenity:'cafe',access:'private',opening_hours:'24/7'}}),null);
 console.log('recorded OSM weekly hours: daytime, weekend, overnight, off-days; unknown syntax rejected');
+
+// Prioritize a real visible, clear public frontage when it is comparably
+// accessible; never select a paved endpoint across blocked land.
+const publicShop={id:'public',routine:'frontage',x:0,y:0};
+const publicPed={id:'walker',x:8,y:1,state:'walk',persona:'stroller'};
+const visibleCtx={player:{x:35,y:25},sidewalk:(x,y)=>Math.abs(y)<12,blocked:()=>false,hidden:(x,y)=>y>0};
+const publicStop=shopStop(publicShop,publicPed,visibleCtx);
+assert.ok(publicStop&&!visibleCtx.hidden(publicStop.x,publicStop.y));
+assert.equal(shopStop(publicShop,publicPed,{...visibleCtx,sidewalk:()=>false}),null);
+assert.ok(visitDwell(publicShop,publicPed,false,19)>visitDwell(publicShop,publicPed,false,13));
+console.log('Public outdoor stop preference retains clear pavement, with modest evening dwell.');
