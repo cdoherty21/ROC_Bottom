@@ -5,6 +5,7 @@ import * as THREE from '/vendor/three.module.min.js';
 import {TRAFFIC_MIX, bodyFor, BODIES} from '/car_core.mjs';
 import {carModel,distantCar,requestBody} from '/car3d.js';
 import {serviceVisualPose} from '/traffic_motion.mjs';
+import {handcraftedCivicVehicle} from '/civic_fleet_art.js';
 import {createWheelContact} from '/wheel_contact3d.js';
 
 const M = {};
@@ -95,6 +96,12 @@ export function trafficModel(kind,color,variant,low){
 // Original fictional municipal fleet; no manufacturer logos or real schedules.
 // Same physical envelope and contact support as the corresponding traffic class.
 export function serviceVehicleModel(role,kind=role==='school'?'bus':'van',variant=0){
+  const art=handcraftedCivicVehicle(role,kind,variant,bodyDims(kind,variant));
+  return art?grounded(art,'handcrafted-service:'+role+':'+kind+':'+variant):legacyServiceVehicleModel(role,kind,variant);
+}
+// Keep the exact preceding art available for matched-camera QA and other
+// service roles until their independent hand-authored variants are ready.
+export function legacyServiceVehicleModel(role,kind=role==='school'?'bus':'van',variant=0){
   const bus=role==='school',dims=bodyDims(kind,variant),{len:L,width:W,wheelR:R}=dims;
   const g=new THREE.Group(),paint=({school:0xf3b827,mail:0xeeeae2,refuse:0x39715a,parcel:0x45677f,supply:0xe8e4d8,construction:0xe5ab30,utility:0xd9c56a,landscaping:0x61734d,parks:0x73945b,tow:0x424e60,ambulance:0xf3f0e7,fire:0xb63e32,sweeper:0xc97827,leaf:0x99633c,salt:0xe29531}[role]||0xeeeae2);
   const pickup=kind==='pickup',truck=kind==='plow',cabOnly=pickup||truck,doors=[],lampMaterials=[],brushes=[];
