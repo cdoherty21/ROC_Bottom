@@ -9,6 +9,8 @@ import {STORY_CATALOG,missionMenu,selectableMission} from '../story_menu.mjs';
 import {ACT_ONE,ACT_ONE_KEY,ACT_ONE_SITES,ACT_ONE_CINEMATICS,actOneBalance} from '../story_act_one.mjs';
 import {SocialWorld,SOCIAL_CONTACTS,socialAvailable,SOCIAL_KEY} from '../social_world.mjs';
 import {PhoneApps,PHONE_SHELL,PHONE_CSS,phoneTitle} from '../phone_ui.mjs';
+import {createInlineDialogue} from '../inline_dialogue.js';
+import {driveCues} from '../act_one_voice_runtime.mjs';
 const events={},all={};
 function el(){
  const callbacks={};return {innerHTML:'',hidden:false,scrollTop:0,attributes:{},classList:{toggle(){},remove(){}},focus(){},blur(){},
@@ -23,7 +25,7 @@ class Geo {rotateX(){return this}}
 const THREE={Group,Mesh,RingGeometry:Geo,ConeGeometry:Geo,CylinderGeometry:Geo,MeshBasicMaterial:Geo,MeshStandardMaterial:Geo};
 const createStoryCinematics=()=>({active:false,start:()=>false,stop(){},action:()=>false});
 const cinematicMarkup=()=>'',CUTSCENE_CSS='';
-const ctx=vm.createContext({createStoryCinematics,cinematicMarkup,CUTSCENE_CSS,Story,canReach,CAST,STORY_SITES,ACT_ONE,ACT_ONE_KEY,ACT_ONE_SITES,ACT_ONE_CINEMATICS,actOneBalance,STORY_CATALOG,missionMenu,selectableMission,PhoneApps,PHONE_SHELL,PHONE_CSS,phoneTitle,SocialWorld,SOCIAL_CONTACTS,socialAvailable,THREE,document,
+const ctx=vm.createContext({createStoryCinematics,createInlineDialogue,driveCues,cinematicMarkup,CUTSCENE_CSS,Story,canReach,CAST,STORY_SITES,ACT_ONE,ACT_ONE_KEY,ACT_ONE_SITES,ACT_ONE_CINEMATICS,actOneBalance,STORY_CATALOG,missionMenu,selectableMission,PhoneApps,PHONE_SHELL,PHONE_CSS,phoneTitle,SocialWorld,SOCIAL_CONTACTS,socialAvailable,THREE,document,
  addEventListener:(n,cb)=>events[n]=cb,console,Math,Date});
 const code=fs.readFileSync(new URL('../story3d.js',import.meta.url),'utf8').replace(/^import .*;$/gm,'').replace('export function createStory','function createStory');
 const socialCode=fs.readFileSync(new URL('../social_world_ui.mjs',import.meta.url),'utf8').replace(/^import .*;$/gm,'').replace('export function createSocialLayer','function createSocialLayer');

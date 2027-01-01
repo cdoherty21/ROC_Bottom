@@ -39,7 +39,9 @@ jobs:
           node tests/test_story.mjs
       - name: Decode every original named clip and verify exact SHA
         if: matrix.suite == 'campaign'
-        run: python tools/check_named_voice_audio.py
+        run: |
+          if ! command -v ffprobe; then sudo apt-get update -qq && sudo apt-get install -y ffmpeg; fi
+          python tools/check_named_voice_audio.py
       - name: Actual entire campaign, save/replay, automatic wake and optional return dialogue
         if: matrix.suite == 'campaign'
         run: ROC_QA_EXPANDED=1 python -u qa/check_act_one_browser.py work/main-fixture qa-expanded-output
