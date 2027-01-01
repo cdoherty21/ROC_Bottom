@@ -93,49 +93,119 @@ export function trafficModel(kind,color,variant,low){
 
 // Original fictional municipal fleet; no manufacturer logos or real schedules.
 // Same physical envelope and contact support as the corresponding traffic class.
-export function serviceVehicleModel(role){
-  const bus=role==='school',dims=bodyDims(bus?'bus':'van'),{len:L,width:W,wheelR:R}=dims;
-  const g=new THREE.Group(),paint=bus?0xf3b827:0xeeeae2;
-  const material=(v)=>mat('service:'+v,()=>new THREE.MeshStandardMaterial({color:v,roughness:.77}));
-  const box=(w,h,d,x,y,z,c)=>{const key='svcbox:'+w+':'+h+':'+d;
-    const geo=serviceGeos.get(key)||new THREE.BoxGeometry(w,h,d);serviceGeos.set(key,geo);
+export function serviceVehicleModel(role,kind=role==='school'?'bus':'van',variant=0){
+  const bus=role==='school',dims=bodyDims(kind,variant),{len:L,width:W,wheelR:R}=dims;
+  const g=new THREE.Group(),paint=({school:0xf3b827,mail:0xeeeae2,refuse:0x39715a,parcel:0x45677f,supply:0xe8e4d8,construction:0xe5ab30,utility:0xd9c56a,landscaping:0x61734d,parks:0x73945b,tow:0x424e60,ambulance:0xf3f0e7,fire:0xb63e32,sweeper:0xc97827,leaf:0x99633c,salt:0xe29531}[role]||0xeeeae2);
+  const pickup=kind==='pickup',truck=kind==='plow',cabOnly=pickup||truck;
+  const material=(v)=>mat('service:'+v,()=>new THREE.MeshStandardMaterial({color:v,roughness:v===0x526b78?.27:v===0x242729?.84:.48,metalness:v===0x526b78?.12:.08}));
+  const box=(w,h,d,x,y,z,c,round=0)=>{const key='svcbox:'+w+':'+h+':'+d+':'+round;
+    const geo=serviceGeos.get(key)||(round?bevelBody(w,h,d,round):new THREE.BoxGeometry(w,h,d));serviceGeos.set(key,geo);
     const m=new THREE.Mesh(geo,material(c));m.position.set(x,y,z);g.add(m);return m;};
-  const black=0x242729,glass=0x526b78,lower=bus?1.16:1.05,roof=bus?2.99:2.65,front=L*.5,back=-L*.5;
-  box(W-.07,lower-.51,L-.08,0,(lower+.51)/2,0,paint);
-  const cabEnd=front-(bus?1.95:.55),rear=back+.13;
-  box(W-.12,roof-lower,cabEnd-rear,0,(roof+lower)/2,(cabEnd+rear)/2,paint);
-  box(W-.19,bus?.68:.61,bus?1.95:.52,0,bus?1.25:1.36,front-(bus?.98:.28),paint);
-  box(W-.27,.8,.045,0,bus?2.04:1.89,cabEnd+.025,glass);
-  box(.055,.8,.055,0,bus?2.04:1.89,cabEnd+.055,paint);
-  box(W-.08,.19,.17,0,.66,front-.01,black);box(W-.05,.18,.17,0,.65,back+.01,black);
+  const black=0x242729,glass=0x526b78,lower=bus?1.16:1.05,roof=bus?2.99:pickup?2.02:truck?2.75:2.65,front=L*.5,back=-L*.5;
+  const axles=[back+(bus?2.7:1.12),front-(bus?2.8:1.07)],arch=R+.085,base=Math.min(.44,R*.92),top=Math.min(lower-.035,R*2+.035);
+  // Lower rocker sections leave an actual opening around each wheel. A
+  // continuous upper sill retains the vehicle's validated physical envelope.
+  box(W-.07,lower-top,L-.08,0,(lower+top)/2,0,paint,.018);
+  const sections=[[back+.04,axles[0]-arch],[axles[0]+arch,axles[1]-arch],[axles[1]+arch,front-.04]];
+  for(const [a,b] of sections)if(b>a+.04)box(W-.07,top-base,b-a,0,(top+base)/2,(a+b)/2,paint,.025);
+  for(const z of axles)for(const side of [-1,1]){
+    const arc=wheelArch(R+.11,R+.04);const m=new THREE.Mesh(arc,material(black));m.position.set(side*(W/2-.025),R,z);m.rotation.y=side*Math.PI/2;g.add(m);
+  }
+  const cabEnd=front-(bus?1.95:cabOnly?1.15:.55),rear=cabOnly?Math.max(-.22,back+1.6):back+.13;
+  box(W-.12,roof-lower,cabEnd-rear,0,(roof+lower)/2,(cabEnd+rear)/2,paint,bus?.09:.10);
+  box(W-.19,bus?.68:.61,bus?1.95:cabOnly?1.14:.52,0,bus?1.25:1.36,front-(bus?.98:cabOnly?.60:.28),paint,.075);
+  const wind=box(W-.27,.8,.045,0,bus?2.04:pickup?1.63:1.89,cabEnd+.025,glass,.02);wind.rotation.x=.045;
+  box(.055,.8,.055,0,bus?2.04:pickup?1.63:1.89,cabEnd+.055,paint);
+  box(W-.08,.19,.17,0,.60,front-.01,black,.025);box(W-.05,.18,.17,0,.59,back+.01,black,.025);
+  // Inset front grille, lamp housings, amber marker lenses and generic plate.
+  box(W*.50,.28,.045,0,1.05,front+.015,black,.02);
+  for(let i=0;i<4;i++)box(W*.43,.018,.025,0,.94+i*.065,front+.040,0x777f82);
+  box(.28,.12,.025,0,.67,front+.095,0xe1e2d9);
+  for(const side of [-1,1]){
+    box(.33,.18,.04,side*(W*.5-.24),1.08,front+.014,0x34383a,.015);
+    box(.25,.125,.035,side*(W*.5-.24),1.08,front+.038,0xeae3cc,.012);
+    box(.15,.06,.025,side*(W*.5-.17),.90,front+.027,0xc88937);
+    box(.19,.055,.10,side*(W*.5+.03),1.72,cabEnd-.30,black);
+    box(.06,.29,.17,side*(W*.5+.13),1.80,cabEnd-.29,black,.025);
+    box(.022,.23,.13,side*(W*.5+.165),1.80,cabEnd-.31,0x8b9aa2,.008);
+  }
   for(const side of [-1,1]){
     const x=side*(W/2-.013);
-    box(.045,.71,bus?.76:.84,x,bus?2.12:1.93,cabEnd-.55,glass);
-    if(bus){for(let z=cabEnd-1.65;z>rear+.5;z-=.92)box(.046,.71,.81,x,2.13,z,glass);
+    box(.045,.71,bus?.76:.84,x,bus?2.12:pickup?1.67:1.93,cabEnd-.55,glass,.012);
+    box(.024,.055,.16,x+side*.026,1.32,cabEnd-.83,black);
+    if(bus){for(let z=cabEnd-1.65;z>rear+.5;z-=.92){box(.046,.71,.81,x,2.13,z,glass,.012);box(.051,.025,.79,x,2.13,z,black);}
       for(const y of [1.53,1.40,.94])box(.025,.065,L-1.8,x,y,-.7,black);
-    }else{
+    }else if(!cabOnly){
       box(.03,.15,L-1.04,x,1.29,-.12,0x264e81);box(.03,.07,L-1.04,x,1.48,-.12,0xb83a41);
-      const label=serviceLabel();const panel=new THREE.Mesh(label.geometry,label.material);
+      const label=serviceLabel(role);const panel=new THREE.Mesh(label.geometry,label.material);
       panel.position.set(x+side*.026,1.82,-.93);panel.rotation.y=side*Math.PI/2;g.add(panel);
     }
     for(const [z,col] of [[front-.015,0xffe4b2],[back+.015,0x992c28]])box(.28,.13,.04,side*(W/2-.25),.94,z,col);
   }
-  if(bus){for(const z of [front-2.01,back+.02])for(const x of [-.72,.72])box(.24,.19,.035,x,2.76,z,0xa6322f);}
-  else {box(.03,1.5,.03,0,1.79,back-.03,black);box(.17,.05,.045,.2,1.58,back-.04,black);}
-  const wheels=[];
-  const tireKey='service-tire:'+R,tire=serviceGeos.get(tireKey)||new THREE.CylinderGeometry(R,R,.23,16).rotateZ(Math.PI/2);serviceGeos.set(tireKey,tire);
-  const rimKey='service-rim:'+R,rim=serviceGeos.get(rimKey)||new THREE.CylinderGeometry(R*.63,R*.63,.245,16).rotateZ(Math.PI/2);serviceGeos.set(rimKey,rim);
-  for(const x of [-W/2+.10,W/2-.10])for(const z of [front-(bus?2.8:1.07),back+(bus?2.7:1.12)]){
-    const w=new THREE.Group();w.position.set(x,R,z);w.add(new THREE.Mesh(tire,material(0x25272a)),new THREE.Mesh(rim,material(0x8b9092)));g.add(w);wheels.push(w);
+  if(cabOnly){
+    const depth=rear-back-.25,mid=back+.13+depth/2;
+    if(role==='refuse'||role==='leaf'){box(W-.12,1.56,depth,0,1.79,mid,paint);box(W-.22,.14,depth-.12,0,2.58,mid,0x36413c);box(W-.22,.96,.12,0,1.65,back+.09,0x27342f);}
+    else if(role==='fire'){box(W-.09,1.50,depth,0,1.77,mid,paint);for(const side of [-1,1])for(let z=back+.40;z<rear-.12;z+=.67)box(.045,1.0,.59,side*(W/2-.02),1.76,z,0xbfc3c2);}
+    else if(role==='salt'){box(W-.15,.93,depth,0,1.52,mid,paint);box(W-.18,.12,depth,0,2.03,mid,0x6a7579);box(W-.02,.37,.17,0,.49,front-.01,0x374043);}
+    else if(role==='sweeper'){box(W-.15,1.12,depth,0,1.58,mid,paint);for(const side of [-1,1])box(.44,.12,.62,side*(W/2-.29),.31,mid,0x524b3c);}
+    else if(role==='tow'){box(W-.05,.19,depth,0,1.05,mid,0x485259);box(W-.1,.38,.13,0,1.23,rear-.04,0x383e42);}
+    else {box(W-.07,.37,depth,0,1.21,mid,paint);box(W-.42,.38,.65,0,1.55,rear-.42,0x64686c);}
+    for(const side of [-1,1]){const label=serviceLabel(role),panel=new THREE.Mesh(label.geometry,label.material);panel.position.set(side*(W/2+.025),pickup?1.22:1.65,mid);panel.rotation.y=side*Math.PI/2;panel.scale.set(pickup?.68:1,pickup?.65:1,1);g.add(panel);}
   }
-  g.userData={wheels,dims,kind:bus?'bus':'van',body:bus?'bus':'van',name:bus?'ROC School Bus':'ROC Mail'};
-  return grounded(g,'service:'+role);
+  if(['fire','ambulance','tow','utility','construction','sweeper','salt','refuse'].includes(role)){box(W*.65,.09,.20,0,roof+.04,cabEnd-.35,['fire','ambulance'].includes(role)?0xaa3635:0xd89921);}
+  if(bus){
+    // A conventional folding passenger door and clear original school header.
+    const doorZ=cabEnd-1.1,doorX=W/2+.015;
+    box(.036,1.65,.68,doorX,1.58,doorZ,black,.015);
+    for(const offset of [-.17,.17]){box(.04,1.48,.30,doorX+.024,1.59,doorZ+offset,paint,.01);box(.045,.66,.25,doorX+.047,1.91,doorZ+offset,glass);}
+    const label=serviceLabel(role),panel=new THREE.Mesh(label.geometry,label.material);panel.position.set(0,2.69,cabEnd+.065);panel.scale.set(.8,.65,1);g.add(panel);
+    for(const z of [front-2.01,back+.02])for(const x of [-.72,.72])box(.24,.19,.035,x,2.76,z,0xa6322f);}
+  else if(!cabOnly){box(.03,1.5,.03,0,1.79,back-.03,black);box(.17,.05,.045,.2,1.58,back-.04,black);}
+  const wheels=[];
+  const tireKey='service-tire:'+R,tire=serviceGeos.get(tireKey)||new THREE.CylinderGeometry(R,R,.24,24).rotateZ(Math.PI/2);serviceGeos.set(tireKey,tire);
+  const rimKey='service-rim:'+R,rim=serviceGeos.get(rimKey)||new THREE.CylinderGeometry(R*.63,R*.63,.248,24).rotateZ(Math.PI/2);serviceGeos.set(rimKey,rim);
+  for(const x of [-W/2+.11,W/2-.11])for(const z of axles){
+    const w=new THREE.Group();w.position.set(x,R,z);w.add(new THREE.Mesh(tire,material(0x25272a)),new THREE.Mesh(rim,material(0x8b9092)));
+    const side=Math.sign(x),edge=side*.126,ringKey='service-sidewall:'+R;
+    let ring=serviceGeos.get(ringKey);if(!ring){ring=new THREE.TorusGeometry(R*.84,R*.11,8,24).rotateY(Math.PI/2);serviceGeos.set(ringKey,ring);}
+    const tyreWall=new THREE.Mesh(ring,material(0x333638));tyreWall.position.x=edge-.015*side;w.add(tyreWall);
+    const hubKey='service-hub:'+R;let hub=serviceGeos.get(hubKey);if(!hub){hub=new THREE.CylinderGeometry(R*.22,R*.22,.032,12).rotateZ(Math.PI/2);serviceGeos.set(hubKey,hub);}
+    const hubCap=new THREE.Mesh(hub,material(0x5e6467));hubCap.position.x=edge+.018*side;w.add(hubCap);g.add(w);wheels.push(w);
+  }
+  g.userData={wheels,dims,kind,body:kind,name:serviceNames[role]||'ROC Service'};
+  batchServiceBody(g,role+':'+kind+':'+variant);return grounded(g,'service:'+role+':'+variant);
 }
-const serviceGeos=new Map();let serviceLabelArt;
-function serviceLabel(){
-  if(serviceLabelArt)return serviceLabelArt;
+// Combine static body pieces by material; keep only four independent wheel
+// groups and the contact-shadow system. Shared geometry survives retirement.
+const serviceBodyBatches=new Map();
+function batchServiceBody(g,key){
+  const meshes=g.children.filter(x=>x.isMesh),cached=serviceBodyBatches.get(key);
+  if(cached){for(const m of meshes)g.remove(m);for(const [geo,mat] of cached)g.add(new THREE.Mesh(geo,mat));return;}
+  const buckets=new Map();
+  for(const m of meshes){
+    m.updateMatrix();const source=m.geometry.index?m.geometry.toNonIndexed():m.geometry.clone();source.applyMatrix4(m.matrix);
+    const a=buckets.get(m.material)||[[],[],[]];a[0].push(...source.attributes.position.array);a[1].push(...source.attributes.normal.array);a[2].push(...source.attributes.uv.array);buckets.set(m.material,a);source.dispose();g.remove(m);
+  }
+  const list=[...buckets].map(([mat,a])=>{const geo=new THREE.BufferGeometry();for(const [i,attr] of ['position','normal','uv'].entries())geo.setAttribute(attr,new THREE.Float32BufferAttribute(a[i],i===2?2:3));geo.computeBoundingSphere();return [geo,mat];});
+  serviceBodyBatches.set(key,list);for(const [geo,mat] of list)g.add(new THREE.Mesh(geo,mat));
+}
+const serviceGeos=new Map(),serviceLabelArt=new Map();
+function bevelBody(w,h,d,round){
+  const r=Math.max(.001,Math.min(round,w*.23,h*.23,d*.23)),xx=w/2-r,yy=h/2-r;
+  const shape=new THREE.Shape();shape.moveTo(-xx,-yy);shape.lineTo(xx,-yy);shape.lineTo(xx,yy);shape.lineTo(-xx,yy);shape.closePath();
+  const geom=new THREE.ExtrudeGeometry(shape,{depth:d-2*r,bevelEnabled:true,bevelSegments:2,steps:1,bevelSize:r,bevelThickness:r,curveSegments:3});geom.translate(0,0,-d/2+r);geom.computeVertexNormals();return geom;
+}
+function wheelArch(outer,inner){
+  const key='arch:'+outer+':'+inner;if(serviceGeos.has(key))return serviceGeos.get(key);
+  const shape=new THREE.Shape();shape.absarc(0,0,outer,0,Math.PI,false);shape.absarc(0,0,inner,Math.PI,0,true);shape.closePath();
+  const geo=new THREE.ShapeGeometry(shape,16);serviceGeos.set(key,geo);return geo;
+}
+
+const serviceNames={school:'SCHOOL BUS',mail:'ROC MAIL',refuse:'ROC RECYCLE',parcel:'ROC PARCEL',supply:'ROC SUPPLY',construction:'ROC WORKS',utility:'ROC SERVICE',landscaping:'ROC GARDEN',parks:'ROC PARKS',tow:'ROC TOW',ambulance:'ROC MEDIC',fire:'ROC FIRE',sweeper:'ROC SWEEP',leaf:'ROC LEAVES',salt:'ROC WINTER'};
+function serviceLabel(role){
+  if(serviceLabelArt.has(role))return serviceLabelArt.get(role);
   const canvas=document.createElement('canvas');canvas.width=256;canvas.height=64;
-  const c=canvas.getContext('2d');c.fillStyle='#eeeae2';c.fillRect(0,0,256,64);c.fillStyle='#254b79';c.font='bold 38px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText('ROC MAIL',128,34);
+  const c=canvas.getContext('2d');c.fillStyle='#eeeae2';c.fillRect(0,0,256,64);c.fillStyle='#254b79';c.font='bold 32px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(serviceNames[role]||'ROC SERVICE',128,34);
   const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
-  return serviceLabelArt={geometry:new THREE.PlaneGeometry(1.65,.41),material:new THREE.MeshBasicMaterial({map:texture,side:THREE.DoubleSide})};
+  const art={geometry:new THREE.PlaneGeometry(1.65,.41),material:new THREE.MeshBasicMaterial({map:texture,side:THREE.DoubleSide})};serviceLabelArt.set(role,art);return art;
 }

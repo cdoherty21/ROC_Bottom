@@ -697,16 +697,57 @@ function weightedPick(a, total, rand) {
 }
 const BUS_EXTRA = 6; // bus riders may briefly push the crowd this far over maxPeds
 // Fictional daily service windows, not actual organizations' routes or timetables.
-export function serviceRoleAt(e,p,hour,sites=[],active=[]){
-  const h=Number(hour);if(!Number.isFinite(h)||!['residential','tertiary','unclassified','living_street'].includes(e.highway)||e.len<40)return null;
+// Service windows and roles are invented for the game. They are not a
+// representation of a real institution's schedules or operations.
+export const CITY_SERVICE={
+ school:{kind:'bus',label:'School bus',dwell:6},mail:{kind:'van',label:'Postal carrier',dwell:13,worker:'mailCarrier'},
+ refuse:{kind:'plow',label:'Municipal collection',dwell:13,worker:'cityWorker'},
+ parcel:{kind:'van',label:'Parcel courier',dwell:13,worker:'parcelCarrier'},
+ supply:{kind:'van',label:'Restaurant supply',dwell:13,worker:'parcelCarrier'},
+ construction:{kind:'pickup',label:'Construction crew',dwell:14,worker:'cityWorker'},
+ utility:{kind:'van',label:'Utility crew',dwell:14,worker:'cityWorker'},
+ landscaping:{kind:'pickup',label:'Landscaping crew',dwell:14,worker:'gardenWorker'},
+ parks:{kind:'pickup',label:'Park maintenance',dwell:14,worker:'gardenWorker'},
+ tow:{kind:'pickup',label:'Roadside assistance',dwell:11,worker:'cityWorker'},
+ ambulance:{kind:'van',label:'Medical response',dwell:11},fire:{kind:'plow',label:'Fire response',dwell:11},
+ sweeper:{kind:'plow',label:'Street sweeping',dwell:0},leaf:{kind:'plow',label:'Leaf collection',dwell:12,worker:'gardenWorker'},
+ salt:{kind:'plow',label:'Winter road treatment',dwell:0}
+};
+export function serviceOnDuty(role,h,season,weather){
+  return role==='school'?h>=7&&h<9||h>=14&&h<16:role==='mail'?h>=9&&h<16:
+    role==='refuse'?h>=7&&h<15:role==='parcel'?h>=8&&h<18:role==='supply'?h>=7&&h<16:
+    role==='sweeper'?h>=5&&h<12&&season==='spring':role==='parks'?h>=8&&h<17&&season==='summer':
+    role==='leaf'?h>=8&&h<16&&season==='fall':role==='salt'?season==='winter'&&['snow','sleet'].includes(weather):
+    role==='landscaping'?h>=8&&h<17&&season!=='winter':
+    ['construction','utility'].includes(role)?h>=8&&h<17:true;
+}
+export function serviceRoleAt(e,p,hour,sites=[],active=[],world={}){
+  const h=Number(hour);if(!Number.isFinite(h)||!['residential','tertiary','unclassified','living_street'].includes(e.highway)||e.len<40||active.filter(Boolean).length>=2)return null;
   const t=e.driveTags||{};if(t.bridge&&t.bridge!=='no'||t.tunnel&&t.tunnel!=='no'||['private','no'].includes(t.access))return null;
-  const near=kind=>sites.some(s=>s.kind===kind&&Math.hypot(p.x-s.x,p.y-s.y)<160);
+  const near=kind=>sites.some(s=>s.kind===kind&&Math.hypot(p.x-s.x,p.y-s.y)<180);
   if(!active.includes('school')&&((h>=7&&h<9)||(h>=14&&h<16))&&near('school'))return 'school';
   if(!active.includes('mail')&&h>=9&&h<16&&e.highway==='residential'&&near('home'))return 'mail';
-  return null;
+  // Other work vehicles occupy existing traffic slots, with varied fictional
+  // service activity by environment and season. Never infer real routes.
+  if(world.serial==null||world.serial%3!==0)return null;
+  const roles=[];
+  if(h>=7&&h<15&&near('home'))roles.push('refuse');
+  if(h>=8&&h<18&&near('home'))roles.push('parcel');
+  if(h>=7&&h<16&&near('commerce'))roles.push('supply');
+  if(h>=8&&h<17)roles.push('construction','utility');
+  if(h>=8&&h<17&&near('home')&&world.season!=='winter')roles.push('landscaping');
+  if(h>=8&&h<17&&near('park')&&world.season==='summer')roles.push('parks');
+  if(h>=5&&h<12&&world.season==='spring')roles.push('sweeper');
+  if(h>=8&&h<16&&world.season==='fall')roles.push('leaf');
+  if(world.season==='winter'&&['snow','sleet'].includes(world.weather))roles.push('salt');
+  if(world.serial%9===0)roles.push('tow');
+  if(world.serial%15===0)roles.push('ambulance','fire');
+  const eligible=roles.filter(r=>!active.includes(r));return eligible.length?eligible[Math.floor(world.serial/3)%eligible.length]:null;
 }
 export function serviceStopAt(e,s){return Math.min(e.len-20,s+18);}
-export function serviceGreeting(role){return role==='mail'?'Morning! Just making my rounds.':'Keeping the neighborhood moving today.';}
+export function serviceGreeting(role){
+  return ({mail:'Morning! Just making my rounds.',school:'Everyone stay safe out there.',refuse:'Collection day. We are just about finished here.',parcel:'A few stops left before lunch.',supply:'The dinner rush does not wait.',construction:'Just finishing up the work area.',utility:'Making sure everything stays in good shape.',landscaping:'These leaves are keeping us busy.',parks:'Thanks for looking after the park.',tow:'Helping somebody get rolling again.',ambulance:'Give us a little room, please.',fire:'Everything is under control.',sweeper:'Keeping the street clean.',leaf:'It is leaf season again.',salt:'Stay warm, and watch your footing.'}[role]||'Good to see you out here.');
+}
 export class Traffic {
   // busHub {x, y}: the bus station. Buses start there, loop through nearby streets, stop every few hundred
   // metres (and at the hub) to let pedestrians off and on, and turn back toward the hub when far away.
@@ -825,14 +866,14 @@ export class Traffic {
   // rather than hoping a regular AADT-weighted arterial arrival is suitable.
   pickServiceSpot(P,ctx){
     if(!this.regional||this.cars.filter(c=>c.service).length>=2)return null;
-    const active=this.cars.map(c=>c.service),{slots}=this.localCarDemand(P);
+    const active=this.cars.map(c=>c.service),{slots}=this.localCarDemand(P),sites=(this.serviceSites||[]).filter(q=>Math.hypot(q.x-P.x,q.y-P.y)<320);
     let best=null;
     for(const slot of slots){
       const {p,e,s}=slot,d=Math.hypot(p.x-P.x,p.y-P.y);
       if(d<32||d>119||s<9||s>e.len-9)continue;
-      const role=serviceRoleAt(e,p,this.hour,this.serviceSites,active);
+      const role=serviceRoleAt(e,p,this.hour,sites,active,{serial:this.nextId,season:ctx.season,weather:ctx.weather});
       if(!role||!this.carSpawnClear(p,ctx,role==='school'?15:12))continue;
-      const half=role==='school'?6.2:3.1;
+      const half=CITY_SERVICE[role].kind==='bus'?6.2:CITY_SERVICE[role].kind==='plow'?3.35:3.1;
       if(![-half,half].every(offset=>{const x=p.x+Math.cos(p.heading)*offset,y=p.y+Math.sin(p.heading)*offset;return ctx.hidden(x,y)&&ctx.carSpawnAllowed?.(x,y)!==false&&ctx.carPathAllowed?.(x,y,p.heading,role==='school')!==false;}))continue;
       const ahead=lanePoint(e,Math.min(e.len,s+25),laneFor(e,slot.laneIndex),along),score=(ctx.hidden(ahead.x,ahead.y)?0:30)-Math.abs(d-65);
       if(!best||score>best.score)best={...slot,role,score};
@@ -1098,7 +1139,7 @@ export class Traffic {
     }
     p.pace = paceFor(p.persona) * (.9 + this.rand() * .2); p.speed = p.pace; p.act = null; p.actT = 0; p.wary = 0; p.motion = 0; this.pedJourney(p); return p; }
   // The player talks to a pedestrian: they stop, turn to face the player, and listen for a few seconds.
-  talkTo(p, at) { if (!['walk', 'wait','service'].includes(p.state)) return false; p.act = 'listen'; p.actT = 4; p.heading = Math.atan2(at.y - p.y, at.x - p.x); return true; }
+  talkTo(p, at) { if (!['walk', 'wait','service'].includes(p.state)||p.serviceRole&&p.socialCooldown>0) return false; if(p.serviceRole)p.socialCooldown=9; p.act = 'listen'; p.actT = 4; p.heading = Math.atan2(at.y - p.y, at.x - p.x); return true; }
   // A pedestrian hit by a car or knocked over: falls, slides a little, lies there, gets up and runs off.
   knock(p, fromX, fromY, strength = 5) {
     if (p.state === 'down') return false;
@@ -1178,14 +1219,14 @@ export class Traffic {
     // Never remove a car the player can see, or remove them all on one frame.
     if ((carCount > maxCars || this.regional&&carCount>=maxCars) && this.maxCars > 0 && this.t >= (this.nextRetire || 0)) {
       this.nextRetire=this.t+.5;
-      const retiring = this.cars.find(c => !c.bus && !c.gregJob && Math.hypot(c.x - P.x, c.y - P.y) > (carCount>maxCars?100:165) && ctx.hidden(c.x, c.y));
+      const retiring = this.cars.find(c=>!c.bus&&!c.gregJob&&c.service&&!serviceOnDuty(c.service,this.hour,ctx.season,ctx.weather)&&!c.serviceDwell&&Math.hypot(c.x-P.x,c.y-P.y)>65&&ctx.hidden(c.x,c.y))||this.cars.find(c => !c.bus && !c.gregJob && Math.hypot(c.x - P.x, c.y - P.y) > (carCount>maxCars?100:165) && ctx.hidden(c.x, c.y));
       if (retiring) { this.cars.splice(this.cars.indexOf(retiring), 1); this.nextRetire = this.t + 1.2; }
     } else if (carCount < maxCars && this.t >= (this.nextCarSpawn || 0)) {
       this.nextCarSpawn = this.t + .35;
       const spot = this.pickServiceSpot(P,ctx)||this.pickCarSpot(P, ctx);
       if (spot) {
         const {e, s, p, laneIndex} = spot;
-        const serial=this.nextId++,id='car'+serial,service=spot.role||null,kind=service==='mail'?'van':service==='school'?'bus':TRAFFIC_MIX[serial%TRAFFIC_MIX.length];
+        const serial=this.nextId++,id='car'+serial,service=spot.role||null,kind=service?CITY_SERVICE[service].kind:TRAFFIC_MIX[serial%TRAFFIC_MIX.length];
         this.cars.push({id,kind,service,serviceNext:this.t+8,fuelLitres:initialFuel(kind,this.fuelSeed+':'+id),e,s,laneIndex,speed:Math.min(5,e.speed*.5),
           pace: .85 + this.carRand() * .15, wait: 0, ...p, color: Math.floor(this.carRand() * 20)});
       }
@@ -1200,7 +1241,7 @@ export class Traffic {
     }
     const allowArrival = !this.regional || this.t >= (this.nextPedSpawn || 0);
     if (allowArrival && this.regional) this.nextPedSpawn = this.t + .22;
-    for (let tries = 0; allowArrival && this.peds.length < maxPeds-(this.cars.some(c=>c.service==='mail')&&!this.peds.some(p=>p.state==='service')?1:0) && tries < (this.regional?2:3); tries++) {
+    for (let tries = 0; allowArrival && this.peds.length < maxPeds-(this.cars.some(c=>CITY_SERVICE[c.service]?.worker)&&!this.peds.some(p=>p.state==='service')?1:0) && tries < (this.regional?2:3); tries++) {
       // Existing actor budget, existing hidden/sidewalk checks. One ordinary
       // arrival can have an open public destination, otherwise a normal trip.
       const destinations=tries===0&&this.t>=(this.nextShopArrival||0)&&!ctx.rain&&ctx.ambientShops?.filter(sh=>
@@ -1311,11 +1352,17 @@ export class Traffic {
         }
       }
       if(c.service&&c.serviceDwell>0){
-        c.speed=0;c.held=true;c.serviceDwell-=dt;
-        if(c.serviceDwell<=0){c.serviceNext=this.t+28;c.serviceStop=null;}
+        c.speed=0;c.held=true;c.serviceDwell-=dt;consumeFuel(c,{dt,engine:c.fuelLitres>0,rain:ctx.rain});
+        if(c.serviceDwell<=0){
+          const worker=this.peds.find(p=>p.state==='service'&&p.serviceTask?.vehicle===c.id);
+          // A brief conversation can delay the worker. Give them a bounded
+          // return window, rather than immediately leaving them at the curb.
+          if(worker&&(c.serviceWait||0)<6){c.serviceWait=(c.serviceWait||0)+.3;c.serviceDwell=.3;}
+          else {c.serviceNext=this.t+28;c.serviceStop=null;c.serviceWait=0;}
+        }
         continue;
       }
-      if(c.service&&!c.turning&&!c.plan&&this.t>=c.serviceNext&&c.s>12&&c.s<c.e.len-40&&!c.serviceStop){
+      if(CITY_SERVICE[c.service]?.dwell&&serviceOnDuty(c.service,this.hour,ctx.season,ctx.weather)&&!c.turning&&!c.plan&&this.t>=c.serviceNext&&c.s>12&&c.s<c.e.len-40&&!c.serviceStop){
         const stop=serviceStopAt(c.e,c.s);
         const start=this.pedPoint(c.e,stop,c.e.half+2.2,ctx),end=this.pedPoint(c.e,stop+5,c.e.half+2.2,ctx);
         if(start&&end&&ctx.sidewalk?.(start.x,start.y)===true&&ctx.sidewalk?.(end.x,end.y)===true&&this.pedTrace(start,end,ctx)){
@@ -1324,11 +1371,11 @@ export class Traffic {
       }
       if(c.serviceStop?.e!==c.e||c.turning||c.serviceStop&&c.s>c.serviceStop.s+1)c.serviceStop=null;
       if(c.serviceStop&&Math.abs(c.s-c.serviceStop.s)<1&&c.speed<.55){
-        c.speed=0;c.serviceDwell=c.service==='mail'?13:6;c.held=true;
-        if(c.service==='mail'&&this.peds.length<maxPeds&&!this.peds.some(p=>p.state==='service')&&!this.peds.some(p=>Math.hypot(p.x-c.serviceStop.start.x,p.y-c.serviceStop.start.y)<1.4)){
+        c.speed=0;c.serviceDwell=CITY_SERVICE[c.service].dwell;c.serviceWait=0;c.held=true;
+        if(CITY_SERVICE[c.service].worker&&this.peds.length<maxPeds&&!this.peds.some(p=>p.state==='service')&&!this.peds.some(p=>Math.hypot(p.x-c.serviceStop.start.x,p.y-c.serviceStop.start.y)<1.4)){
           const {start,end}=c.serviceStop;
           const p=this.person({id:'ped'+this.nextId++,e:c.e,s:c.s,state:'service',flee:0,look:Math.floor(this.rand()*128),...start},ctx);
-          p.persona='mailCarrier';p.serviceTask={vehicle:c.id,start,end,phase:'out',left:12};this.peds.push(p);
+          p.persona=CITY_SERVICE[c.service].worker;p.serviceRole=c.service;p.serviceTask={vehicle:c.id,start,end,phase:'out',left:12};this.peds.push(p);
         }
         continue;
       }
@@ -1452,8 +1499,9 @@ export class Traffic {
         continue;
       }
       if(p.state==='service'){
-        const job=p.serviceTask;job.left-=dt;
+        const job=p.serviceTask;
         if(p.actT>0){p.actT-=dt;if(p.actT<=0)p.act=null;continue;}
+        job.left-=dt;
         if(job.phase==='out'&&this.pedMove(p,job.end,1.25,dt,ctx,true)){job.phase='wait';job.dwell=1;}
         else if(job.phase==='wait'&&(job.dwell-=dt)<=0)job.phase='back';
         if(job.phase==='back'&&this.pedMove(p,job.start,1.25,dt,ctx,true)){p.gone=true;continue;}

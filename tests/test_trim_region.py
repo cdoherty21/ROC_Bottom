@@ -15,7 +15,7 @@ class TrimRegionTest(unittest.TestCase):
         self.assertTrue(f.covers(g));self.assertGreater(f.area,g.area);self.assertTrue(all(g.covers(Point(t['label_at'])) for t in r['towns'] if 'label_at' in t))
         for pos in [(-5600,-3800),(-4100,-10109),(12064,-9504),(12426,-9522)]:self.assertTrue(g.covers(Point(pos)),pos)
         src="import {EXPLORER_ITEMS} from './collectibles_data.mjs';import {STORY_SITES} from './story_sites.mjs';import {SIDE_MISSIONS} from './side_missions.mjs';import {SOCIAL_EVENTS} from './social_world.mjs';console.log(JSON.stringify({items:EXPLORER_ITEMS,story:STORY_SITES,side:SIDE_MISSIONS,social:SOCIAL_EVENTS}))"
-        a=json.loads(subprocess.check_output(['node','--input-type=module','-e',src],cwd=ROOT,text=True));self.assertEqual(len(a['items']),110);self.assertEqual(len({x['id'] for x in a['items']}),110);self.assertEqual(len(a['story']),16);self.assertEqual(len(a['side']),18);self.assertEqual(len(a['social']),12)
+        a=json.loads(subprocess.check_output(['node','--input-type=module','-e',src],cwd=ROOT,text=True));self.assertEqual(len(a['items']),110);self.assertEqual(len({x['id'] for x in a['items']}),110);self.assertEqual(len(a['story']),16);self.assertEqual(len(a['side']),23);self.assertEqual(len(a['social']),12)
         for x in a['items']:self.assertTrue(g.covers(Point(x['x'],x['y'])),x['id'])
         for k,s in a['story'].items():
             for loc in ['road','walk']:
