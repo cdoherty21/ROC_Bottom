@@ -3294,6 +3294,60 @@
     720
    ],
    "quality": "low"
+  },
+  "towers-night-broad": {
+   "note": "East Broad Street at dusk looking west: Legacy Tower, Tower 280 and the lit wings, as in the owner's photograph",
+   "x": -560,
+   "y": 262,
+   "h": 1.7,
+   "yaw": 97,
+   "pitch": 26,
+   "fov": 78,
+   "hour": 20.4,
+   "time": "night",
+   "weather": "sun",
+   "season": "summer",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "towers-night-river": {
+   "note": "First Federal Plaza from the river at dusk, blue ring under the round top",
+   "x": -1180,
+   "y": 262,
+   "h": 14,
+   "yaw": 20,
+   "pitch": 20,
+   "fov": 62,
+   "hour": 20.4,
+   "time": "night",
+   "weather": "sun",
+   "season": "summer",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "towers-night-sky": {
+   "note": "The lit crowns over downtown at night, from a low plane",
+   "x": -620,
+   "y": -60,
+   "h": 130,
+   "yaw": 58,
+   "pitch": -6,
+   "fov": 62,
+   "hour": 20.4,
+   "time": "night",
+   "weather": "sun",
+   "season": "summer",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
   }
  },
  "parcel-five-turf": {

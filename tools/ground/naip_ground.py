@@ -51,7 +51,7 @@ def area(r): return abs(sum(a[0]*b[1]-b[0]*a[1] for a, b in zip(r, r[1:]+r[:1]))
 
 def home(d, r, x, y):
     """Ground within reach of a house-sized building is a yard."""
-    if 35 < area(r) < 330: q = [(p[0]-x-.5, p[1]-y-.5) for p in r]; d.polygon(q, fill=1); d.line(q+q[:1], fill=1, width=27)
+    if 35 < area(r) < 330: d.polygon([(p[0]-x-.5, p[1]-y-.5) for p in r], fill=1)
 
 
 def poly(d, rings, x, y):
@@ -82,14 +82,14 @@ def read_block(job):
             for f in (M/'detail'/nm, X/'detail'/nm):
                 if f.exists():
                     for t in rd(f).get('trees') or []: r = min(9, max(1.5, (t[3] if len(t) > 3 else 3))); dc.ellipse((t[0]-ox-r, t[1]-oy-r, t[0]-ox+r, t[1]-oy+r), fill=1)
-    roof = nd.binary_dilation(np.asarray(roof) > 0, iterations=2); road = nd.binary_erosion(np.asarray(road) > 0); crown = np.asarray(crown) > 0; yard = (np.asarray(yard) > 0) & ~(np.asarray(lot) > 0) & ~road
+    roof = nd.binary_dilation(np.asarray(roof) > 0, iterations=2); road = nd.binary_erosion(np.asarray(road) > 0); crown = np.asarray(crown) > 0; yard = (nd.distance_transform_edt(np.asarray(yard) == 0) < 21) & ~(np.asarray(lot) > 0) & ~road
     light = .3*R+.45*G+.25*Bl; ndvi = (N-R)/(N+R); warm = np.log(R/Bl); seen = road & ~crown & ~roof & (ndvi < .12); ok = seen.sum() > 3000
     ref = float(np.median(light[seen])) if ok else 135.; w0 = float(np.median(warm[seen])) if ok else .05; p0 = float(np.median(ndvi[seen])) if ok else -.03; ref = min(175, max(95, ref)); p0 = min(.06, max(-.12, p0))
     dark = light < .40*ref; W = np.where(roof, 1e-4, np.where(crown, np.where(dark, .004, .03), np.where(dark, .12, 1.))).astype(np.float32)
     paved = 1-np.clip((ndvi-p0-.055)/.13, 0, 1); T = np.where(roof, 1e-4, np.where(dark, 1e-3, np.where(crown, .05, 1.))).astype(np.float32)
     # Beside a house, ground in the shade or under a crown is taken for grass unless pavement in plain sight says otherwise: shade makes grass look grey.
     dim = np.clip((light/ref-.45)/.25, 0, 1); W = np.where(yard, W*(.06+.94*np.where(ndvi > .1, 1, dim)), W).astype(np.float32); paved = np.where(yard & (dim < 1), paved*(.25+.75*dim), paved)
-    hide = 1-np.clip(W, 0, 1); fill = spread(paved, W); near = nd.gaussian_filter(W, 2.5); fill = np.where(yard, fill*np.clip(near/.45, 0, 1), fill); P = paved*(1-hide)+fill*hide; tone = np.log(nd.median_filter(light, 5)/ref); tone = spread(tone, T, (1., 4, 10, 26)); hue = spread(nd.uniform_filter(warm, 3)-w0, T, (1.2, 4, 10, 26))
+    hide = 1-np.clip(W, 0, 1); fill = spread(paved, W); near = nd.gaussian_filter(W, 2.5); open_ = ~(np.asarray(lot) > 0) & ~road & (yard | (nd.uniform_filter(crown.astype(np.float32), 9) > .3)); fill = np.where(open_, fill*np.clip(near/.45, 0, 1), fill); P = paved*(1-hide)+fill*hide; tone = np.log(nd.median_filter(light, 5)/ref); tone = spread(tone, T, (1., 4, 10, 26)); hue = spread(nd.uniform_filter(warm, 3)-w0, T, (1.2, 4, 10, 26))
     P8 = np.clip(P*255+.5, 0, 255).astype(np.uint8); two = lambda v, k: np.clip(128+k*v, 0, 255); t8, h8 = two(tone, 90), two(hue, 150); out = []
     for i, j in ids:
         c, r = i*256-ox, j*256-oy; im = np.zeros((388, 258), np.uint8); im[:258] = P8[r-1:r+257, c-1:c+257]; h = lambda v: v[r-2:r+258, c-2:c+258].reshape(130, 2, 130, 2).mean((1, 3)); im[258:, :129] = h(t8)[:, :129]; im[258:, 129:] = h(h8)[:, :129]
