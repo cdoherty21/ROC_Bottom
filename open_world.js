@@ -12,7 +12,7 @@ import {TireFX} from '/tire_fx3d.js';
 import {createSpeedometer} from '/drive_hud.mjs';
 import {initialFuel,normalizedFuel,initializeFuel,mappedFuelStation,fuelStop,refillAtStation,fuelCapacity} from '/vehicle_fuel.mjs';
 import {createVehicle, CLASSES, highwayHalf, footprint, vehicleGroundContact, vehicleContains} from '/vehicle_physics.js';
-import {CHARACTER,capsuleHitsPrism,vehiclePrism,fixturePrism,hullRing,polygonHitsPrism,vehicleContactEnabled,sweepVehiclePlayer,vehicleImpactVector} from '/collision_core.mjs';
+import {CHARACTER,capsuleHitsPrism,vehiclePrism,hullRing,polygonHitsPrism,vehicleContactEnabled,sweepVehiclePlayer,vehicleImpactVector} from '/collision_core.mjs';
 import {VehicleAudio, vehicleSoundProfile, blip, Footsteps, footstepCue, pistolSound,soundCue,uiSound} from '/sfx.js';
 import {PistolPresenter, pullTrigger, weaponIcon, weaponPhoto} from '/pistol3d.js';
 import {carActionPose, CAR_ACTION_SECONDS, OCCUPIED_ACTION_SECONDS, OCCUPIED_REACTION_SECONDS, occupiedActionPose, vehiclePoint, ease} from '/action_core.mjs';
@@ -401,7 +401,7 @@ export function createOpenWorld(api) {
   const phoneLook = p => V3(p.x + Math.cos(p.heading) * .5, p.y + Math.sin(p.heading) * .5, walkGroundAt(p.x, p.y) + .9); // eyes down on the screen
   const idNum = id => +String(id).replace(/\D/g, '') || 0; // traffic ids look like 'car12'
   const carColors = PAINTS; // in the proportions registered in Monroe County (NY DMV)
-  const carPool = new Map(), pedPool = new Map();let serviceConeMesh=null;
+  const carPool = new Map(), pedPool = new Map();
   const plowTrailGeo=new THREE.BufferGeometry(),plowTrailPositions=new Float32Array(160*18);
   const plowTrail=new THREE.Mesh(plowTrailGeo,new THREE.MeshStandardMaterial({color:0x63696b,roughness:.95,transparent:true,opacity:.72,depthWrite:false,side:THREE.DoubleSide}));
   plowTrailGeo.setAttribute('position',new THREE.BufferAttribute(plowTrailPositions,3).setUsage(THREE.DynamicDrawUsage));
@@ -1223,10 +1223,6 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     if(car.placed&&vehicleContactEnabled({own:true,seated:driving,boarding:!!boarding,ignore:car===ignoreVehicle,includeOccupied}))add(car,car.kind,car.variant,carDims,"own");
     for(const c of traffic.cars){const kind=c.kind||TRAFFIC_MIX[idNum(c.id)%TRAFFIC_MIX.length];add(c,kind,fleetVariant(kind,idNum(c.id)),c.gregJob?gregDriveDims(c.gregJob.compact):null,"traffic:"+c.id);}
     for(const [i,c] of police.cars.entries())add(c.v,c.v.kind||'police',c.v.variant||0,null,"police:"+(c.v.id??i));
-    for(const p of traffic.peds){const cone=p.state==='service'&&p.serviceTask?.phase==='wait'?p.serviceTask.cone:null;
-      if(!cone||Math.abs(cone.x-x)>near||Math.abs(cone.y-y)>near)continue;
-      const shape=fixturePrism({...cone,k:'service_cone',z:walkGroundAt(cone.x,cone.y)});if(shape){shape.physicsKey='service-cone:'+p.id;shapes.push(shape);}
-    }
     return shapes;
   }
   // Road AI uses the same live vehicle prism to avoid sweeping into a walking
@@ -1859,8 +1855,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       const snowWorking=cycleWorld.season==='winter'&&cycleWeather==='snow'&&SNOW.value>.25;
       plowTrail.visible=snowWorking&&plowMarks>0;
       if(!snowWorking&&plowMarks){plowMarks=plowCursor=0;plowTrailGeo.setDrawRange(0,0);}
-      const serviceConeClear=(x,y)=>[[0,0],[.19,0],[-.19,0],[0,.19],[0,-.19]].every(([dx,dy])=>loaded(x+dx,y+dy)&&api.sidewalkAt?.(x+dx,y+dy)==='other'&&!walkBlocked(x+dx,y+dy)&&!colliderHit(x+dx,y+dy,walkGroundAt(x+dx,y+dy)+.15))&&Math.hypot(x-me.x,y-me.y)>1.5;
-      traffic.update(dt, {serviceFixtures:api.serviceFixtures,serviceConeClear,season:cycleWorld.season,weather:cycleWeather,snow:SNOW.value,gregCap:LOW?1:2,gregDriveAllowed,player: {x: me.x, y: me.y}, viewer:{...viewDir(),aspect:camera.aspect,fov:camera.fov}, pedCap:Math.max(LOW?12:26,basePeds-reduction*2)-cyclists.actors.length, carCap:Math.max(LOW?9:22,baseCars-reduction), obstacles, hidden, carMotionAllowed:trafficMotionAllowed, carPathAllowed:(x,y,h=0,bus=false)=>{
+      traffic.update(dt, {serviceFixtures:api.serviceFixtures,season:cycleWorld.season,weather:cycleWeather,snow:SNOW.value,gregCap:LOW?1:2,gregDriveAllowed,player: {x: me.x, y: me.y}, viewer:{...viewDir(),aspect:camera.aspect,fov:camera.fov}, pedCap:Math.max(LOW?12:26,basePeds-reduction*2)-cyclists.actors.length, carCap:Math.max(LOW?9:22,baseCars-reduction), obstacles, hidden, carMotionAllowed:trafficMotionAllowed, carPathAllowed:(x,y,h=0,bus=false)=>{
         const clear=(a,b)=>{const surface=api.sidewalkAt?.(a,b);return loaded(a,b)&&(surface==='vehicle'||surface==null&&!!roadAt(a,b))&&!colliderHit(a,b,groundAt(a,b)+.6);};
         const w=bus?1.2:.85,s=Math.sin(h)*w,c=Math.cos(h)*w;return clear(x,y)&&clear(x+s,y-c)&&clear(x-s,y+c);
       }, carSpawnAllowed: (x,y) => loaded(x,y) && !colliderHit(x,y,groundAt(x,y)+.7), commotion: [...commotion, ...scared], blocked: (x,y)=>walkBlocked(x,y)||cyclists.actors.some(b=>Math.hypot(x-b.x,y-b.y)<.9), sidewalk:pedSidewalk, ambientShops:plaquesPlaced?SHOPS.filter(sh=>sh.kind!=='courier'&&sh.lit):[], sirens: police.sirens, ...(api.world ? {density: api.world().density, rain: api.world().rain, hour:api.world().hour, day:api.world().day} : {})});
@@ -1881,14 +1876,6 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
         }else close?.userData.updateGroundContact?.(null,false,LOW);
       }
       // Quick start loads animation assets after spawn. Spread upgrades across frames.
-      let serviceCone=null;for(const p of traffic.peds)if(p.state==='service'&&p.serviceTask?.phase==='wait'&&p.serviceTask.cone){serviceCone=p.serviceTask.cone;break;}
-      if(serviceCone){
-        if(!serviceConeMesh){serviceConeMesh=new THREE.Group();const orange=mat(0xe37d27),contrast=mat(0xe9e7d7),rubber=mat(0x303338);
-          const base=new THREE.Mesh(new THREE.BoxGeometry(.30,.035,.30),rubber);base.position.y=.0175;
-          const cone=new THREE.Mesh(new THREE.ConeGeometry(.13,.39,12),orange);cone.position.y=.23;
-          const stripe=new THREE.Mesh(new THREE.CylinderGeometry(.056,.082,.075,12),contrast);stripe.position.y=.22;serviceConeMesh.add(base,cone,stripe);root.add(serviceConeMesh);}
-        serviceConeMesh.position.copy(V3(serviceCone.x,serviceCone.y,walkGroundAt(serviceCone.x,serviceCone.y)));serviceConeMesh.visible=true;
-      }else if(serviceConeMesh)serviceConeMesh.visible=false;
       let canUpgrade = humanoidReady();
       traffic.peds.forEach((p, i) => {
         const previous = pedPool.get(p.id);

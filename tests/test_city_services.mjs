@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
-import {roadGraph,Traffic,along,serviceRoleAt,serviceStopAt,CITY_SERVICE,serviceOnDuty,serviceRoadEligible,serviceWalkClear,serviceConePoint} from '../gameplay.js';
+import {roadGraph,Traffic,along,serviceRoleAt,serviceStopAt,CITY_SERVICE,serviceOnDuty,serviceRoadEligible,serviceWalkClear} from '../gameplay.js';
 import {lanePoint,serviceVisualPose} from '../traffic_motion.mjs';
-import {fixturePrism,capsuleHitsPrism} from '../collision_core.mjs';
 const g=roadGraph([{id:'r',points:[[0,0],[240,0]],highway:'residential',oneway:true,driveTags:{lanes:'1'}}]),e=g.edges[0];
 const sites=[{kind:'school',x:80,y:8},{kind:'home',x:60,y:20}];
 assert.equal(serviceRoleAt(e,{x:65,y:0},8,sites),'school');
@@ -79,12 +78,11 @@ console.log('Combined distinct Greg and postal workers remain within the same tw
 assert.ok(serviceRoadEligible(e));assert.ok(!serviceRoadEligible({...e,driveTags:{access:'permit'}}));assert.ok(!serviceRoadEligible({...e,highway:'service'}));
 assert.ok(serviceWalkClear({x:0,y:8},{x:5,y:8},{sidewalk:()=>true,blocked:()=>false}));
 assert.ok(!serviceWalkClear({x:0,y:8},{x:5,y:8},{sidewalk:(x)=>x<2||x>3,blocked:()=>false}));
-assert.ok(serviceConePoint({x:0,y:8},{x:5,y:8},{serviceConeClear:(x,y)=>y>9}));assert.equal(serviceConePoint({x:0,y:8},{x:5,y:8},{serviceConeClear:()=>false}),null);
 const postalPlan=t.serviceStopPlan({service:'mail',e,s:30,x:30,y:0},{...ctx,serviceFixtures:()=>[{x:53,y:-(e.half+2.2),k:'mailbox_home'}]});
 assert.ok(postalPlan&&postalPlan.fixture?.k==='mailbox_home','Prefer compatible estimated curb fixture');
 assert.equal(t.serviceStopPlan({service:'mail',e:{...e,driveTags:{access:'private'}},s:30,x:30,y:0},ctx),null);
 assert.equal(serviceRoleAt(e,{x:40,y:0},12,sites,[],{serial:4,incident:{x:30,y:0}}),'tow');
-console.log('Verified strict public sidewalk stop path, compatible source fixture preference, safe off-path cone and fictional stalled-traffic assistance trigger.');
+console.log('Verified strict public sidewalk stop path, compatible source fixture preference, fictional stalled-traffic assistance trigger.');
 
 let open=0;for(let i=0;i<60;i++)open=serviceVisualPose('school',{speed:0,serviceDwell:5},open,.05,i*.05).open;assert.ok(open>.99);
 let closing=open;for(let i=0;i<20;i++)closing=serviceVisualPose('school',{speed:0,serviceDwell:.3},closing,.05,i*.05).open;assert.ok(closing<.01);
@@ -94,5 +92,3 @@ assert.ok(serviceVisualPose('school',{speed:0,serviceDwell:5},0,.05,1).red);
 assert.equal(serviceVisualPose('ambulance',{speed:2,serviceIncident:false},0,.05,1).work,0);
 assert.ok(serviceVisualPose('ambulance',{speed:2,serviceIncident:true},0,.05,1).work);
 console.log('Animated door opens only stationary and closes before movement; fictional safety/work lights and brake state verified.');
-
-const coneCollider=fixturePrism({k:'service_cone',x:5,y:9,z:2});assert.ok(coneCollider&&coneCollider.top===2.43);assert.ok(capsuleHitsPrism(5,9,2,coneCollider));assert.ok(!capsuleHitsPrism(5,10.5,2,coneCollider));console.log('Temporary off-path cone uses the real solid fixture prism and does not obstruct the adjacent walk.');

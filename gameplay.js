@@ -731,14 +731,6 @@ export function serviceWalkClear(a,b,ctx){
   for(let i=0;i<=n;i++){const x=a.x+(b.x-a.x)*i/n,y=a.y+(b.y-a.y)*i/n;if(ctx.sidewalk?.(x,y)!==true||ctx.blocked?.(x,y))return false;}
   return true;
 }
-export function serviceConePoint(a,b,ctx){
-  if(!a||!b||!ctx.serviceConeClear)return null;
-  const dx=b.x-a.x,dy=b.y-a.y,L=Math.hypot(dx,dy);if(L<.5)return null;
-  for(const side of [1,-1])for(const d of [1.05,1.35,1.65,2,2.4]){
-    const x=b.x-dy/L*d,y=b.y+dx/L*d;
-    if(ctx.serviceConeClear(x,y))return {x,y};
-  }return null;
-}
 export function serviceRoleAt(e,p,hour,sites=[],active=[],world={}){
   const h=Number(hour);if(!Number.isFinite(h)||!serviceRoadEligible(e)||active.filter(Boolean).length>=2)return null;
   if(world.incident&&Math.hypot(p.x-world.incident.x,p.y-world.incident.y)<100){const response=world.incident.shaken>4?(world.serial%2?'ambulance':'fire'):'tow';if(!active.includes(response))return response;}
@@ -913,9 +905,8 @@ export class Traffic {
         const end=this.pedPoint(c.e,s+distance,c.e.half+2.2,ctx);
         if(!serviceWalkClear(start,end,ctx))continue;
         const fixture=fixtures.filter(f=>Math.hypot(f.x-end.x,f.y-end.y)<4.5).sort((a,b)=>Math.hypot(a.x-end.x,a.y-end.y)-Math.hypot(b.x-end.x,b.y-end.y))[0]||null;
-        const cone=['construction','utility'].includes(c.service)?serviceConePoint(start,end,ctx):null;
-        const score=(fixture?20-Math.hypot(fixture.x-end.x,fixture.y-end.y):0)+(cone?20:0)-Math.abs(delay-18)*.1-Math.abs(distance-5)*.1;
-        if(!best||score>best.score)best={e:c.e,s,start,end,fixture:fixture?{x:fixture.x,y:fixture.y,k:fixture.k}:null,cone,score};
+        const score=(fixture?20-Math.hypot(fixture.x-end.x,fixture.y-end.y):0)-Math.abs(delay-18)*.1-Math.abs(distance-5)*.1;
+        if(!best||score>best.score)best={e:c.e,s,start,end,fixture:fixture?{x:fixture.x,y:fixture.y,k:fixture.k}:null,score};
       }
     }
     return best;
@@ -1411,9 +1402,8 @@ export class Traffic {
         c.speed=0;c.serviceDwell=CITY_SERVICE[c.service].dwell;c.serviceWait=0;c.held=true;
         if(CITY_SERVICE[c.service].worker&&this.peds.length<maxPeds&&!this.peds.some(p=>p.state==='service')&&!this.peds.some(p=>Math.hypot(p.x-c.serviceStop.start.x,p.y-c.serviceStop.start.y)<1.4)){
           const {start,end,fixture}=c.serviceStop;
-          const planned=c.serviceStop.cone,cone=planned&&ctx.serviceConeClear?.(planned.x,planned.y)?planned:null;
           const p=this.person({id:'ped'+this.nextId++,e:c.e,s:c.s,state:'service',flee:0,look:Math.floor(this.rand()*128),...start},ctx);
-          p.persona=CITY_SERVICE[c.service].worker;p.serviceRole=c.service;p.serviceTask={vehicle:c.id,start,end,fixture,cone,phase:'out',left:15};this.peds.push(p);
+          p.persona=CITY_SERVICE[c.service].worker;p.serviceRole=c.service;p.serviceTask={vehicle:c.id,start,end,fixture,phase:'out',left:15};this.peds.push(p);
         }
         continue;
       }

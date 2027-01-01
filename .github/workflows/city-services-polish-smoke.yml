@@ -38,7 +38,7 @@ jobs:
           git -C work/live fetch --depth=1 origin 566ffa484138edbf174a5183c1ed1ce5dc649ded
           git -C work/live checkout --detach 566ffa484138edbf174a5183c1ed1ce5dc649ded
           python qa/stage_published_runtime.py
-      - name: Verified service doors, fixture routes and safe crew cones
+      - name: Verified service doors, municipal workers and source-aware stops
         if: matrix.suite == 'activity'
         run: python qa/check_city_service_polish.py work/main-fixture qa-city-service-polish-output
       - name: Actual optional worker task after completed Act I
