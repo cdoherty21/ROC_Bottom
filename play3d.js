@@ -1586,6 +1586,9 @@ function buildChunk(id, features, d, streets) {
   // Observed municipal, OSM, and Mapillary lights replace estimated curb patterns where mapped.
   const furniture = mergedPoints(d.data?.furniture || [],[x0,y0,x1,y1]);
   const seenLamps = furniture.filter(f => f.k === 'lamp' && ['mapillary','osm','dataroc'].includes(f.src));
+  // Mapped lights and furniture over the river stand on the bridge, not on the riverbed below it.
+  const overRiver = (x, y) => { if (!hydro?.wet) return false; const i = Math.round((x - hydro.x0) / hydro.grid), j = Math.round((y - hydro.y0) / hydro.grid); return i >= 0 && j >= 0 && i < hydro.n && j < hydro.n && hydro.level[j * hydro.n + i] === hydro.level[j * hydro.n + i]; };
+  const standAt = (x, y) => { const g = meshHeight(x, y), deck = Water.deckAt(x, y, 1e4); return deck !== null && deck > g + 2.5 && overRiver(x, y) ? deck : g + .28; };
   if (seenLamps.length) { lamps.length = 0; for (const f of seenLamps) lamps.push([f.x, f.y]); }
   // Orientation: the nearest mapped carriageway within 25 m. Rochester street kit props (props3d isKit) face
   // traffic with their +Z (Blender -Y); benches, bins and racks turn to face the walk, as in tools/roc_street.
@@ -1691,12 +1694,12 @@ function buildChunk(id, features, d, streets) {
   if (furniture.length) {
     const built=new Set(['bench','bin','hydrant','power_pole','bike_rack','utility_box','post_box','stop_sign','meter']);
     const mapped=furniture.filter(f=>built.has(f.k)).map(f=>({...f,style:streetFixtureStyle(f,streetInfo(f.x,f.y)),rot:(f.k==='power_pole'?(streetAngle(f.x,f.y)??turn(f.k,f)):turn(f.k,f))+(f.k==='stop_sign'?Math.PI/2:0),...(f.k==='power_pole'?{streetNormal:streetAngle(f.x,f.y)}:{})}));
-    addSurveyObjects(group,mapped,(x,y,k)=>k==='power_pole'?groundSurfaceAt(x,y):meshHeight(x,y)+.28);
+    addSurveyObjects(group,mapped,(x,y,k)=>k==='power_pole'?groundSurfaceAt(x,y):standAt(x,y));
   }
   if(seenLamps.length){
     const placed=seenLamps.map(f=>({...f,rot:turn('lamp',f),style:streetFixtureStyle(f,streetInfo(f.x,f.y))}));
-    addSurveyObjects(group,placed,(x,y)=>meshHeight(x,y)+.28);
-    const glow=streetGlow(placed.flatMap(f=>fixtureLampHeads(f.style,f.rot).map(q=>({x:f.x+q.dx,y:f.y+q.dy,ground:meshHeight(f.x,f.y)+.28,head:q.head}))));group.add(glow.group);disposables.push(...glow.disposables);
+    addSurveyObjects(group,placed,standAt);
+    const glow=streetGlow(placed.flatMap(f=>fixtureLampHeads(f.style,f.rot).map(q=>({x:f.x+q.dx,y:f.y+q.dy,ground:standAt(f.x,f.y),head:q.head}))));group.add(glow.group);disposables.push(...glow.disposables);
   } else if (lamps.length && hasProp('lamp')) {
     const lampItems=lamps.map(([x,y])=>({x,y,z:meshHeight(x,y)+.28,rot:turn('lamp',{x,y}),k:'lamp'}));
     placeScanned('lamp',lampItems,group,{onPlaced:()=>{(group.userData.runtimeColliders??=[]).push(...lampItems.map(fixturePrism).filter(Boolean));physicsSceneRevision++;}});

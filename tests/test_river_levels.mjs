@@ -1,0 +1,5 @@
+import assert from 'node:assert/strict'; import {calmUnderBridges, deckFall} from '../river_levels.mjs';
+const n = 21, make = () => { const h = {x0: 0, y0: 0, grid: 2, n, falls: [{x: 8, y: 20, top: 9.9, bottom: -2.5}, {x: 30, y: 36, top: .3, bottom: -2.2}], plunges: [[9, 21, -2.5], [34, 38, -2.2]], bridges: [{width: 20, points: [[0, 20, 10], [40, 20, 10.2]]}], level: new Float32Array(n * n).fill(-2.5), bed: new Float32Array(n * n).fill(-4), foam: new Float32Array(n * n).fill(.9), steep: new Uint8Array(n * n)}; h.level[10 * n + 4] = 9.8; h.bed[10 * n + 4] = 8; h.level[0] = NaN; return h; };
+const h = calmUnderBridges(make()); assert.equal(h.falls.length, 1, 'the real dam stays'); assert.equal(h.falls[0].x, 30); assert.ok(h.plunges.some(p => p[0] === 34) || h.plunges.length === 0);
+assert.equal(h.level[10 * n + 4], -2.5, 'no water at deck height'); assert.ok(h.bed[10 * n + 4] < -3.8); assert.ok(Number.isNaN(h.level[0]), 'land stays land'); assert.ok(!deckFall({x: 8, y: 20, top: 24, bottom: 0}, make().bridges), 'High Falls is not a bridge');
+console.log('river levels under bridges OK');

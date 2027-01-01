@@ -11,6 +11,7 @@ import * as THREE from '/vendor/three.module.min.js';
 import {FX} from '/facade_fx.js';
 import {waterAudio,soundCue} from '/sfx.js';
 
+import {calmUnderBridges} from '/river_levels.mjs';
 const NONE = -32768;
 const V = (x, y, h) => [x, h, -y];
 function bytes(s) { const bin = atob(s), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); return u8; }
@@ -28,7 +29,7 @@ export function decodeHydro(h) {
     out.u[k] = fl[2 * k] / 10; out.v[k] = fl[2 * k + 1] / 10; out.foam[k] = fo[k] / 255;
   }
   out.wet = true;
-  return out;
+  return calmUnderBridges(out);
 }
 
 // Lower the LiDAR terrain (which is the water surface) to the estimated riverbed so the river has depth.
@@ -221,6 +222,8 @@ function mat(color, rough = .6, metal = 0) {
 function double(m) { if (!m.userData.doubleSided) { m.userData.doubleSided = m.clone(); m.userData.doubleSided.side = THREE.DoubleSide; } return m.userData.doubleSided; }
 // Interstate 490 over the Genesee hangs from its arches (tools/photoreal/sites/dsbridge.py): no piers in the river there.
 const underArches = (x, y) => { const dx = x + 1140.27, dy = y + 170.27, u = dx * .99521 - dy * .09774, v = dx * .09774 + dy * .99521; return u > -6 && u < 148 && Math.abs(v) < 26; };
+// Broad Street stands on the seven stone arches of the canal aqueduct (tools/photoreal/sites/aqueductbridge.py), not on concrete piers.
+const onAqueduct = (x, y) => x > -1182 && x < -1026 && y > 196 && y < 233;
 class Members { // instanced boxes between two points
   constructor() { this.list = []; }
   add(a, b, w, h = w) { this.list.push([a, b, w, h]); }
@@ -337,7 +340,7 @@ export function buildBridges(hydro, chunkBox, deckMaterials) {
     }
     // Piers / trestle bents owned by the chunk that contains them.
     for (const [px, py, ground, s] of b.piers || []) {
-      if (!owns(px, py) || underArches(px, py)) continue;
+      if (!owns(px, py) || underArches(px, py) || onAqueduct(px, py)) continue;
       const at = pts.reduce((best, p) => Math.abs(p[3] - s) < Math.abs(best[3] - s) ? p : best, pts[0]);
       const i = Math.max(1, pts.indexOf(at)), [ax, ay] = pts[i - 1], [bx, by] = pts[i], L = Math.hypot(bx - ax, by - ay) || 1;
       const tx = (bx - ax) / L, ty = (by - ay) / L, nx = -ty, ny = tx, deck = at[2] - thick - (b.style === 'truss_trestle' ? 3.6 : 0);

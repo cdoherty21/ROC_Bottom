@@ -88,7 +88,7 @@ def read_block(job):
     dark = light < .40*ref; W = np.where(roof, 1e-4, np.where(crown, np.where(dark, .004, .03), np.where(dark, .12, 1.))).astype(np.float32)
     paved = 1-np.clip((ndvi-p0-.055)/.13, 0, 1); T = np.where(roof, 1e-4, np.where(dark, 1e-3, np.where(crown, .05, 1.))).astype(np.float32)
     # Beside a house, ground in the shade or under a crown is taken for grass unless pavement in plain sight says otherwise: shade makes grass look grey.
-    dim = np.clip((light/ref-.45)/.25, 0, 1); W = np.where(yard, W*(.06+.94*np.where(ndvi > .1, 1, dim)), W).astype(np.float32); paved = np.where(yard & (dim < 1), paved*(.25+.75*dim), paved)
+    dim = np.clip((light/ref-.45)/.25, 0, 1); W = np.where(yard, W*(.06+.94*np.where(ndvi > .1, 1, dim)), W).astype(np.float32); paved = np.where(yard & (dim < 1), paved*(.25+.75*dim), paved); paved = np.where((np.asarray(lot) > 0) & ~crown, 1-(1-paved)*dim, paved)      # and a mapped lot in deep shade is still a lot
     hide = 1-np.clip(W, 0, 1); fill = spread(paved, W); near = nd.gaussian_filter(W, 2.5); open_ = ~(np.asarray(lot) > 0) & ~road & (yard | (nd.uniform_filter(crown.astype(np.float32), 9) > .3)); fill = np.where(open_, fill*np.clip(near/.45, 0, 1), fill); P = paved*(1-hide)+fill*hide; tone = np.log(nd.median_filter(light, 5)/ref); tone = spread(tone, T, (1., 4, 10, 26)); hue = spread(nd.uniform_filter(warm, 3)-w0, T, (1.2, 4, 10, 26))
     P8 = np.clip(P*255+.5, 0, 255).astype(np.uint8); two = lambda v, k: np.clip(128+k*v, 0, 255); t8, h8 = two(tone, 90), two(hue, 150); out = []
     for i, j in ids:

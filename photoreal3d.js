@@ -63,12 +63,10 @@ const filesOf = name => { const n = name in NORMAL ? NORMAL[name] : name; return
 const count = (names, by) => { for (const n of names) for (const [f] of filesOf(n)) { const p = pictures.get(f); if (p) { p.use += by; p.idle = performance.now(); } } };
 
 // ---- walls: one material per picture and building; paint colour, roughness, weathering and metal travel with each vertex
-const WALL_V = `attribute vec4 paint; varying vec3 prTint, prKind;\n#ifdef PR_METROPOLITAN\nvarying float prHeight;\n#endif\n`, WALL_V2 = `#include <begin_vertex>
-#ifdef PR_METROPOLITAN
+const WALL_V = `attribute vec4 paint; varying vec3 prTint, prKind;\nvarying float prHeight;\n`, WALL_V2 = `#include <begin_vertex>
   prHeight = position.y;
-#endif
   prTint = paint.rgb * paint.rgb * 2.6; { float a = floor(paint.a * 255. + .5), metal = step(127.5, a); a -= metal * 128.; float w = floor(a / 32.); prKind = vec3((a - w * 32.) / 31., w < .5 ? 0. : w < 1.5 ? .45 : w < 2.5 ? .7 : 1., metal * .45); }`;
-const WALL_PARS = `uniform sampler2D prMacro, prDetail; uniform vec2 prTile; uniform float prBounce, prNight, prBias; varying vec3 prTint, prKind; vec3 prGrain; float prClose;\n#ifdef PR_METROPOLITAN\nvarying float prHeight;\n#endif\n`;
+const WALL_PARS = `uniform sampler2D prMacro, prDetail; uniform vec2 prTile; uniform float prBounce, prNight, prBias; varying vec3 prTint, prKind; vec3 prGrain; float prClose;\nvarying float prHeight;\n`;
 const WALL = `
 { vec4 texel = texture2D(map, vMapUv, prBias); 
 #ifdef PR_PLAIN
@@ -89,40 +87,62 @@ const BOUNCE = `
 #include <aomap_fragment>
 { float sunny = smoothstep(.0, .5, dot(reflectedLight.directDiffuse, vec3(.33)) / max(.02, dot(diffuseColor.rgb, vec3(.33))));
   reflectedLight.indirectDiffuse *= 1. + prBounce * (1. - prNight) * mix(1., .25, sunny) * vec3(1.0, .93, .82);
+  // At night the light comes from the street: walls fall dark above the lamps (amount judged by eye against the owner's dusk photographs).
+  reflectedLight.indirectDiffuse *= 1. - prNight * mix(.12, .62, smoothstep(5., 24., prHeight)); reflectedLight.indirectSpecular *= 1. - .5 * prNight;
 #ifdef PR_METROPOLITAN
   // Painted fins, not the glass/arch: a faint local wash largely falling away up the tower.
   // Its teal hue follows the model's photo references; intensity and reach are estimates.
   float wash = mix(.25, 1., 1. - smoothstep(2., 46., max(0., prHeight)));
   if (prKind.x < .01) reflectedLight.indirectDiffuse += diffuseColor.rgb * prNight * wash * vec3(.014, .048, .040);
 #endif
+#ifdef PR_CROWN
+  vec3 lamp = vec3(0.); PR_CROWN_LIGHT
+  reflectedLight.indirectDiffuse += lamp * smoothstep(.25, .9, prNight);
+#endif
 }`; // sunlit pavement and the buildings opposite light the shaded side; the game's sky probe does not know about them
+// Night lighting of four towers, drawn from the owner's dusk photographs: colours and where it falls are from the pictures, strength is an estimate.
+// prAt is the building's own frame: x along the front, y up, z away from the back (minus the model's y). It costs nothing on other buildings.
+const CROWNS = {
+  // Legacy Tower: the gables under the folded roof glow orange
+  legacy: `if (prAt.y > 90.3 && prAt.y < 98.6 && prKind.x > .01) { float c = min(abs(prAt.x - 49.), abs(-prAt.z + 23.)); lamp = vec3(1., .30, .055) * (.34 + .5 * smoothstep(99., 90., prAt.y)) * (.55 + .45 * smoothstep(17., 2., c)); }`,
+  // Times Square Building: floodlights at the foot of the cube shine up the stone fins and the wings
+  timessq: `if (prAt.y > 46. && length(prAt.xz - vec2(41., -8.6)) < 10.) { float h = prAt.y - 49.; lamp = diffuseColor.rgb * vec3(1.45, 1.22, .50) * mix(1.5, .34, smoothstep(0., 17., h)) * smoothstep(-3., 1., h) * (.6 + .4 * (1. - abs(prUp))) + step(64., prAt.y) * vec3(.10, .10, .065) * smoothstep(80., 64., prAt.y); }`,
+  // First Federal Plaza: a blue ring under the brim of the round top
+  firstfed: `{ float q = length(prAt.xz - vec2(36.4, -39.7)); if (q < 18.2 && prAt.y > 79.5 && prAt.y < 84.3) lamp = vec3(.025, .13, 1.) * mix(.12, 1.25, smoothstep(79.5, 82.6, prAt.y)) * mix(1., .45, smoothstep(14.2, 17.7, q)); }`,
+  // Aqueduct Building: a blue line along the roof edge and a floodlit Mercury
+  aqueduct: `if (prAt.y > 31.03 && prAt.y < 31.36) lamp = vec3(.03, .16, 1.) * 1.3; else if (prAt.y > 42. && length(prAt.xz - vec2(33.25, -46.25)) < 3.6) lamp = diffuseColor.rgb * vec3(1.3, 1.1, .66) * (prAt.y > 50. ? 4.2 : .5);`,
+  // Tower 280: warm lines of light along the eaves, the glass top and the framed box
+  tower280: `{ float w = .11 + fwidth(prAt.y) * .7, l = max(1. - smoothstep(w, w * 1.6, abs(prAt.y - 52.38)), 1. - smoothstep(w, w * 1.6, abs(prAt.y - 67.84))); if (-prAt.z < 13.8 && prAt.x > -6.2) { l = max(l, 1. - smoothstep(w, w * 1.6, abs(prAt.y - 55.75))); if (prAt.y > 51.4) l = max(l, 1. - smoothstep(w, w * 1.6, min(abs(prAt.x + 5.9), abs(prAt.x - 20.3)))); } lamp = vec3(1.5, 1.02, .36) * l * step(51.3, prAt.y); }`,
+};
 const SHADE = `
 { float open = texture2D(aoMap, vAoMapUv).r; reflectedLight.directDiffuse *= smoothstep(.12, .50, open); reflectedLight.directSpecular *= smoothstep(.12, .50, open); }`; // Low has no sun shadows: deep corners still go dark
-function wallMaterial(name, ao, metropolitan = false) {
+function wallMaterial(name, ao, metropolitan = false, crown = '') {
   const [c, n] = filesOf(name).map(([f]) => pictures.get(f).tex), flaked = name === 'flaked';
   const m = new THREE.MeshStandardMaterial({map: c, normalMap: n || null, aoMap: ao, roughness: 1, metalness: 1, side: name === 'flag' ? THREE.DoubleSide : THREE.FrontSide}); m.userData.clean = true; m.normalScale.setScalar(name === 'plain' ? .5 : 1);
   if (name === 'plain') m.defines.PR_PLAIN = 1;
-  if (metropolitan) m.defines.PR_METROPOLITAN = 1;
+  if (metropolitan) m.defines.PR_METROPOLITAN = 1; if (crown) m.defines.PR_CROWN = 1;
   m.onBeforeCompile = p => {
     p.uniforms.prMacro = {value: shared.macro}; p.uniforms.prDetail = {value: shared.detail}; p.uniforms.prTile = {value: new THREE.Vector2(...TILE[name])}; p.uniforms.prBounce = {value: 2.3}; p.uniforms.prNight = night; p.uniforms.prBias = {value: low ? -.5 : -.75};
+    if (crown) { p.vertexShader = 'varying vec3 prAt; varying float prUp;\n'+p.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nprAt = position; prUp = normal.y;'); p.fragmentShader = 'varying vec3 prAt; varying float prUp;\n'+p.fragmentShader; }
     p.vertexShader = WALL_V+p.vertexShader.replace('#include <begin_vertex>', WALL_V2+(flaked ? '\nvNormalMapUv *= 2.;' : ''));
     p.fragmentShader = WALL_PARS+p.fragmentShader.replace('#include <map_fragment>', WALL).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp((prKind.x < .01 ? .5 : prKind.x) - prGrain.r * .3 * prClose, .05, 1.);').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = prKind.z;')
-      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n#ifdef USE_NORMALMAP_TANGENTSPACE\nnormal = normalize(normal + tbn * vec3(prGrain.gb * .95 * prClose, 0.));\n#endif').replace('#include <aomap_fragment>', BOUNCE+(low ? SHADE : '')); };
-  m.customProgramCacheKey = () => 'roc-photoreal-6'+low+flaked+metropolitan; return m;
+      .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n#ifdef USE_NORMALMAP_TANGENTSPACE\nnormal = normalize(normal + tbn * vec3(prGrain.gb * .95 * prClose, 0.));\n#endif').replace('#include <aomap_fragment>', BOUNCE.replace('PR_CROWN_LIGHT', crown ? CROWNS[crown] : '')+(low ? SHADE : '')); };
+  m.customProgramCacheKey = () => 'roc-photoreal-9'+low+flaked+metropolitan+crown; return m;
 }
 const GLASS = `
 #include <emissivemap_fragment>
 { vec3 Nw = normalize(prN), V = normalize(prP - cameraPosition), T = normalize(cross(vec3(0., 1., 0.), Nw)); float id = floor(prX.x + .5), kind = floor(prX.y + .5); bool blue = kind > 19.5; if (blue) kind -= 14.; bool shop = kind > 1.5 && kind < 3.5; float lit = mod(kind, 2.);
-  float h0 = prH(id), h2 = prH(id + 5.); lit = max(lit, prNight * step(h2, shop ? .85 : .42)) * prLived;
+  float h0 = prH(id), h2 = prH(id + 5.); lit = max(lit, prNight * step(h2, shop ? .85 : .36)) * prLived;
   vec2 q = prUv + id * 3.1; vec2 b = vec2(sin(q.x * 2.3 + 1.7 * sin(q.y * 1.1 + id)), sin(q.y * 2.7 + 1.5 * sin(q.x * 1.4 + id * 2.))) * .0009; vec3 n = normalize(Nw + T * (b.x + (h0 - .5) * .007) + vec3(0., b.y + (prH(id + 7.) - .5) * .007, 0.));
   vec3 R = reflect(V, n); float c = clamp(-dot(V, n), 0., 1.), F = .20 + .80 * pow(1. - c, 5.); vec3 sky = fxSky(R); float day = clamp(dot(fxSkyHorizon, vec3(.33)), 0., 1.2);
   // the room: a box behind each window, ceiling lights, a back wall, dark furniture
   vec3 W = shop ? vec3(7.2, 5.3, 9.) : vec3(5.6, 3.5, 7.), r = vec3(dot(V, T), V.y, -dot(V, Nw)), p = vec3(clamp(prUv.x, .02, W.x - .02), clamp(prUv.y, .02, W.y - .02), 0.), far = mix(vec3(0.), W, step(0., r)), t3 = (far - p) / (abs(r) + 1e-5) * sign(r + 1e-9);
-  float t = min(min(t3.x, t3.y), t3.z); vec3 h = p + r * t; vec3 lamp = mix(vec3(1., .93, .82), vec3(1., .74, .46), shop ? .7 : step(.6, prH(id * 1.7))), wall = mix(vec3(.60, .58, .53), vec3(.50, .45, .38), h0), col, em = vec3(0.);
+  float t = min(min(t3.x, t3.y), t3.z); vec3 h = p + r * t; vec3 lamp = mix(vec3(1., mix(.93, .84, prNight), mix(.82, .58, prNight)), vec3(1., .74, .46), shop ? .7 : step(.6, prH(id * 1.7))), wall = mix(vec3(.60, .58, .53), vec3(.50, .45, .38), h0), col, em = vec3(0.);
   if (t == t3.y) { if (r.y > 0.) { col = vec3(.6); vec2 g = fract(vec2(h.x / 1.85, h.z / 2.6)); em = lamp * smoothstep(.42, .44, g.x) * smoothstep(.58, .56, g.x) * smoothstep(.12, .14, g.y) * smoothstep(.88, .86, g.y) * lit * 1.4; } else col = vec3(.22, .19, .16); }
   else if (t == t3.z) { float x = fract(h.x / W.x + h0); col = mix(wall, vec3(.1, .08, .07), step(.3, x) * step(x, .47) * step(h.y, 2.2)); } else col = wall * .9;
   vec3 room = col * ((.012 + lit * .15) + day * .09 * exp(-h.z / 2.)) * mix(vec3(1.), lamp, lit * .7) + em;
-  for (int i = 0; i < 2; i++) { float z = i == 0 ? 1.25 + h0 : 3.4 + h0, tt = z / max(r.z, 1e-4); if (tt > 0. && tt < t) { vec3 k = p + r * tt; float s = k.x / (shop ? .8 : 1.1) + float(i) * 3.7, cell = floor(s), top = (shop ? .9 : .72) + prH(cell + id) * (shop ? 1. : .55); if (k.y < top && fract(s) > .12 && prH(cell * 3.1 + id) > .3) { room = mix(vec3(.07), vec3(.32, .26, .2), prH(cell + 9.) * .8) * (.012 + lit * .15 + day * .1 * exp(-z / 2.)); t = tt; } } }
+  float burn = 1. + prNight * lit * (shop ? 1.6 : 3.2); room *= burn; // the eye opens up at night: rooms read far brighter than walls
+  for (int i = 0; i < 2; i++) { float z = i == 0 ? 1.25 + h0 : 3.4 + h0, tt = z / max(r.z, 1e-4); if (tt > 0. && tt < t) { vec3 k = p + r * tt; float s = k.x / (shop ? .8 : 1.1) + float(i) * 3.7, cell = floor(s), top = (shop ? .9 : .72) + prH(cell + id) * (shop ? 1. : .55); if (k.y < top && fract(s) > .12 && prH(cell * 3.1 + id) > .3) { room = mix(vec3(.07), vec3(.32, .26, .2), prH(cell + 9.) * .8) * burn * (.012 + lit * .15 + day * .1 * exp(-z / 2.)); t = tt; } } }
   // coated office glass (4 bronze, 6 smoke, 8 the dark panel between floors, 20 blue mirror): mostly mirror, every pane a slightly different batch
   vec3 coat = vec3(1.), through = vec3(.86, .93, .90); if (kind > 3.5) { bool bronze = kind < 5.5, panel = kind > 7.5; F = (panel ? .2 : bronze ? .56 : blue ? .62 : .34) + (panel ? .5 : .4) * pow(1. - c, 5.);
     coat = panel ? vec3(.50, .53, .52) : bronze ? (h0 < .09 ? vec3(.40, .47, .52) : h0 < .27 ? vec3(.86, .60, .68) : vec3(.70, .60, .63) * (.9 + .2 * h2)) : (blue ? vec3(.30, .50, .74) : vec3(.72, .74, .71)) * (.92 + .16 * h0); through = blue ? vec3(.12, .20, .30) : bronze ? vec3(.42, .33, .28) : vec3(.40, .43, .43); if (panel) room = vec3(.05, .056, .056) * (day + .02); }
@@ -166,7 +186,7 @@ function glassMaterial(ao, dark) {
   m.onBeforeCompile = p => { Object.assign(p.uniforms, {fxSkyTop: {value: FX.skyTop}, fxSkyHorizon: {value: FX.skyHorizon}, fxGround: {value: FX.ground}, prNight: night, prClock: clock, prLived: {value: dark ? 0 : 1}});
     p.vertexShader = 'attribute vec4 extra; varying vec3 prP, prN; varying vec4 prX; varying vec2 prUv;\n'+p.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nprP = (modelMatrix * vec4(position, 1.)).xyz; prN = mat3(modelMatrix) * normal; prX = extra; prUv = uv;');
     p.fragmentShader = 'varying vec3 prP, prN; varying vec4 prX; varying vec2 prUv; uniform float prNight, prLived, prClock; float prH(float n) { return fract(sin(n * 127.1) * 43758.5453); }\n'+FX_SKY+p.fragmentShader.replace('vec3 totalEmissiveRadiance = emissive;', 'vec3 totalEmissiveRadiance = vec3(0.);').replace('#include <emissivemap_fragment>', LIGHTS+GLASS.replace('#include <emissivemap_fragment>', '')); };
-  m.customProgramCacheKey = () => 'roc-photoreal-glass-7'; return m;
+  m.customProgramCacheKey = () => 'roc-photoreal-glass-9'; return m;
 }
 
 // ---- files, unpacked in a worker
@@ -204,7 +224,7 @@ function meshes(e, part, d) {
     geo.setAttribute('position', new THREE.BufferAttribute(cut(d.position, 3), 3)); geo.setAttribute('normal', new THREE.BufferAttribute(cut(d.normal, 4), 4, true)); geo.setAttribute('uv', new THREE.BufferAttribute(cut(d.uv, 2), 2)); geo.setAttribute('uv1', new THREE.BufferAttribute(cut(d.uv1, 2), 2, true));
     geo.setAttribute(name === 'glass' ? 'extra' : 'paint', new THREE.BufferAttribute(cut(d.extra, 4), 4, name !== 'glass')); geo.setIndex(indexFor(n)); geo.setDrawRange(0, n*6); geo.computeBoundingSphere();
     for (const at of Object.values(geo.attributes)) at.onUpload(function () { if (this !== geo.attributes.position) this.array = null; }); // the graphics card has it now
-    const o = new THREE.Mesh(geo, e.materials[name] ||= name === 'glass' ? glassMaterial(e.ao, e.meta.dark) : wallMaterial(name, e.ao, e.key === 'metropolitan')); o.name = name; o.castShadow = !low && name !== 'glass' && part === 'far'; o.receiveShadow = true; o.matrixAutoUpdate = false; g.add(o);
+    const o = new THREE.Mesh(geo, e.materials[name] ||= name === 'glass' ? glassMaterial(e.ao, e.meta.dark) : wallMaterial(name, e.ao, e.key === 'metropolitan', e.key in CROWNS ? e.key : '')); o.name = name; o.castShadow = !low && name !== 'glass' && part === 'far'; o.receiveShadow = true; o.matrixAutoUpdate = false; g.add(o);
   }
   return g;
 }

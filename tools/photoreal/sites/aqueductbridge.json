@@ -1,0 +1,99 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2027-01-01",
+  "use": "Road bridge, former canal aqueduct and subway bed",
+  "address": "East Broad Street at the Genesee River",
+  "built": "1836-1842, road deck 1920s",
+  "about": "Carried the Erie Canal over the Genesee on seven stone arches, then the Rochester Subway, with Broad Street on top since the 1920s. On the National Register since 1976.",
+  "tenants": [
+   {
+    "name": "Broad Street Bridge",
+    "kind": "Bridge",
+    "where": "whole structure",
+    "status": "open"
+   }
+  ],
+  "evidence": "Arch spans and piers from published dimensions; the rest from photographs. Inside simplified, graffiti left out.",
+  "sources": [
+   "https://www.eriecanal.org/Rochester-2.html",
+   "https://npgallery.nps.gov/AssetDetail/NRIS/76001228",
+   "https://en.wikipedia.org/wiki/Broad_Street_Bridge_(Rochester,_New_York)"
+  ],
+  "signs": {}
+ },
+ "photos": [
+  {
+   "url": "https://en.wikipedia.org/wiki/Broad_Street_Bridge_(Rochester,_New_York)",
+   "credit": "Wikimedia Commons, 2002 (looked at only)",
+   "shows": "South side, all arches"
+  },
+  {
+   "url": "https://historicbridges.org/bridges/browser/?bridgebrowser=newyork/aqueductdowntown/",
+   "credit": "HistoricBridges.org (looked at only)",
+   "shows": "South side from the west bank"
+  },
+  {
+   "url": "https://rbj.net/2024/05/28/constellation-brands-re-hangs-a-familiar-star-in-the-rochester-skyline/",
+   "credit": "Rochester Business Journal (looked at only)",
+   "shows": "West arches close up"
+  }
+ ],
+ "evidence": "Published dimensions, three photographs, OSM outline, LiDAR levels.",
+ "views": {
+  "aqueductbridge-south": {
+   "note": "From the Court Street side, as in the 2002 photograph",
+   "x": -1098,
+   "y": 118,
+   "h": 9,
+   "yaw": 0,
+   "pitch": 4,
+   "fov": 76,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "aqueductbridge-close": {
+   "note": "Along the south side from the west bank",
+   "x": -1158,
+   "y": 180,
+   "h": 2.5,
+   "yaw": 305,
+   "pitch": 5,
+   "fov": 70,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "aqueductbridge-north": {
+   "note": "From the north, with the Aqueduct Building",
+   "x": -1095,
+   "y": 300,
+   "h": 10,
+   "yaw": 168,
+   "pitch": -2,
+   "fov": 72,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

@@ -86,6 +86,7 @@
   "/osm_visible_poles.mjs": "osm_visible_poles.mjs",
   "/jobs.js": "jobs.js",
   "/junctions3d.js": "junctions3d.js",
+  "/river_levels.mjs": "river_levels.mjs",
   "/signal_detail.mjs": "signal_detail.mjs",
   "/kit3d.js": "kit3d.js",
   "/kit_core.mjs": "kit_core.mjs",
