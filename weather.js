@@ -71,13 +71,27 @@ export class Weather {
   // Trees: recolour the foliage per season (each tree gets its own red, orange or yellow in fall; some lilac in spring).
   patchCrown(m) {
     const prev = m.onBeforeCompile;
+    // Alpha-to-coverage smooths leaves only on a multisampled attachment.
+    // The composer uses MSAA, but direct review, the water mirror and other
+    // single-sample passes don't. Keep the exact atlas, geometry and MSAA
+    // shader; use ordinary opaque alpha-test on a single-sample target.
+    const leafMSAA={value:0},defaultMSAA=new WeakMap(),prevDraw=m.onBeforeRender;
+    if(m.alphaToCoverage)m.onBeforeRender=function(renderer,...args){
+      prevDraw?.call(this,renderer,...args);
+      const rt=renderer.getRenderTarget();
+      if(rt)leafMSAA.value=rt.samples>1?1:0;
+      else{
+        if(!defaultMSAA.has(renderer))defaultMSAA.set(renderer,!!renderer.getContext().getContextAttributes()?.antialias);
+        leafMSAA.value=defaultMSAA.get(renderer)?1:0;
+      }
+    };
     m.onBeforeCompile = (shader, r) => {
       prev?.(shader, r);
-      Object.assign(shader.uniforms, {sSight: SIGHT, sTint: SEASON.tint, sMix: SEASON.mix, sFall: SEASON.fall, sBloom: SEASON.blossom, sSnow: SNOW,sWind:TREE_WIND,sWinter:TREE_WINTER});
+      Object.assign(shader.uniforms, {sSight: SIGHT, sTint: SEASON.tint, sMix: SEASON.mix, sFall: SEASON.fall, sBloom: SEASON.blossom, sSnow: SNOW,sWind:TREE_WIND,sWinter:TREE_WINTER,sLeafMSAA:leafMSAA});
       shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 rocSeason; uniform float sWind; varying vec3 vSeason; varying vec3 vTreePos;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvTreePos = (modelMatrix * instanceMatrix * vec4(0.,0.,0.,1.)).xyz;\nvSeason=rocSeason;\nfloat breeze=sin(sWind*1.3+dot(vTreePos.xz,vec2(.17,.11)))+.33*sin(sWind*2.7+vTreePos.x*.28);\ntransformed.xz+=vec2(.006,.004)*breeze*pow(max(0.,position.y),2.);\nvLeafW = (modelMatrix * instanceMatrix * vec4(transformed, 1.)).xyz;')
         .replace('varying vec3 vTreePos;', 'varying vec3 vTreePos; varying vec3 vLeafW;');
-      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 sTint, sSight; uniform float sMix, sFall, sBloom, sSnow,sWinter; varying vec3 vTreePos; varying vec3 vLeafW; varying vec3 vSeason;')
+      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 sTint, sSight; uniform float sMix, sFall, sBloom, sSnow,sWinter,sLeafMSAA; varying vec3 vTreePos; varying vec3 vLeafW; varying vec3 vSeason;')
         .replace('#include <map_fragment>', `#include <map_fragment>
           if(sWinter>.5 && vSeason.x<.5) discard;
           { // leaves near the camera or between it and the player dissolve (dithered) so the view stays clear
@@ -95,9 +109,19 @@ export class Weather {
             float lit = clamp(lum * 7., .35, 1.35); vec3 c = mix(diffuseColor.rgb * sTint, lit * fall, sFall*(1.-vSeason.x)); c = mix(c, lit * bloom, sBloom*vSeason.y*smoothstep(.42,.8,turn));
             c = mix(c, vec3(.93,.95,.98), sSnow * .35 * step(.5, lum * 5.));
             diffuseColor.rgb = mix(diffuseColor.rgb * 1.25, c, sMix); }`)
+        .replace('#include <alphatest_fragment>', `#if defined(USE_ALPHATEST) && defined(ALPHA_TO_COVERAGE)
+          if (sLeafMSAA < .5) {
+            if (diffuseColor.a < alphaTest) discard;
+            diffuseColor.a = 1.0;
+          } else {
+            #include <alphatest_fragment>
+          }
+          #else
+          #include <alphatest_fragment>
+          #endif`)
         .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.; vec3 normal = normalize(vNormal), nonPerturbedNormal = normal;'); // both faces of a leaf card belong to the same crown surface
     };
-    m.customProgramCacheKey = () => 'roc-crown-season-v8'; m.needsUpdate = true;
+    m.customProgramCacheKey = () => 'roc-crown-season-v9'; m.needsUpdate = true;
     this.crownMat = m;
   }
   set(settings) {
