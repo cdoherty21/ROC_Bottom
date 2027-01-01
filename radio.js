@@ -32,19 +32,25 @@ const ADS = ['This hour is brought to you by Lake-Effect Insurance. We cover you
   'Late Night Plate Shack. Open till four. Judgement-free since forever.'];
 
 export class Radio {
-  constructor() { this.on = false; this.station = 0; this.volume = .6; this.ctx = null; this.timer = 0; this.nextTalk = 20; this.bar = 0; this.listeners = []; this.now = ''; }
+  constructor() { this.on = false; this.station = 0; this.volume = .6; this.cinematicMuted=false; this.ctx = null; this.timer = 0; this.nextTalk = 20; this.bar = 0; this.listeners = []; this.now = ''; }
   get current() { return STATIONS[this.station]; }
   ensure() {
     if (this.ctx) return true;
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false;
-    this.ctx = new AC(); this.master = this.ctx.createGain(); this.master.gain.value = this.volume * .35;
+    this.ctx = new AC(); this.master = this.ctx.createGain(); this.master.gain.value = this.cinematicMuted?0:this.volume * .35;
     // A little room: a short delay feedback for a "broadcast" feel.
     const delay = this.ctx.createDelay(), fb = this.ctx.createGain(), lp = this.ctx.createBiquadFilter();
     delay.delayTime.value = .18; fb.gain.value = .18; lp.type = 'lowpass'; lp.frequency.value = 6500;
     this.master.connect(lp); lp.connect(this.ctx.destination); lp.connect(delay); delay.connect(fb); fb.connect(delay); delay.connect(this.ctx.destination);
     return true;
   }
-  setVolume(v) { this.volume = v; if (this.master) this.master.gain.value = v * .35; }
+  setVolume(v) { this.volume = v; if (this.master) this.master.gain.value = this.cinematicMuted?0:v * .35; }
+  setCinematicMuted(muted) {
+    if (this.cinematicMuted===muted) return;
+    this.cinematicMuted=muted;this.setVolume(this.volume);
+    if (muted) { if(this.on) globalThis.speechSynthesis?.cancel(); }
+    else if(this.ctx&&this.song) { const barLen=240/this.current.bpm;this.t0=this.ctx.currentTime+.1-this.bar*barLen; }
+  }
   toggle(force) { this.on = force ?? !this.on; if (this.on && this.ensure()) { this.ctx.resume?.(); this.newSong(); } else { speechSynthesis?.cancel(); } this.emit(); return this.on; }
   tune(step) { this.station = (this.station + step + STATIONS.length) % STATIONS.length; speechSynthesis?.cancel(); this.newSong(); this.nextTalk = 2; this.emit(); }
   emit() { for (const f of this.listeners) f(this); }
@@ -63,7 +69,7 @@ export class Radio {
   }
   // Schedule notes one bar ahead (called every frame while on).
   tick(dt) {
-    if (!this.on || !this.ctx) return;
+    if (!this.on || !this.ctx || this.cinematicMuted) return;
     const st = this.current;
     if ((this.nextTalk -= dt) <= 0) {
       this.nextTalk = st.style === 'talk' ? 9 + Math.random() * 5 : 50 + Math.random() * 40;
