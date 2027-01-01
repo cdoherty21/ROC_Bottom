@@ -695,7 +695,7 @@ export class ClipAnimator {
     }
     // Sample selected native transitions under authored game state progress,
     // on separate AnimationActions so gameplay one-shots never share them.
-    for(const name of ['Sitting_Enter','Sitting_Exit','PickUp_Table','Jump_Start','Jump_Land']){
+    for(const name of ['Sitting_Enter','Sitting_Exit','PickUp_Table','Fixing_Kneeling','Jump_Start','Jump_Land']){
       const c=rig.clips[name];if(!c)continue;const clip=new THREE.AnimationClip('Sample_'+name,c.duration,c.tracks);
       const a=this.mixer.clipAction(clip);a.play();a.setEffectiveWeight(0);a.timeScale=0;this.a['Sample_'+name]=a;
     }
@@ -798,7 +798,12 @@ export class ClipAnimator {
       if(this.a.Crouch_Idle_Loop)target.Crouch_Idle_Loop=crouch;
       if(Number.isFinite(c.workProgress)){
         const p=Math.min(1,Math.max(0,c.workProgress));
-        this.sample('PickUp_Table',p,target,.72*Math.sin(Math.PI*p));
+        const origin=this.rig.root.parent?.getWorldPosition(new THREE.Vector3());
+        const low=!c.handle||!origin||c.handle.y-origin.y<.85;
+        // The table clip is explicitly an upright pickup. Use the native
+        // kneeling work motion for low scrap and fixtures, preserving the
+        // authored bend and two solved hands.
+        this.sample(low?'Fixing_Kneeling':'PickUp_Table',p,target,.70*Math.sin(Math.PI*p));
       }else if(Number.isFinite(c.boardingProgress)){
         const p=Math.min(1,Math.max(0,c.boardingProgress));
         // Weight the real seat transition only during the authored bend.
@@ -863,7 +868,8 @@ export class ClipAnimator {
       }
     }
     const total=Object.values(this.w).reduce((sum,v)=>sum+Math.max(0,v),0)||1;
-    for(const name of Object.keys(this.a))this.a[name].setEffectiveWeight(Math.max(0,this.w[name])*(1-shotW-fadeW)/total);
+    const baseWeight=Math.max(0,1-shotW-fadeW);
+    for(const name of Object.keys(this.a))this.a[name].setEffectiveWeight(Math.max(0,this.w[name])*baseWeight/total);
     // Restore last frame's pre-layer transforms before the mixer. Bones not keyed by
     // a sparse clip otherwise accumulate tiny procedural rotations every frame.
     if(this.layerApplied)for(const [b,q] of this.layerBase)b.quaternion.copy(q);

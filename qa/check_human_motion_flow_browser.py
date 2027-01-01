@@ -37,7 +37,7 @@ try:
       if(mode==='seat'){o.sitting=true;o.talking=i>=15&&i<75;o.emotion='warm';}
       if(mode==='pivot'){const angle=Math.min(i/60,1.1)*1.35;g.rotation.y=yaw+angle;o.heading=m.heading+angle;o.turnRate=i<66?1.35:0;o.speed=.025;}
       g.updateMatrixWorld(true);a.update(dt,o);g.updateMatrixWorld(true);
-      if(mode==='pivot')a.plant(dt,(x,z)=>r.walkGround(x,-z,pos.y+.6),{moving:o.speed});
+      if(mode==='pivot'||mode==='work'&&label==='after')a.plant(dt,(x,z)=>r.walkGround(x,-z,pos.y+.6),{moving:o.speed});
       const acts=[...Object.values(a.a),...Object.values(a.once)],weights=acts.filter(q=>q.isScheduled()).map(q=>q.getEffectiveWeight());
       const point=b=>b?.getWorldPosition(V).toArray()??null;
       samples.push({i,sum:weights.reduce((x,y)=>x+y,0),min:Math.min(0,...weights),max:Math.max(0,...weights),head:point(a.bones.head),hands:a.reaching.map(x=>point(x.hand)),toes:a.legs.map(l=>point(l.ball)),phase:a.phase,base:{...a.w},shots:Object.fromEntries(Object.entries(a.once).map(([k,q])=>[k,q.isScheduled()?q.getEffectiveWeight():0]))});
@@ -59,7 +59,8 @@ try:
   assert min(x['min'] for x in before)<0 or max(x['sum'] for x in before)>1.001
   assert all(0<=x['min'] and x['max']<=1.000001 and abs(x['sum']-1)<1e-5 for group in data.values() for x in group['after']),[(k,min(x['min'] for x in v['after']),max(x['sum'] for x in v['after'])) for k,v in data.items()]
   assert all(abs(x)<1e-6 for x in after[-1]['shots'].values())
-  assert max(x['base'].get('Sample_PickUp_Table',0) for x in data['work']['after'])>.45
+  assert max(x['base'].get('Sample_Fixing_Kneeling',0) for x in data['work']['after'])>.45
+  assert data['work']['after'][34]['head'][1] <= data['work']['before'][34]['head'][1]+.13
   assert max(x['base'].get('Sitting_Talking_Loop',0) for x in data['seat']['after'])>.9
   def slips(rows):
    return [min(math.hypot(b[0]-a[0],b[2]-a[2]) for a,b in zip(x['toes'],y['toes']))*60 for x,y in zip(rows[12:65],rows[13:66])]
