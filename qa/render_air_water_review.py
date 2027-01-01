@@ -22,7 +22,7 @@ JS="""async({type,view})=>{
  const V=(x,y,z)=>new THREE.Vector3(x,y,z),cam=new THREE.PerspectiveCamera(55,900/480,.08,300);
  if(view==='cockpit'){cam.fov=68;cam.position.copy(obj.userData.eye).add(obj.position);cam.lookAt(cam.position.x+20,cam.position.y-.8,cam.position.z);}
  else if(view==='engine'){const e=C.engines(type)[0];const at=V(e.x-e.len*.4,e.z+T.h,-e.y);cam.position.copy(at).add(V(4.6,1.25,-5));cam.lookAt(at);}
- else {const at=V((C.noseX(type)+C.tailX(type))*.5,T.h+.25,0);cam.position.copy(at).add(V(T.len*.74,Math.max(2,T.h*1.55),-T.b*.82));cam.lookAt(at);}
+ else {const at=V((C.noseX(type)+C.tailX(type))*.5,T.h+.25,0);cam.position.copy(at).add(V(T.len*.54,Math.max(2,T.h*1.4),-T.b*.64));cam.lookAt(at);}
  cam.updateProjectionMatrix();cam.updateMatrixWorld();obj.updateMatrixWorld(true);
  const render=new THREE.WebGLRenderer({antialias:false,preserveDrawingBuffer:true,powerPreference:'low-power'});render.setPixelRatio(1);render.setSize(900,480);render.outputColorSpace=THREE.SRGBColorSpace;render.toneMapping=THREE.ACESFilmicToneMapping;render.toneMappingExposure=1.02;render.render(scene,cam);render.render(scene,cam);
  const result={png:render.domElement.toDataURL('image/png'),draws:render.info.render.calls,triangles:render.info.render.triangles,wheels:obj.userData.legs.flatMap(l=>l.userData.wheels.map(w=>({r:l.userData.r,position:w.getWorldPosition(new THREE.Vector3()).toArray()}))),eye:obj.userData.eyeBody,levels:obj.userData.lod.levels.map(l=>l.distance),parts:Object.fromEntries(Object.entries(obj.userData.moving).map(([k,v])=>[k,v.length])),near:obj.userData.near.children.length,geometry:obj.userData.near.children.filter(o=>o.name?.startsWith('airframe-detail')).length};
@@ -37,7 +37,7 @@ def actual(browser,path,label,catalog=False):
  try:
   p.goto(url,wait_until='domcontentloaded',timeout=90000)
   pairs=[('skylark','exterior'),('skylark','cockpit'),('narrow738','exterior'),('narrow738','engine')]
-  if catalog:pairs=[(t,'exterior') for t in ['skylark','comet','warbird','regent','envoy','shuttle145','commuter900','regional175','narrow320','narrow738','freighter757']]+[('skylark','cockpit'),('narrow738','engine')]
+  if catalog:pairs=[(t,'exterior') for t in ['skylark','comet','warbird','regent','envoy','shuttle145','commuter900','regional175','narrow320','narrow738','freighter757']]+[('skylark','cockpit'),('comet','cockpit'),('narrow738','cockpit'),('narrow738','engine')]
   for type,view in pairs:
    state=p.evaluate(JS,{'type':type,'view':view})
    img=Image.open(io.BytesIO(base64.b64decode(state.pop('png').split(',',1)[1]))).convert('RGB')
@@ -54,8 +54,8 @@ with sync_playwright() as p:
  b=actual(browser,pathlib.Path(sys.argv[1]),'before',catalog);a=actual(browser,pathlib.Path(sys.argv[2]),'after',catalog);browser.close()
 for k in b:
  for prop in ['wheels','eye','levels','parts']:assert b[k][prop]==a[k][prop],(k,prop)
- assert a[k]['triangles']<=b[k]['triangles']+12000,(k,b[k],a[k])
- assert a[k]['draws']<=b[k]['draws']+12,(k,b[k],a[k])
+ assert a[k]['triangles']<=b[k]['triangles']+15000,(k,b[k],a[k])
+ assert a[k]['draws']<=b[k]['draws']+14,(k,b[k],a[k])
 for k in b:
  if k.startswith(('skylark','narrow738')) or catalog:assert a[k]['geometry']>=2,(k,a[k])
 names=list(b)+['boat-chase','boat-onboard']

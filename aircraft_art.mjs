@@ -16,9 +16,8 @@ export const AIR_ART=Object.freeze({
   narrow738:{family:'low-slung single-aisle twinjet',glazing:'angled',window:1,antenna:.45,flapPods:[.23,.43,.62,.75],cowl:'flat',cabin:'transport',gear:'retract'},
   freighter757:{family:'long cargo twinjet',glazing:'angled',window:1,antenna:.50,flapPods:[.22,.43,.62,.77],cowl:'large',cabin:'freight',gear:'retract'},
 });
-// A separately gated representative stage; later review can enable the
-// remaining catalog without changing geometry or simulation identities.
-export const airArtEnabled=type=>['skylark','narrow738'].includes(type);
+// Exact catalog coverage remains visual-only; geometry/flight identities are unchanged.
+export const airArtEnabled=type=>Object.hasOwn(AIR_ART,type);
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),mix=(a,b,t)=>a+(b-a)*t,tau=Math.PI*2;
 const center=pts=>pts.reduce((a,p)=>[a[0]+p[0]/pts.length,a[1]+p[1]/pts.length],[0,0]);
 const scalePath=(pts,k)=>{const c=center(pts);return pts.map(p=>[mix(c[0],p[0],k),mix(c[1],p[1],k)])};
@@ -62,6 +61,7 @@ function box(m,x,y,z,L,W,H){
  const p=[];for(const a of [-1,1])for(const b of [-1,1])for(const c of [-1,1])p.push(m.v(x+a*L/2,y+b*W/2,z+c*H/2));
  for(const f of [[0,1,3,2],[4,6,7,5],[0,4,5,1],[2,3,7,6],[0,2,6,4],[1,5,7,3]])m.quad(...f.map(i=>p[i]));
 }
+function disk(m,x,y,z,r,n=12){const c=m.v(x,y,z),a=Array.from({length:n},(_,i)=>m.v(x,y+r*Math.cos(i/n*tau),z+r*Math.sin(i/n*tau)));for(let i=0;i<n;i++)m.i.push(c,a[(i+1)%n],a[i]);}
 function tube(m,a,b,r,segments=8){
  const d=b.map((v,i)=>v-a[i]),L=Math.hypot(...d);if(L<.0001)return;
  const dir=d.map(v=>v/L),seed=Math.abs(dir[2])>.8?[0,1,0]:[0,0,1],cross=(u,v)=>[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],raw=cross(dir,seed),len=Math.hypot(...raw),u=raw.map(v=>v/len),v=cross(dir,u);
@@ -85,10 +85,13 @@ function addCabin(out,type,low){
  // The independent original textured interior is visual only. Player eye
  // stays the existing eyePoint; roof/dash remain below/above eye and window.
  if(type==='skylark'){
-  addMesh(out.panel,fairing(.88,0,.30,.42,.92,.34,'z',low));
-  box(out.panel,.725,0,.235,.045,.76,.25);
-  for(const y of [-.21,.21]){box(out.screen,.698,y,.275,.010,.29,.16);box(out.screen,.697,y,.20,.011,.27,.024);tube(out.trim,[.66,y,.22],[.52,y,.22],.016);for(const s of [-1,1])tube(out.trim,[.52,y,.22],[.41,y+s*.075,.31],.015);}
-  box(out.panel,.71,0,.135,.045,.20,.04);
+  // Low dashboard below eye, with individual original analog instrument
+  // faces at the pilot-facing surface, recessed central radio and yokes.
+  addMesh(out.panel,fairing(1.02,0,.29,.34,.92,.17,'z',low));
+  box(out.panel,.88,0,.32,.045,.78,.30);
+  for(const y of [-.29,-.14,.014,.15,.29]){for(const z of [.39,.27]){disk(out.screen,.852,y,z,.049,12);disk(out.instruments,.849,y,z,.035,12);disk(out.panel,.846,y,z,.031,12);tube(out.instruments,[.843,y,z],[.843,y+.018,z+.018],.0028,4);}}
+  for(const y of [-.21,.21]){tube(out.trim,[.81,y,.21],[.57,y,.21],.016);for(const s of [-1,1])tube(out.trim,[.57,y,.21],[.48,y+s*.075,.27],.015);}
+  box(out.panel,.84,0,.13,.045,.20,.04);
   for(const x of [-.18,-.80])for(const y of [-.23,.23]){
    addMesh(out.seat,fairing(x,y,-.27,.48,.39,.13,'z',low));
    addMesh(out.seat,fairing(x-.19,y,-.02,.11,.39,.57,'z',low));
@@ -105,6 +108,8 @@ function addCabin(out,type,low){
  }else if(L.bubble){
   const [x,half,r,top]=L.bubble;const z=section(type,(noseX(type)-x)/(T.len*.98)).z+.22;
   addMesh(out.panel,fairing(x+half*.57,0,z,.24,r*1.7,.22,'z',low));box(out.screen,x+half*.48,0,z,.02,r*1.05,.12);
+  for(const dx of (type==='comet'?[.44,-.44]:[-.12])){const xx=x+dx;addMesh(out.seat,fairing(xx,0,z-.17,.37,r*1.50,.12,'z',low));addMesh(out.seat,fairing(xx-.21,0,z+.06,.09,r*1.5,.48,'z',low));}
+  tube(out.metal,[x+half*.36,0,z-.16],[x+half*.24,0,z+.08],.012);
  }else{
   const s=section(type,L.fus.nose*.74),x=s.x-.12,z=s.z+s.hh*.10;
   addMesh(out.panel,fairing(x,0,z,.38,s.w*1.65,s.hh*.38,'z',low));
@@ -113,26 +118,36 @@ function addCabin(out,type,low){
  }
 }
 export function aircraftDetail(type,low=false){
- const L=LOOKS[type],T=TYPES[type],A=AIR_ART[type],out=Object.fromEntries(['trim','glass','cabinGlass','paint','dark','metal','panel','seat','screen'].map(k=>[k,new Mesh()]));
+ const L=LOOKS[type],T=TYPES[type],A=AIR_ART[type],out=Object.fromEntries(['trim','glass','cabinGlass','paint','dark','metal','panel','seat','screen','instruments'].map(k=>[k,new Mesh()]));
  const f=L.fus,len=T.len,xt=x=>(noseX(type)-x)/(len*.98);
  if(type==='skylark'){
   // High-wing trainer: independent angular wrap-around windshield, front
   // and rear cabin windows, cowl intake and rectangular access seams.
   const paths=[[[1.34,.5],[1.3,.4],[.95,.3],[.66,.32],[.62,.74],[.72,2],[1.34,2]],[[.56,.28],[-.2,.3],[-.2,.7],[.5,.72]],[[-.3,.3],[-.95,.34],[-.9,.66],[-.3,.7]],[[-1.05,.72],[-1.12,.42],[-1.8,.44],[-1.85,2],[-1.05,2]]];
-  for(const pts of paths)glassPatch(out,type,pts.map(([x,z])=>[xt(x),hullV(type,xt(x),z)]),{lift:.016,n:low?2:4,round:.88});
+  for(const pts of paths)glassPatch(out,type,pts.map(([x,z])=>[xt(x),hullV(type,xt(x),z)]),{lift:.016,n:low?2:4,round:.96});
   both(superEllipse(.037,.22,.026,.036,.78,16),path=>{patch(out.dark,type,path,.009,2);rim(out.metal,type,path,scalePath(path,.79),.011)});
   // Windshield pillars and visible top cowl panel seams follow the hull.
-  for(const s of [-1,1])tube(out.trim,[.78,s*.39,.75],[1.30,s*.26,.39],.016,8);
- }else if(!L.bubble){
+  // Glazing rim is already the windshield pillar; avoid diagonal floating bars.
+ }else if(L.bubble){
+  // Match the existing half-ellipsoid canopy with hand-authored sill rails and
+  // different frame spacing for the tandem aerobatic and vintage display type.
+  const [x,half,r,top]=L.bubble,s=section(type,xt(x)),z=s.z+s.hh*.72,H=top-z+.06;
+  const p=(a,b)=>[x+half*Math.cos(a),r*Math.sin(a)*Math.cos(b),z+H*Math.sin(a)*Math.sin(b)];
+  for(const side of [-1,1])for(let j=0;j<14;j++){const at=j/14*Math.PI,bt=(j+1)/14*Math.PI;const aa=p(at,0),bb=p(bt,0);aa[1]*=side;bb[1]*=side;tube(out.trim,aa,bb,.014,6);}
+  for(const a of (type==='comet'?[.93,1.54,2.2]:[.72,1.38]))for(let j=0;j<12;j++)tube(out.trim,p(a,j/12*Math.PI),p(a,(j+1)/12*Math.PI),type==='comet'?.012:.017,6);
+  // Original aircraft skin access seam and ventilation detail: shallow sculpted
+  // cosmetic panels on the existing cowling, no functional components.
+  for(const u of (type==='comet'?[.065,.088]:[.055,.082,.105]))both(superEllipse(u,.23,.007,.022,.65,12),path=>{patch(out.dark,type,path,.007,2);rim(out.metal,type,path,scalePath(path,.78),.009);});
+ }else{
   // Family-specific windows match the existing livery's original UV
   // positions; the opening now has an actual separate gasket and curved pane.
   const big=T.mass>10000,t0=f.nose*(T.kind==='jet'&&big?.30:.42),t1=f.nose*(big?.74:.82),hz=z=>Math.acos(clamp(z,-1,1))/tau,p=t=>mix(t0,t1,t);
   const panes=[[p(0),p(.42),.999,.999,.66,.42],[p(.45),p(.74),.93,.9,.42,.4],[p(.77),p(1),.88,.8,.46,.42]];
-  for(const [a,b,z0,z1,z2,z3] of panes)glassPatch(out,type,[[a,hz(z0)],[b,hz(z1)],[b,hz(z2)],[a,hz(z3)]],{lift:.018,n:low?2:4,round:A.glazing==='angled'?.85:.90});
+  for(const [a,b,z0,z1,z2,z3] of panes)glassPatch(out,type,[[a,hz(z0)],[b,hz(z1)],[b,hz(z2)],[a,hz(z3)]],{lift:.018,n:low?2:4,round:A.glazing==='angled'?.85:A.glazing==='wide'?.91:A.glazing==='twin'?.88:.90});
  }
  if(L.windows){
   const big=T.mass>10000,a=f.nose+(big?.035:.06),b=1-f.tail*(big?.78:.95),gap=(b-a)/L.windows,r=L.winR,sp=section(type,.4),around=tau*Math.sqrt((sp.w**2+sp.hh**2)/2),v=Math.acos(.22)/tau;
-  for(let k=0;k<L.windows;k++){const u=a+gap*(k+.5);glassPatch(out,type,superEllipse(u,v,r*.85/(len*.98),r*1.28/around,.57,low?12:18),{n:1,lift:.012,cabin:true,round:.79});}
+  for(let k=0;k<L.windows;k++){const u=a+gap*(k+.5);glassPatch(out,type,superEllipse(u,v,r*.85*A.window/(len*.98),r*1.28/around,.57,low?12:18),{n:1,lift:.012,cabin:true,round:.79});}
  }
  // Visually recognizable model-specific flap-track fairings. Only fixed
  // pods behind the lifting surfaces, no new animated systems or colliders.
