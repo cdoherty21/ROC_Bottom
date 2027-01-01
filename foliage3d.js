@@ -5,7 +5,7 @@ import {grassBudget,grassSample,natureBudget,natureSample,natureKind} from '/veg
 import {waterAt} from '/water3d.js';
 
 export const FOLIAGE_TIME={value:0};
-const turfScan={value:null};
+export const turfScan={value:null};
 export function setGrassScan(texture){turfScan.value=texture;}
 // World-space scan grain breaks up the smooth colour on the LiDAR ground,
 // without painting it over mapped asphalt or replacing the per-tile shade map.

@@ -834,7 +834,7 @@ export class Traffic {
         // chord across yards or a step into an unverified market interior.
         let clear=true;for(let k=2;k<advance;k+=2){const mid=along(e,Math.min(e.len,s+k),p.side);if(ctx.sidewalk?.(mid.x,mid.y)!==true||ctx.blocked?.(mid.x,mid.y)){clear=false;break;}}
         if(clear){arrives=true;break;}}
-      const score=local.activity+Math.max(0,approach)*.8+Math.max(-.25,front)*.4+(e.walkway?.4:0)-Math.abs(d-30)/55+(arrives?2.4:0);
+      const score=local.activity+Math.max(0,approach)*.8+Math.max(-.25,front)*.4+(e.walkway?.4:0)-Math.abs(d-30)/80+(arrives?2.4:0);
       if(!best||score>best.score)best={e,s,p,score};
     }
     return best;
@@ -886,12 +886,6 @@ export class Traffic {
     }
     return rank;
   }
-  feederCrowdPenalty(slot){
-    // Avoid repeatedly feeding a queue already stopped at its next junction.
-    // A car on another road or behind this spawn does not count.
-    let crowded=0,stopped=0;for(const c of this.cars){if(c.e!==slot.e||c.s<=slot.s||c.s-slot.s>68)continue;crowded++;if(c.speed<1.3)stopped++;}
-    return crowded*.22+stopped*.78;
-  }
   pickCarSpot(P, ctx) {
     const {slots, weight} = this.localCarDemand(P);
     if(!weight)return null;
@@ -919,9 +913,9 @@ export class Traffic {
       // this never deliberately fills the view using invisible teleportation.
       if(![-3.2,3.2].every(v=>ctx.hidden(p.x+Math.cos(p.heading)*v,p.y+Math.sin(p.heading)*v)))continue;
       fallback ||=slot;
-      const crowd=this.feederCrowdPenalty(slot),score=this.carFeederScore(slot,P,ctx)*2.7-Math.abs(d-47)/100-crowd;
+      const score=this.carFeederScore(slot,P,ctx)*2.7-Math.abs(d-47)/100;
       if(score>bestScore){bestScore=score;bestSlot=slot;}
-      if(bestScore>2.5&&crowd===0)break;
+      if(bestScore>2.5)break;
     }
     return bestSlot||fallback;
   }
@@ -939,7 +933,7 @@ export class Traffic {
       if(!role||!this.carSpawnClear(p,ctx,role==='school'?15:12))continue;
       const half=CITY_SERVICE[role].kind==='bus'?6.2:CITY_SERVICE[role].kind==='plow'?3.35:3.1;
       if(![-half,half].every(offset=>{const x=p.x+Math.cos(p.heading)*offset,y=p.y+Math.sin(p.heading)*offset;return ctx.hidden(x,y)&&ctx.carSpawnAllowed?.(x,y)!==false&&ctx.carPathAllowed?.(x,y,p.heading,role==='school')!==false;}))continue;
-      const ahead=lanePoint(e,Math.min(e.len,s+25),laneFor(e,slot.laneIndex),along),feeder=ctx.hidden(ahead.x,ahead.y)?this.carFeederScore(slot,P,ctx):1,score=feeder*30-Math.abs(d-65)-this.feederCrowdPenalty(slot)*13;
+      const ahead=lanePoint(e,Math.min(e.len,s+25),laneFor(e,slot.laneIndex),along),score=(ctx.hidden(ahead.x,ahead.y)?0:30)-Math.abs(d-65);
       if(!best||score>best.score)best={...slot,role,score,incident:!!incident&&['tow','ambulance','fire'].includes(role)&&Math.hypot(p.x-incident.x,p.y-incident.y)<100};
     }
     return best;

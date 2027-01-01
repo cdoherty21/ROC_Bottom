@@ -36,14 +36,15 @@ jobs:
         run: |
           mkdir -p work
           git clone --single-branch --branch gh-pages --depth 1 https://github.com/cdoherty21/ROC_Bottom.git work/live
-          git -C work/live fetch --depth=1 origin 566ffa484138edbf174a5183c1ed1ce5dc649ded
-          git -C work/live checkout --detach 566ffa484138edbf174a5183c1ed1ce5dc649ded
+          git -C work/live fetch --depth=1 origin 4ea0b7e83982d81a501d004e3d6b464b7698d8f8
+          git -C work/live checkout --detach 4ea0b7e83982d81a501d004e3d6b464b7698d8f8
           if [ "${{ matrix.mode }}" = before ]; then
             git show 478cc01101715b398fe33150fa4db0dbc68aab70:gameplay.js > gameplay.js
             git show 478cc01101715b398fe33150fa4db0dbc68aab70:ambient_stops.mjs > ambient_stops.mjs
           fi
           python qa/stage_published_runtime.py
           sha256sum gameplay.js ambient_stops.mjs
+          python -c "import pathlib,json; f=pathlib.Path('work/main-fixture/map/ground/index.json'); d=json.loads(f.read_text()) if f.is_file() else {}; print('published ground coverage',d.get('version'),len(d.get('squares',[])),'Market tile 2_5','2_5' in d.get('squares',[]))"
       - name: Measure real district street activity
         run: python qa/check_ambient_districts.py work/main-fixture ambient-audit-output ${{ matrix.district }} ${{ matrix.mode }}
       - uses: actions/upload-artifact@v4

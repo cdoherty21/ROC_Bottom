@@ -1,0 +1,81 @@
+// What the ground is made of, metre by metre, read from public-domain USDA aerial photographs (tools/ground/naip_ground.py).
+//
+// Every 256 m square has one small grey picture (258 x 388, a metre of overlap all round): how far the ground is paved or bare (1 m),
+// how light it is and how warm (2 m), both as logarithms against the roads of the same photograph.
+// The lawn between the streets, mapped lots and streets all read it, so a lot crumbles into the grass where it really does,
+// grass is dry where it is dry, and patches of old and new asphalt lie where they lie. What a metre cannot show (the shape of the
+// crumbling edge, tufts, stones) is generated; no cracks or potholes are drawn from it.
+import * as THREE from '/vendor/three.module.min.js';
+import {GRAIN} from '/pavement3d.js';
+import {turfScan} from '/foliage3d.js';
+import {SNOW, WET} from '/weather.js';
+
+export const SIDE = 258, ROWS = 388;
+let ready = null;
+const base = () => new URL('map/ground/', document.baseURI);
+const squares = () => ready ??= window.ROC?.web ? fetch(new URL('index.json', base())).then(r => r.ok ? r.json() : null).then(d => d && {v: d.version, has: new Set(d.squares)}).catch(() => null) : Promise.resolve(null);
+
+// The picture of one square: {texture, paved(x, y)} or null. x, y are game metres.
+export async function groundSquare(id) {
+  const [, cx, cy] = id.split(':').map(Number), list = await squares(); if (!list?.has.has(cx + '_' + cy)) return null;
+  try {
+    const r = await fetch(new URL(`${cx}_${cy}.webp?v=${list.v}`, base())); if (!r.ok) return null;
+    const image = await createImageBitmap(await r.blob(), {colorSpaceConversion: 'none', premultiplyAlpha: 'none'});
+    const c = document.createElement('canvas'); c.width = SIDE; c.height = ROWS; const g = c.getContext('2d', {willReadFrequently: true}); g.drawImage(image, 0, 0); image.close?.();
+    const rgba = g.getImageData(0, 0, SIDE, ROWS).data, data = new Uint8Array(SIDE * ROWS); for (let k = 0; k < data.length; k++) data[k] = rgba[4 * k];
+    const texture = new THREE.DataTexture(data, SIDE, ROWS, THREE.RedFormat, THREE.UnsignedByteType); texture.unpackAlignment = 1; texture.minFilter = texture.magFilter = THREE.LinearFilter; texture.colorSpace = THREE.NoColorSpace; texture.needsUpdate = true;
+    const x0 = cx * 256, y0 = cy * 256;
+    return {texture, x0, y0, paved: (x, y) => data[Math.min(257, Math.max(0, Math.floor(y - y0) + 1)) * SIDE + Math.min(257, Math.max(0, Math.floor(x - x0) + 1))] / 255};
+  } catch { return null; }
+}
+
+const HEAD = `
+  varying vec3 vGc; uniform sampler2D rocGc, rocGcGrain, rocGcTurf; uniform vec2 rocGcAt; uniform float rocGcSnow, rocGcWet;
+  float gcHash(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973)); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+  float gcNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(gcHash(i), gcHash(i + vec2(1., 0.)), f.x), mix(gcHash(i + vec2(0., 1.)), gcHash(i + 1.), f.x), f.y); }
+  vec3 gcRead(vec2 xy) { // paved 0..1, ln light, ln warmth
+    vec2 l = clamp(xy - rocGcAt, 0., 256.), h = (l + 2.) * .5;
+    float p = texture2D(rocGc, (l + 1.) / vec2(${SIDE}., ${ROWS}.)).r;
+    h = clamp(h, vec2(.5), vec2(128.5, 129.5));
+    return vec3(p, (texture2D(rocGc, vec2(h.x, h.y + 258.) / vec2(${SIDE}., ${ROWS}.)).r * 255. - 128.) / 90., (texture2D(rocGc, vec2(h.x + 129., h.y + 258.) / vec2(${SIDE}., ${ROWS}.)).r * 255. - 128.) / 150.);
+  }`;
+// Colours are linear. The asphalt matches ROAD in play3d.js, so a lot and the street beside it agree.
+const BODY = `
+  vec2 gcXY = vec2(vGc.x, -vGc.z); vec3 gc = gcRead(gcXY);
+  float gcFoot = max(length(dFdx(gcXY)), length(dFdy(gcXY))), gcNear = 1. - smoothstep(.15, .9, gcFoot);
+  float gcN = mix(.5, gcNoise(gcXY * 1.1) * .36 + gcNoise(gcXY * 3.7) * .32 + gcNoise(gcXY * 13.) * .32, gcNear);
+  float gcEdge = 4. * gc.x * (1. - gc.x);
+  float gcK = smoothstep(.5 - mix(.3, .07, gcNear), .5 + mix(.3, .07, gcNear), gc.x + (gcN - .5) * (.5 + 1.9 * gcEdge) * step(.02, gcEdge));
+  float gcGrit = texture2D(rocGcGrain, gcXY * .5).r * 1.98, gcEarth = smoothstep(.12, .34, gc.z);
+  vec3 gcWarm = exp(clamp(gc.z, -.3, .7) * vec3(.3, .02, -.36));
+  vec3 gcStone = vec3(.131, .125, .121) * exp(clamp(gc.y, -.9, .75)) * gcWarm * mix(1., gcGrit, .8) * mix(1., .72 + .56 * gcNoise(gcXY * 7.), gcEarth * gcNear) * mix(1., .62, rocGcWet);`;
+const GRASS = `
+  float gcDry = smoothstep(.16, .5, gc.z) * (1. - gc.x * .4);
+  vec3 gcTint = mix(vec3(1.), vec3(1.34, 1.06, .74), gcDry) * exp(clamp((gc.y + .55) * .55, -.42, .38));
+  // Where the pavement ends the grass is thin and the earth shows through.
+  float gcWorn = smoothstep(.1, .45, gc.x) * smoothstep(.62, .38, gcN) * .75;
+  vec3 gcSoil = vec3(.118, .086, .058) * (.75 + .5 * gcN) * mix(1., .6, rocGcWet);`;
+
+// Runs after the wear of surface.js, whose green and straw tints are meant for plants, not for bare ground.
+// kind: 'lawn' (everything between the streets), 'lot' (mapped parking: weeds where it is overgrown) or 'road' (light and patches only)
+export function groundCover(m, square, kind) {
+  const prev = m.onBeforeCompile, key = m.customProgramCacheKey(), u = {rocGc: {value: square.texture}, rocGcAt: {value: new THREE.Vector2(square.x0, square.y0)}, rocGcGrain: GRAIN, rocGcTurf: turfScan, rocGcSnow: SNOW, rocGcWet: WET};
+  m.onBeforeCompile = (s, r) => {
+    prev?.call(m, s, r); Object.assign(s.uniforms, u);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGc;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGc = (modelMatrix * vec4(position, 1.)).xyz;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + HEAD).replace('#include <metalnessmap_fragment>', `{ ${BODY}
+      ${kind === 'lawn' ? GRASS + `
+      vec3 gcOut = mix(mix(diffuseColor.rgb * gcTint, gcSoil, gcWorn), gcStone, gcK);
+      diffuseColor.rgb = mix(gcOut, diffuseColor.rgb, clamp(rocGcSnow * .9, 0., 1.));`
+      : kind === 'lot' ? GRASS + `
+      // Only where the photograph clearly shows plants inside the mapped lot: weeds in the seams first, then turf.
+      float gcWeed = 1. - smoothstep(.16, .30, gc.x + (gcN - .5) * .34 * step(.02, gcEdge));
+      vec3 gcTurf = vec3(.118, .148, .066) * clamp(texture2D(rocGcTurf, gcXY * .5).rgb / vec3(.194, .212, .061), vec3(.5), vec3(1.6)) * gcTint;
+      vec3 gcOut = mix(diffuseColor.rgb * exp(clamp(gc.y, -.75, .6)) * mix(vec3(1.), gcWarm, .8), mix(gcTurf, gcSoil, gcWorn), gcWeed);
+      diffuseColor.rgb = mix(gcOut, diffuseColor.rgb, clamp(rocGcSnow * .9, 0., 1.));`
+      : `
+      diffuseColor.rgb *= mix(exp(clamp(gc.y, -.45, .4) * .85) * mix(vec3(1.), gcWarm, .6), vec3(1.), max(gPaveKnown, clamp(rocGcSnow, 0., 1.)));`} }
+      #include <metalnessmap_fragment>`);
+  };
+  m.customProgramCacheKey = () => key + '|ground1' + kind; m.needsUpdate = true; return m;
+}
