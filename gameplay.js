@@ -2,6 +2,7 @@ import {RingoAssist} from './ringo_assist.mjs';
 import {gregSnowActive,gregDrivewayCandidates,gregPosition,gregAdvance} from './greg_worker_core.mjs';
 import {trafficLaneOffsets,lanePoint,makeTrafficTurn,trafficTurnPoint,approachSpeed,trafficPose,angleDelta} from './traffic_motion.mjs';
 import {AmbientStops, shopStop, publicRoutineStops, activeAmbientVenues, visitDwell} from './ambient_stops.mjs';
+import {marketRoutineStops} from './market_hardstand.mjs';
 import {BLOCKS, PLACES} from './street_activity.mjs';
 import {personaFor, paceFor, PERSONAS} from './world_sim.js';
 import {TRAFFIC_COUNTS} from './traffic_counts.mjs';
@@ -1263,7 +1264,8 @@ export class Traffic {
       if(this.routineCache?.key!==routineKey){
         const recorded=activeAmbientVenues(this.venueSites,P,this.day,this.hour);
         const estimated=publicRoutineStops(PLACES,P,this.hour,ctx.rain).filter(q=>!recorded.some(v=>Math.hypot(v.x-q.x,v.y-q.y)<18));
-        this.routineCache={key:routineKey,sites:[...recorded,...estimated].slice(0,7)};
+        const market=marketRoutineStops(P,this.hour,ctx.sidewalk);
+        this.routineCache={key:routineKey,sites:[...market,...recorded,...estimated].slice(0,7)};
       }
       if(ctx.sidewalk)ctx={...ctx,ambientShops:[...(ctx.ambientShops||[]),...this.routineCache.sites]};
     }

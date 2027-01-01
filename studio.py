@@ -122,6 +122,7 @@ STATIC = {"/studio_viewer.js":("studio_viewer.js","application/javascript; chars
           "/osm_visible_poles.mjs":("osm_visible_poles.mjs","application/javascript; charset=utf-8"),
           "/street_asset_core.mjs":("street_asset_core.mjs","application/javascript; charset=utf-8"),
           "/neighborhood_evidence.mjs":("neighborhood_evidence.mjs","application/javascript; charset=utf-8"),
+          "/market_hardstand.mjs":("market_hardstand.mjs","application/javascript; charset=utf-8"),
           "/county_signals.mjs":("county_signals.mjs","application/javascript; charset=utf-8"),
           "/mapillary_street_points.mjs":("mapillary_street_points.mjs","application/javascript; charset=utf-8"),
           "/mapillary_signal_heads.mjs":("mapillary_signal_heads.mjs","application/javascript; charset=utf-8"),

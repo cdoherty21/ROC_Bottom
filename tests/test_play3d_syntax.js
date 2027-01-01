@@ -22,12 +22,13 @@ try{
  const settle=()=>new Promise(resolve=>setImmediate(resolve));
  (async()=>{
    const {applyNeighborhoodEvidence}=await import('../neighborhood_evidence.mjs');
+   const {applyMarketHardstand}=await import('../market_hardstand.mjs');
    for(const failOld of [false,true]){
      const chunks=new Map(),cache=new Map(),requests=[],built=[],errors=[];
      let disposed=0,utilityUpdates=0;
      const context=vm.createContext({
        chunks,stream:{cache},console:{error:e=>errors.push(e)},physicsSceneRevision:0,utilityRevision:-1,utilityStreetscape:{sync:()=>utilityUpdates++},detailSet:new Set(),placeProps:()=>{},
-       disposeChunk:id=>{chunks.delete(id);context.physicsSceneRevision++;},photorealUnmapped:()=>[],applyNeighborhoodEvidence,
+       disposeChunk:id=>{chunks.delete(id);context.physicsSceneRevision++;},photorealUnmapped:()=>[],applyNeighborhoodEvidence,applyMarketHardstand,
        detailFor:()=>new Promise((resolve,reject)=>requests.push({resolve,reject})),
        buildChunk:(id,features)=>{built.push(features);return {group:{userData:{groundLightSources:[]}},lampReceivers:[]};}
      });
