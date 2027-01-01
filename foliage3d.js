@@ -93,7 +93,7 @@ function tuft(){
   g.computeBoundingSphere();return g;
 }
 let pool,lawnPool,lastX=Infinity,lastY=Infinity,last=0,lastSeason=null;
-const fresh=new THREE.Color(0x829957), autumn=new THREE.Color(0x9f935d),dryGrass=new THREE.Color(0x99945c);
+const lawnGreen=new THREE.Color(0x5f813c),fresh=new THREE.Color(0x829957), autumn=new THREE.Color(0x9f935d),dryGrass=new THREE.Color(0x99945c);
 const mat=new THREE.Matrix4(),pos=new THREE.Vector3(),quat=new THREE.Quaternion(),axis=new THREE.Vector3(0,1,0),scale=new THREE.Vector3(),col=new THREE.Color();
 function makePool(scene,low){
   const geometry=tuft(),material=new THREE.MeshStandardMaterial({color:0xffffff,map:bladeAtlas(),alphaTest:.28,vertexColors:true,roughness:.94,side:THREE.DoubleSide});
@@ -209,10 +209,11 @@ export function tickGrass(scene,camera,{low,dt,season,enabled=true}){
   for(const a of active){
     if(a.natureOnly)continue;
     const [x0,y0,x1,y1]=a.bounds,seen=a.verge?new Set():null;
+    const scanRange=a.lawn?lawnRange:range,sampleCell=a.lawn?(low?.28:.29):cell;
     const boxes=a.verge?a.polygons.filter(b=>x+range>b[0]&&x-range<b[2]&&y+range>b[1]&&y-range<b[3]):[a.bounds];
-    for(const box of boxes)for(let i=Math.floor(Math.max(x-range,x0,box[0])/cell);i<=Math.ceil(Math.min(x+range,x1,box[2])/cell);i++)for(let j=Math.floor(Math.max(y-range,y0,box[1])/cell);j<=Math.ceil(Math.min(y+range,y1,box[3])/cell);j++){
+    for(const box of boxes)for(let i=Math.floor(Math.max(x-scanRange,x0,box[0])/sampleCell);i<=Math.ceil(Math.min(x+scanRange,x1,box[2])/sampleCell);i++)for(let j=Math.floor(Math.max(y-scanRange,y0,box[1])/sampleCell);j<=Math.ceil(Math.min(y+scanRange,y1,box[3])/sampleCell);j++){
       if(seen){const key=i+':'+j;if(seen.has(key))continue;seen.add(key);}
-      const s=grassSample(i,j,cell);if(!s||s.x<x0||s.x>=x1||s.y<y0||s.y>=y1)continue;
+      const s=grassSample(i,j,sampleCell);if(!s||s.x<x0||s.x>=x1||s.y<y0||s.y>=y1)continue;
       const d=Math.hypot(s.x-x,s.y-y);if(d>=(a.lawn?lawnRange:range))continue;
       const ground=a.sample(s.x,s.y);
       if(Number.isFinite(ground))(a.lawn?lawns:candidates).push({...s,d,ground,verge:a.verge,lawn:a.lawn});
@@ -233,11 +234,11 @@ export function tickGrass(scene,camera,{low,dt,season,enabled=true}){
     let n=0;const selected=items.slice(0,cap),fadeRange=Math.min(dist,selected.at(-1).d+1);
     for(const t of selected){
       const fade=Math.max(.12,Math.min(1,(fadeRange-t.d)/2));
-      const h=t.height*fade*(t.lawn?.68:t.verge?1.10:.88);
+      const h=t.height*fade*(t.lawn?.92:t.verge?1.10:.88);
       pos.set(t.x,t.ground-.008,-t.y);quat.setFromAxisAngle(axis,t.angle);
-      scale.set(t.spread*(t.lawn?.95:.85),h,t.spread*(t.lawn?.95:.85));
+      scale.set(t.spread*(t.lawn?1.27:.85),h,t.spread*(t.lawn?1.27:.85));
       mat.compose(pos,quat,scale);mesh.setMatrixAt(n,mat);
-      col.copy(dryGrass).lerp(fresh,t.hue);if(t.verge)col.lerp(autumn,.08*(1-t.hue));
+      col.copy(dryGrass).lerp(fresh,t.hue);if(t.lawn)col.lerp(lawnGreen,.48);if(t.verge)col.lerp(autumn,.08*(1-t.hue));
       if(season==='fall')col.lerp(autumn,.35);
       mesh.setColorAt(n,col);n++;
     }

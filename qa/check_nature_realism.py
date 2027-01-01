@@ -31,12 +31,12 @@ FREEZE="""async({view,season,version})=>{const R=roc3d,w=R.weather(),{WET,SNOW,N
 CAPTURE="""async({view,version})=>{const R=roc3d;
  const z=R.walkGround(view.x,view.y)+view.h;R.camera.position.set(view.x,z,-view.y);R.camera.lookAt(view.x-Math.sin(view.yaw)*Math.cos(view.pitch),z+Math.sin(view.pitch),-view.y-Math.cos(view.yaw)*Math.cos(view.pitch));R.camera.fov=view.fov;R.camera.updateProjectionMatrix();R.camera.updateMatrixWorld();
  const sky=R.scene.children.find(o=>o.material?.uniforms?.cover&&o.material?.uniforms?.cloudDark&&o.material?.uniforms?.sunDir);if(sky)sky.position.copy(R.camera.position);
- R.renderReview();const png=R.renderer.domElement.toDataURL('image/png').split(',')[1];
- const pool=R.scene.children.find(o=>o.name==='near turf blades'),lawn=R.scene.children.find(o=>o.name==='aerial-confirmed lawn blades'),leaf=[],positions=[];
- R.scene.traverse(o=>{if(o.geometry?.attributes?.rocSeason&&o.count>0){leaf.push({count:o.count,tri:o.geometry.index.count/3,visible:o.visible,photo:!!o.material.map.userData.rocPhotoBroadleaf});for(let i=0;i<o.count;i++){const m=o.instanceMatrix.array.slice(i*16,i*16+16);positions.push([m[12],m[13],m[14]].map(x=>Math.round(x*1000)/1000).join(','));}}});
- const points=[];if(lawn&&lawn.visible)for(let i=0;i<lawn.count;i+=Math.max(1,Math.floor(lawn.count/180))){const m=lawn.instanceMatrix.array.slice(i*16,i*16+16),x=m[12],y=-m[14],z=m[13];points.push({x,y,z,err:Math.abs(R.walkGround(x,y)-z),solid:R.colliderHit(x,y,z+.08,.025)});}
+ R.renderer.shadowMap.needsUpdate=true;R.renderReview();const png=R.renderer.domElement.toDataURL('image/png').split(',')[1];
+ const pool=R.scene.children.find(o=>o.name==='near turf blades'),lawn=R.scene.children.find(o=>o.name==='aerial-confirmed lawn blades'),leaf=[],positions=[];let atlas=null;
+ R.scene.traverse(o=>{if(o.geometry?.attributes?.rocSeason&&o.count>0){atlas??=o.material.map.image.data;leaf.push({count:o.count,tri:o.geometry.index.count/3,visible:o.visible,photo:!!o.material.map.userData.rocPhotoBroadleaf});for(let i=0;i<o.count;i++){const m=o.instanceMatrix.array.slice(i*16,i*16+16);positions.push([m[12],m[13],m[14]].map(x=>Math.round(x*1000)/1000).join(','));}}});
+ const coverage=[0,0];if(atlas)for(let y=512;y<1024;y++)for(let x=0;x<1024;x++)if(atlas[(y*1024+x)*4+3]>115)coverage[x<512?0:1]++;\n const points=[];if(lawn&&lawn.visible)for(let i=0;i<lawn.count;i+=Math.max(1,Math.floor(lawn.count/180))){const m=lawn.instanceMatrix.array.slice(i*16,i*16+16),x=m[12],y=-m[14],z=m[13];points.push({x,y,z,err:Math.abs(R.walkGround(x,y)-z),solid:R.colliderHit(x,y,z+.08,.025)});}
  R.renderer.setRenderTarget(null);R.renderer.render(R.scene,R.camera);
- return {png,tiles:[...R.stream().target].sort(),camera:R.camera.position.toArray(),treeAnchors:positions.sort(),leaf,grass:pool?.visible?pool.count:0,lawn:lawn?.visible?lawn.count:0,lawnPoints:points,draws:R.renderer.info.render.calls,tri:R.renderer.info.render.triangles,effects:R.effects(),quality:R.quality}}"""
+ return {png,coverage:coverage.map(v=>v/(512*512)),tiles:[...R.stream().target].sort(),camera:R.camera.position.toArray(),treeAnchors:positions.sort(),leaf,grass:pool?.visible?pool.count:0,lawn:lawn?.visible?lawn.count:0,lawnPoints:points,draws:R.renderer.info.render.calls,tri:R.renderer.info.render.triangles,effects:R.effects(),quality:R.quality}}"""
 def capture(browser,path,label):
  server,url=serve(path);page=browser.new_page(viewport={'width':1024,'height':680},device_scale_factor=1);errors=[]
  page.on('pageerror',lambda e:errors.append(str(e)))
@@ -67,12 +67,14 @@ for name,a in after.items():
  assert math.dist(a['camera'],b['camera'])<.001,(name,a['camera'],b['camera'])
  assert a['treeAnchors']==b['treeAnchors'],(name,'tree positions changed')
  assert all(x['photo'] for x in a['leaf'])
+ assert all(x-y>.07 for x,y in zip(a['coverage'],b['coverage'])),(name,'photo atlas coverage',a['coverage'],b['coverage'])
  assert a['draws']<=b['draws']+3 and a['tri']<=b['tri']*1.12,(name,b['draws'],a['draws'],b['tri'],a['tri'])
  assert a['lawn']<=(950 if quality=='low' else 2400)
  if name.endswith('winter'):assert a['lawn']==0
  else:
   assert a['lawn']>80,(name,'photographed lawn detail absent',a['lawn'])
-  assert max((p['err'] for p in a['lawnPoints']),default=0)<.26
+  assert max((p['err'] for p in a['lawnPoints']),default=0)<.025
+  assert sum(bool(p['solid']) for p in a['lawnPoints'])<=1,(name,'decorative grass crossing solid',a['lawnPoints'])
  ims=[]
  for l in ('before','after'):
   raw=Image.open(out/f'{l}-{name}.png').convert('RGBA');img=Image.new('RGBA',raw.size,(13,17,20,255));img.alpha_composite(raw);ims.append(img.convert('RGB'))
@@ -84,5 +86,5 @@ for name,a in after.items():
  report['comparisons'][name]=log;print(name,log,flush=True)
 (out/'report.json').write_text(json.dumps(report,indent=2))
 # Fail if the actual presentation does not change beyond trivial pixels.
-assert max(v['percent_gt12'] for k,v in report['comparisons'].items() if k.endswith('summer'))>=4.,report['comparisons']
+assert max(v['percent_gt12'] for k,v in report['comparisons'].items() if k.endswith('summer'))>=8.,report['comparisons']
 print('Actual nature pass: same terrain/tree positions, budget and visible-difference checks PASS',flush=True)

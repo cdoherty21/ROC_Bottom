@@ -2556,11 +2556,14 @@ function buildChunk(id, features, d, streets) {
     // terrain, no colliders, no new paths, no invented planting coordinates.
     if(lawnNatural){
       const bins=spatialCells(vergePlan,v=>v.box,8),parked=colliders.filter(c=>c.parked&&c.rings?.length),parkedBins=spatialCells(parked,c=>c.box,16,.35);
+      const solidBins=spatialCells(colliders.filter(c=>c.box&&(Number.isFinite(c.r)||c.rings?.length)),c=>c.box,16,.15);
       const mappedBins=spatialCells(masks,m=>m.box);
       registerTurf(group,[x0,y0,x1,y1],[[x0,y0,x1,y1]],(x,y)=>{
         const a=x-x0,b=y-y0;
         if(cellItems(mappedBins,a,b).some(m=>insideSurface(a,b,m.rings))||cellItems(bins,x,y,8).some(v=>vergeContains(v,x,y))||cellItems(buildCells,x,y).some(c=>insideSurface(x,y,c.rings))||cellItems(parkedBins,x,y).some(c=>insideSurface(x,y,c.rings)))return null;
-        return lawnNatural(x,y);
+        const z=lawnNatural(x,y);if(!Number.isFinite(z))return null;
+        if(cellItems(solidBins,x,y).some(c=>z+.12>=c.base&&z<=c.top&&(Number.isFinite(c.r)?Math.hypot(x-c.x,y-c.y)<c.r+.055:c.rings?.length&&insideSurface(x,y,c.rings))))return null;
+        return z;
       },{lawn:true});
     }
     // Reuse the existing globally capped nature pool in source-confirmed

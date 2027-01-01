@@ -402,7 +402,34 @@ function queuePhotoBroadleaf(t){
       const apply=()=>{try{
         if(img.naturalWidth!==1024||img.naturalHeight!==512)return;
         const c=document.createElement('canvas');c.width=1024;c.height=512;const ctx=c.getContext('2d',{willReadFrequently:true});
-        ctx.drawImage(img,0,0);const a=ctx.getImageData(0,0,1024,512).data;
+        // Compose more, smaller leaf sprays from the already licensed
+        // photographic atlas. This is atlas synthesis, not a flat canopy
+        // color: source leaf silhouettes and transparent holes remain.
+        // Each quadrant retains its original UV bounds.
+        const paint=(quarter,crops)=>{
+          ctx.save();ctx.beginPath();ctx.rect(quarter*512,0,512,512);ctx.clip();
+          for(const [src,x,y,size,angle,brightness] of crops){
+            ctx.save();ctx.translate(quarter*512+x,y);ctx.rotate(angle*Math.PI/180);
+            ctx.filter='brightness('+brightness+')';
+            ctx.drawImage(img,src*512,0,512,512,-size/2,-size/2,size,size);
+            ctx.restore();
+          }
+          ctx.restore();
+        };
+        paint(0,[
+          [0,173,225,320,-27,.76],[0,349,237,300,28,.83],
+          [0,261,270,425,2,.94],[0,143,325,218,-42,.95],
+          [0,340,325,235,39,1.02],[0,230,141,210,-13,1.04],
+          [0,282,322,215,18,1.10]
+        ]);
+        paint(1,[
+          [1,256,256,508,0,.87],
+          [0,182,174,233,-55,.77],[0,327,172,219,47,.88],
+          [0,251,274,245,1,1.04],[0,157,334,202,-68,.93],
+          [0,352,329,200,66,.98],[0,280,101,170,9,1.08],
+          [0,214,389,154,-24,.88]
+        ]);
+        const a=ctx.getImageData(0,0,1024,512).data;
         applyPhotoBroadleaf(t,a);
       }catch(e){/* optional art keeps its painted fallback */}};
       if(typeof requestIdleCallback==='function')requestIdleCallback(apply,{timeout:3000});else setTimeout(apply,0);
