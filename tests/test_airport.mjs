@@ -2,8 +2,34 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as C from '../airport_core.mjs';
-import {TYPES} from '../flight_core.mjs';
+import {TYPES, createAircraft, groundPower, stepAircraft} from '../flight_core.mjs';
+import {capsuleHitsPrism} from '../collision_core.mjs';
 const data = JSON.parse(fs.readFileSync(new URL('../shared_world/airport_roc.json', import.meta.url))), A = C.createAirport(data);
+for(const [type,,x,y,h,reg] of C.PARKED){
+ const a=createAircraft(type,x,y,A.top(x,y),h,{gear:1});
+ const env={ground:A.top,solid:(x,y)=>data.buildings.some(b=>C.inRing(x,y,b.ring)),rough:(x,y)=>A.surface(x,y)==='grass'};
+ for(let i=0;i<150;i++)stepAircraft(a,groundPower(a,{backward:1},1/30),1/30,env);
+ assert.ok((x-a.x)*Math.cos(h)+(y-a.y)*Math.sin(h)>7.5&&a.pushback&&a.health===100,reg+' has clear pushback space');
+}
+for(const stand of A.stands.filter(s=>s.kind==='gate')){
+ const [c,s]=stand.out, plane={state:'parked',T:TYPES.narrow738};
+ const start=C.stepBaggageCart(stand,null,null,0,A.top);
+ const blocker={x:start.x+8.75*c,y:start.y+8.75*s,z:start.base,radius:.45};
+ assert.equal(C.stepBaggageCart(stand,start,plane,.1,A.top,blocker),start,'yield to player');
+ let cart=start;
+ for(const p of [plane,null]){
+  for(let i=0;i<90;i++){
+   const prev=cart;
+   cart=C.stepBaggageCart(stand,prev,p,.1,A.top);
+   assert.ok(Math.hypot(cart.x-prev.x,cart.y-prev.y)<.161,'no teleport');
+   assert.ok(Math.abs((cart.x-start.x)*s-(cart.y-start.y)*c)<1e-6,'no lateral sliding');
+   for(const [x,y] of cart.body.rings[0])assert.ok(!data.buildings.some(b=>C.inRing(x,y,b.ring)),stand.id+' clear of terminal');
+   for(const u of [-5.6,-2,1.6,6])assert.ok(capsuleHitsPrism(cart.x+u*c,cart.y+u*s,cart.base,cart.body));
+  }
+  assert.equal(cart.distance,p?12.6+p.T.len*.2:9);
+  assert.equal(cart.body.id,start.body.id);
+ }
+}
 { // published lengths (FAA: 8001, 6402, 4000 ft) and directions
   for (const [id, ft] of [['04/22', 8001], ['10/28', 6402], ['07/25', 4000]]) { const r = A.runways.find(q => q.id === id); assert.ok(Math.abs(r.length * 3.28084 - ft) < 25, id + ' ' + r.length * 3.28084); }
   for (const n of ['04', '22', '07', '25', '10', '28']) { const D = A.direction(n), c = ((90 - D.heading * 57.2958) % 360 + 360) % 360, off = Math.abs(((c - (+n) * 10 + 540) % 360) - 180); assert.ok(off < 20, n + ' points ' + c); assert.equal(A.surface(D.p[0] + D.dir[0] * 50, D.p[1] + D.dir[1] * 50), 'runway'); assert.ok(Math.abs(A.ground(...D.p) - D.runway.ends.find(e => e.name === n).z) < 1.2, 'threshold height ' + n); }
