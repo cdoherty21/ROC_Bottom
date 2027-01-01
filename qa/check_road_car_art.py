@@ -57,7 +57,7 @@ def run(browser):
                 };
                 const scale=D.len/4.6,front=draw([3.30*scale,1.95,4.10*scale],[0,D.height*.48,.06],true),
                   rear=draw([3.35*scale,1.84,-4.00*scale],[0,D.height*.5,0]),side=draw([4.6*scale,1.54,.21],[0,D.height*.53,.05]);
-                const eye=c.userData.eye,interior=draw([eye[0]-.20,eye[1]+.02,eye[2]-.32],[.0,eye[1]-.25,eye[2]+1.22]);
+                const eye=c.userData.eye,interior=draw([eye[0],eye[1]+.015,eye[2]-.20],[eye[0]-.04,eye[1]-.30,eye[2]+1.22]);
                 c.userData.setDoor(.92);c.updateMatrixWorld(true);
                 const door=draw([2.25,D.height*.91,0],[.03,D.height*.56,.20]);
                 c.userData.setDoor(0);R.scene.remove(c);c.userData.disposeDoor();c.userData.disposeGroundContact();

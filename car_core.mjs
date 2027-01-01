@@ -449,7 +449,7 @@ function authoredCockpit(m,S,A,topAt,Z,fy,xi,roofAt,z0,z1,clamp,hi) {
   const mirrorZ=Z(S.cowl+.29), mirrorY=Math.min(S.height-.16,roofAt(clamp(mirrorZ,z1,z0))-.13);
   m.box(0,mirrorY+.035,mirrorZ,.025,.078,.030,'interior',plastic);
   m.box(0,mirrorY,mirrorZ-.018,.22,.064,.024,'interior',plastic);
-  m.box(0,mirrorY,mirrorZ-.032,.20,.047,.004,'metal',[.45,.48,.50]);
+  m.box(0,mirrorY,mirrorZ-.032,.20,.047,.004,'gloss',[.095,.132,.155]);
 }
 
 // Build one car body. detail 1 = near, 0 = far/Low. Returns {groups, wheel, wheels, dims, lamps, plates, bar, name}.
@@ -534,7 +534,7 @@ export function buildCar(name, {detail = 1} = {}) {
     if(i>=base.rear){
       // Preserve the broad rear quarter pillar of a sedan, but fit a narrower
       // rear quarter/glass transition for hatch and tailgate bodies.
-      return A&&!bed&&!S.slab&&!deck&&i>base.rear?'privacy':'paint';
+      return A&&!bed&&!S.slab&&!deck&&i>base.rear?(S.privacy<9?'privacy':'glass'):'paint';
     }
     const t = (cabT[i - base.front] + cabT[i - base.front + 1]) / 2, k = wins.findIndex(([a, b]) => t > a && t < b);
     if (k >= 0) return k >= S.privacy ? 'privacy' : 'glass';
@@ -919,11 +919,29 @@ export function buildCar(name, {detail = 1} = {}) {
     for (const s of [-1, 1]) m.quad([s * x, f, a], [s * x, f, b], [s * x, y(b), b], [s * x, y(a), a], [-s, 0, 0], 'trim', col);
     m.quad([-x, f, a], [x, f, a], [x, y(a) + .03, a], [-x, y(a) + .03, a], [0, 0, -1], 'trim', col); m.quad([-x, f, b], [x, f, b], [x, y(b) + .03, b], [-x, y(b) + .03, b], [0, 0, 1], 'trim', col);
     for (const s of [-1, 1]) m.box(s * (x + .035), y((a + b) / 2) + .004, (a + b) / 2, .085, .022, a - b, 'trim', C.plastic);
-    for (const s of [-1, 1]) m.box(s * (x - .1), f + .1, axles[1], .2, .2, .9, 'trim', col, {taper: .05}); }
+    for (const s of [-1, 1]) m.box(s * (x - .1), f + .1, axles[1], .2, .2, .9, 'trim', col, {taper: .05});
+    if(A&&hi){
+      // Original pressed longitudinal bed ribs, tailgate inset handle and
+      // small load tie-down pockets, all in the existing trim batch.
+      for(let j=-3;j<=3;j++)m.box(j*x*.22,f+.007,(a+b)/2,.019,.014,a-b-.075,'trim',[.029,.030,.031],{taper:.15});
+      const q0=qR(.105),yy=yR(.78);patch(q0,total,yy-.03,yy+.025,'gloss',C.black,{n:3,rows:1,off:.012});
+      patch(qR(.074),total,yy-.004,yy+.013,'metal',C.dark,{n:2,off:.021});
+    }
+  }
 
   // interior: seen through the glass (seats, dash, headliner)
-  m.set++; const fy = topAt(Z(S.cowl + .9)) - .22, zf = Z(S.cowl + .1), zb = Z(S.glassEnd - .08), xi = baseW - .03;
-  m.quad([-xi, fy, zf], [xi, fy, zf], [xi, fy, zb], [-xi, fy, zb], [0, 1, 0], 'trim', C.cabin);
+  m.set++; const fy = A&&hi?Math.max(sill+.13,topAt(Z(S.cowl+.9))-.46):topAt(Z(S.cowl+.9))-.22, zf = Z(S.cowl + .1), zb = Z(S.glassEnd - .08), xi = baseW - .03;
+  m.quad([-xi, fy, zf], [xi, fy, zf], [xi, fy, zb], [-xi, fy, zb], [0, 1, 0], A&&hi?'interior':'trim', C.cabin);
+  if(A&&hi){
+    // Fixed carpeted threshold closes the gap from the cabin floor to the
+    // outer rocker. The animated door may move; the floor cannot move with it.
+    m.door=0;const za=Z(S.seams[0]-.02),zb=Z(S.seams[1]+.02),parts=range(za,zb,3);
+    const section=z=>{const outer=Math.min(half-.04,at(qS(z),fy,.0).p[0]-.025),inner=Math.min(xi,outer-.015);
+      return [[inner,fy+.005,z],[outer,fy+.005,z],[outer,sill+.035,z]];};
+    for(let i=0;i<parts.length-1;i++){const a=section(parts[i]),b=section(parts[i+1]);
+      m.quad2(a[0],b[0],b[1],a[1],[0,1,0],'interior',[.032,.036,.038]);
+      m.quad2(a[1],b[1],b[2],a[2],[1,0,0],'interior',[.025,.028,.03]);}
+  }
   m.door=1;
   for (const s of [-1, 1]) m.quad([s * xi, fy, zf - .1], [s * xi, fy, zb], [s * xi, topAt(zb) - .01, zb], [s * xi, topAt(zf) - .01, zf - .1], [-s, 0, 0], 'trim', C.cabin);
   m.door=0;
