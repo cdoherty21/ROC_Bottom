@@ -1,5 +1,14 @@
 # Character animation (browser build)
 
+**January 1, 2027: jogging, getting in and out of cars, people on the sidewalk.**
+- **Jog** (`humanoid.js`, `this.trim` and `this.rise`): the library jog clip sinks deep after each landing. `plant()` levels the hips
+  around 1.1 leg lengths (bob 15 cm -> about 10 cm at 4.3 m/s) and slower joggers take shorter, quicker steps. The sprint is unchanged.
+- **Cars** (`carFeet` in `action_core.mjs`, 2.05 s): right foot over the sill, sit, left foot follows, door shuts; getting out is the
+  reverse. Feet are placed with two-bone IK from stand points beside the car. Foot timing is an estimate, by eye.
+- **Pedestrians**: each has their own arm swing, sway, slouch and weight shift (`manner`, `mannerSeed`), sometimes glances around,
+  speeds up over a step or two and slows behind someone. A person who stands still is talking, phoning, visiting or waiting.
+- Checks: `tests/test_action_core.mjs`, `tests/test_character_rig.mjs`, and stills filmed frame by frame in the real game.
+
 **Current (December 8, 2026): composed realistic characters.** When the character pack is downloaded
 (`world_props.py` `PACKS["quaternius_people"]`, pinned to one commit of a public mirror, MD5-checked),
 `humanoid.js` builds each person from Quaternius' "Universal Base Characters" (CC0: realistic male and

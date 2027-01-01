@@ -2,7 +2,7 @@
 // driver door. No extra traffic geometry or per-frame mesh editing.
 export const ease = t => (t=Math.max(0,Math.min(1,t)), t*t*(3-2*t));
 const mix=(a,b,t)=>a+(b-a)*t;
-export const CAR_ACTION_SECONDS=1.65;
+export const CAR_ACTION_SECONDS=2.05;
 // Reverse the door and body choreography for getting out. Time remains bounded
 // and independent of frame rate. seat = fraction of translation into cabin.
 export function carActionPose(kind, progress){
@@ -15,6 +15,12 @@ export function carActionPose(kind, progress){
     step:ease((p-.34)/.15)*(1-ease((p-.62)/.12)),
     pull:ease((p-.72)/.1)*(1-ease((p-.92)/.08)),
   };
+}
+// Feet while getting in: the right one swings over the sill first, the left one carries the weight and follows once the driver sits. Getting out is the
+// same backwards. into: 0 on the ground, 1 in the footwell; arc: lift over the sill; hold: how firmly the foot is set there.
+export function carFeet(kind,progress){
+  const p=Math.max(0,Math.min(1,kind==='exit'?1-progress:progress)),hold=ease((p-.13)/.09)*(1-ease((p-.90)/.10)),leg=(a,b)=>{const u=Math.max(0,Math.min(1,(p-a)/(b-a)));return {into:ease(u),arc:Math.sin(Math.PI*u),hold};};
+  return [leg(.60,.78),leg(.32,.52)]; // left, right
 }
 // Fictional two-character cinematic prelude, before normal empty-seat boarding.
 export const OCCUPIED_ACTION_SECONDS=1.16;

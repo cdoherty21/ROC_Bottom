@@ -17,7 +17,7 @@ import {createVehicle, CLASSES, highwayHalf, footprint, vehicleGroundContact, ve
 import {CHARACTER,capsuleHitsPrism,vehiclePrism,hullRing,polygonHitsPrism,vehicleContactEnabled,sweepVehiclePlayer,vehicleImpactVector} from '/collision_core.mjs';
 import {VehicleAudio, vehicleSoundProfile, blip, Footsteps, footstepCue, pistolSound,soundCue,uiSound} from '/sfx.js';
 import {PistolPresenter, pullTrigger, weaponIcon, weaponPhoto} from '/pistol3d.js';
-import {carActionPose, CAR_ACTION_SECONDS, OCCUPIED_ACTION_SECONDS, OCCUPIED_REACTION_SECONDS, occupiedActionPose, vehiclePoint, ease} from '/action_core.mjs';
+import {carActionPose, carFeet, CAR_ACTION_SECONDS, OCCUPIED_ACTION_SECONDS, OCCUPIED_REACTION_SECONDS, occupiedActionPose, vehiclePoint, ease} from '/action_core.mjs';
 import {NIGHT,SNOW} from '/weather.js';
 import {gregDriveDims} from './greg_worker_core.mjs';
 import {BikeTraffic,bikeRoutes} from './cyclist_core.mjs';
@@ -1069,6 +1069,11 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       const handle=vehiclePoint(car,hx+dx*Math.cos(a)+dz*Math.sin(a),hz-dx*Math.sin(a)+dz*Math.cos(a));
       pose.handle={x:handle.x,y:car.z+profile.belt-.11,z:-handle.y};
     }
+    { // where the two feet stand: beside the car, then in the footwell
+      const side=b.stand.side,out=carDims.width*.5+.62,floor=car.z+.24,legs=carFeet(b.kind,progress);
+      pose.feet=legs.map((l,i)=>{const s=vehiclePoint(car,side*out,b.stand.forward+(i?-.11:.12)*side),eye=carBody.userData.eye||[.37,1.3,.2],w=vehiclePoint(car,eye[0]+(i?-.11:.10),eye[2]+.52);
+        const g=walkGroundAt(s.x,s.y,p.z+.5),u=l.into;return {x:s.x+(w.x-s.x)*u,y:g+(floor-g)*u+.20*l.arc,z:-(s.y+(w.y-s.y)*u),hold:l.hold};});
+    }
     // A small ease to the approach point, then turn and slide down into the
     // real driver's seat. Reverse exactly this path for exiting the car.
     const settle=b.kind==='enter'?ease(progress/.13):1, x=p.x+(b.from.x-p.x)*(1-settle), y=p.y+(b.from.y-p.y)*(1-settle),z=p.z+(b.from.z-p.z)*(1-settle);
@@ -1962,9 +1967,12 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
         // slow strollers, and joggers no longer all play the same walk loop.
         if (d < 70 && (d < 12 || m.visible)) {
           m.userData.anim.setCharacterId?.(p.persona);
-          m.userData.anim.update(dt, {speed, grounded: true, vz: 0, heading: p.heading, turnRate:dt>0?turn/dt:0,
+          m.userData.anim.mannerSeed??=p.look*31+(Number(String(p.id).replace(/\D/g,''))||0);
+          // Glances: now and then someone looks at whoever walks toward them, Connor included.
+          let glance=null;if(!p.act&&d<30&&['walk','wait'].includes(p.state)){if((p.glanceT=(p.glanceT??Math.random()*5)-dt)<-1.6)p.glanceT=3+Math.random()*7;if(p.glanceT<0){if(p.glanceT>-dt*1.5||!p.glanceAt){let best=7.5;p.glanceAt=null;for(const q of [{x:me.x,y:me.y,z:me.z,me:true},...traffic.peds]){if(q===p||q.me&&driving)continue;const qx=q.x-p.x,qy=q.y-p.y,L=Math.hypot(qx,qy);if(L>.8&&L<best&&(qx*Math.cos(p.heading)+qy*Math.sin(p.heading))/L>.35){best=L;p.glanceAt=q;}}}if(p.glanceAt)glance=V3(p.glanceAt.x,p.glanceAt.y,(p.glanceAt.me?me.z:walkGroundAt(p.glanceAt.x,p.glanceAt.y))+1.6);}else p.glanceAt=null;}
+          m.userData.anim.update(dt, {speed, manner:true, busyArm:p.act==='phone'||p.state==='service'?1:-1, grounded: true, vz: 0, heading: p.heading, turnRate:dt>0?turn/dt:0,
             action: p.state === 'down' ? 'knockdown' : p.state === 'getup' ? 'getup' : null, actionT: 1.3 - (p.getT || 0),
-            talking: p.act === 'talk' || p.act === 'listen', look: p.act === 'phone' ? phoneLook(p) : p.act === 'listen' ? V3(me.x, me.y, me.z + 1.6) : null});
+            talking: p.act === 'talk' || p.act === 'listen', look: p.act === 'phone' ? phoneLook(p) : p.act === 'listen' ? V3(me.x, me.y, me.z + 1.6) : glance});
           pedGesture(m,p,d,dt);
           if(p.fromVehicle&&!m.userData.pedRig.skinned){const tilt=p.state==='down'?-Math.PI/2:p.state==='getup'?-Math.PI/2*Math.max(0,p.getT/1.3):0;m.rotation.x+=(tilt-m.rotation.x)*(1-Math.exp(-dt*14));}
         }
