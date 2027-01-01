@@ -172,7 +172,7 @@ export function createAirport3d({scene, data, low = false, hour = 12, seed = (Da
         b.cart.rotation.y = pose.heading;
         cartBodies[b.index] = pose.body;
       }
-      const pushing = p?.state === 'push', n = p && (pushing || here) ? [p.x + Math.cos(p.h) * (T.nose + 4.6), p.y + Math.sin(p.h) * (T.nose + 4.6)] : sp(6, 12); if (pushing || b.tug.userData.t > 0) { b.tug.userData.t = pushing ? 6 : b.tug.userData.t - dt; if (pushing) put(b.tug, ...n, p.h + Math.PI); } else put(b.tug, ...(here ? n : sp(6, 12)), here ? p.h + Math.PI : out); } }
+      const pushing = p?.state === 'push', n = p && (pushing || here) ? [p.x + Math.cos(p.h) * (T.nose + 4.6), p.y + Math.sin(p.h) * (T.nose + 4.6)] : sp(9, 12); if (pushing || b.tug.userData.t > 0) { b.tug.userData.t = pushing ? 6 : b.tug.userData.t - dt; if (pushing) put(b.tug, ...n, p.h + Math.PI); } else put(b.tug, ...(here ? n : sp(9, 12)), here ? p.h + Math.PI : out); } }
   // Windsocks near the touchdown zones.
   const sockT = canvas(128, 32, (g) => { for (let i = 0; i < 5; i++) { g.fillStyle = i % 2 ? '#f4f1ea' : '#e8641c'; g.fillRect(i * 26, 0, 26, 32); } }), socks = [['04', 330, -62], ['28', 420, 62], ['25', 170, 48]].map(([e, s, o]) => { const D = A.direction(e), p = [D.p[0] + D.dir[0] * s - D.dir[1] * o, D.p[1] + D.dir[1] * s + D.dir[0] * o]; sm.box(p[0], p[1], G(...p) - .2, .18, .18, 6.4, 0, [.85, .4, .1]); const m = new THREE.Mesh(new THREE.CylinderGeometry(.42, .2, 3.4, 10, 1, true).rotateZ(Math.PI / 2).translate(1.7, 0, 0).rotateY(0), new THREE.MeshStandardMaterial({map: sockT, side: THREE.DoubleSide, roughness: .8})); m.position.copy(V(...p, G(...p) + 6)); near.add(m); return m; });
   add(sm, smallM, near, {cast: false});
