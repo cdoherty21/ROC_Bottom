@@ -461,9 +461,18 @@ export function buildCar(name, {detail = 1} = {}) {
   if (name === 'bus') return buildBus(detail);
   const A=artFor(name),spec=SPECS[name];if(!spec)throw Error('no car body '+name);
   // Tail roof/glass changes stay strictly behind the front seating/hinges.
-  const S=A?.roofShift?{...spec,tail:Math.min(spec.glassEnd-.10,Math.max(spec.header+.48,spec.tail+A.roofShift[0])),glassEnd:Math.min(spec.len-.04,Math.max(spec.tail+.10,spec.glassEnd+A.roofShift[1]))}:spec;
+  // A photo-traced exterior only; the occupant/door zone and axles retain the native spec.
+  const photo=name==='sedanM';
+  const native=A?.roofShift?{...spec,tail:Math.min(spec.glassEnd-.10,Math.max(spec.header+.48,spec.tail+A.roofShift[0])),glassEnd:Math.min(spec.len-.04,Math.max(spec.tail+.10,spec.glassEnd+A.roofShift[1]))}:spec;
+  // Side-view contour samples from CC0 Sardaka, adjusted to the existing wheelbase.
+  // Cowl and cabin constraints are deliberately preserved to avoid changing the cockpit.
+  const S=native;
   const m = new Mesh(), hi = detail > 0, N = S.len / 2, Z = d => N - d, half = S.width / 2, R = S.wheelR, arch = R + (S.boxy ? .06 : .042);
-  const axles = [Z(S.over), Z(S.over + S.wb)], topAt = curve(S.top.map(([d, y]) => [Z(d), y])), boxy = !!S.boxy;
+  const axles = [Z(S.over), Z(S.over + S.wb)], nativeTop = curve(S.top.map(([d, y]) => [Z(d), y])), boxy = !!S.boxy;
+  // Fit only the two exterior caps, leaving the entire cabin and all existing
+  // door and occupant geometry byte-for-byte equivalent at their source positions.
+  const photoCap=photo?curve([[0,0],[.133,.722-nativeTop(Z(.133))],[.523,.844-nativeTop(Z(.523))],[.938,.921-nativeTop(Z(.938))],[1.15,0],[4.46,0],[4.60,1.046-nativeTop(Z(4.60))],[4.89,0]]):null;
+  const topAt=z=>{const d=N-z;return nativeTop(z)+(photoCap&&(d<1.15||d>4.46)?photoCap(d):0);};
   const sec = {side: boxy ? SECTION.sideBoxy : SECTION.side, front: boxy ? SECTION.frontBoxy : SECTION.front, rear: S.rear === 'deck' ? SECTION.rearDeck : SECTION.rear};
   const body = {F: N, B: -N, W: half, wF: half - (boxy ? .035 : .065), wR: half - (boxy ? .02 : .05), bowF: boxy ? .10 : .15, bowR: boxy ? .035 : .085, rF: boxy ? .2 : .30, rR: boxy ? .1 : .24};
   // Each family has its own footprint. The outline also drives seams and lenses.
@@ -613,7 +622,11 @@ export function buildCar(name, {detail = 1} = {}) {
       T.sort((x, y) => x - y); let tall = 0;
       const ends = T.map(t => { const q = s * lerp(q0, q1, t), y0 = lo === null ? at(q, 1).b + .001 : a(t), y1 = b(t); tall = Math.max(tall, y1 - y0); return [q, y0, y1]; }), k = Math.max(rows, hi ? Math.ceil(tall / .05) : rows);
       const g = ends.map(([q, y0, y1]) => range(0, 1, k).map(r => at(q, lerp(y0, y1, r), off)));
-      for (let i = 0; i < T.length - 1; i++) for (let r = 0; r < k; r++) m.quad(g[i][r].p, g[i + 1][r].p, g[i + 1][r + 1].p, g[i][r + 1].p, g[i][r].n, mat, color, uv && [[T[i], r / k], [T[i + 1], r / k], [T[i + 1], (r + 1) / k], [T[i], (r + 1) / k]]);
+      for (let i = 0; i < T.length - 1; i++) for (let r = 0; r < k; r++) m.quad(g[i][r].p, g[i + 1][r].p, g[i + 1][r + 1].p, g[i][r + 1].p, g[i][r].n, typeof uv==='string'?'photoOptic':mat, color, uv && [[T[i], r / k], [T[i + 1], r / k], [T[i + 1], (r + 1) / k], [T[i], (r + 1) / k]].map(([u,v])=>{
+        if(typeof uv!=='string')return [u,v];
+        const [x,y,w,h]=uv==='head'?[8,8,384,96]:uv==='tail'?[8,120,384,96]:[8,232,128,128];
+        return [(x+.5+u*(w-1))/512,1-(y+.5+(1-v)*(h-1))/512];
+      }));
     };
     one(1); if (mirror) one(-1);
   };
@@ -686,23 +699,23 @@ export function buildCar(name, {detail = 1} = {}) {
   const HX = F.hx * half / .93, lampOut = qS(N - F.out), H0 = frontH - sill, amber = [.55, .17, .012], silver = C.silver.map(v => v * .62);
   const lampH = t => F.h * H0 * lerp(smooth(-.45, .5, t) * (1 - .5 * smooth(.62, 1, t)), 1, F.sq), mid = t => yF(lerp(F.mid[0], F.mid[1], t));
   const lampLo = t => mid(t) - lampH(t) * .5, lampHi = t => mid(t) + lampH(t) * .5;
-  const strip = (x, y0, y1, mat, col, off, taper = 0) => patch(-qF(x), qF(x), t => y0 + taper * H0 * Math.abs(2 * t - 1) ** 3, t => y1 + (taper < 0 ? taper * H0 * Math.abs(2 * t - 1) ** 3 * .6 : 0), mat, col, {n: 16, rows: 2, off, mirror: false});
+  const strip = (x, y0, y1, mat, col, off, taper = 0) => patch(-qF(x), qF(x), t => y0 + taper * H0 * Math.abs(2 * t - 1) ** 3, t => y1 + (taper < 0 ? taper * H0 * Math.abs(2 * t - 1) ** 3 * .6 : 0), mat, col, {n: 16, rows: 2, off, mirror: false,uv:mat==='photoOptic'?'grille':false});
   const [gx, g0, g1, gt, gb] = F.grille, GX = gx * half / .93;
   if(S.electric){
     patch(0,qF(half*.82),yF(.72),yF(.756),'head',undefined,{n:10,off:.024});
   }else if (S.face !== 'round') {
-    strip(GX, yF(g0), yF(g1), 'gloss', C.black, .006, gt);
-    { const n = !hi ? (S.chrome ? 2 : 0) : S.face === 'xl' || S.face === 'truck' ? gb : gb + 2, col = S.chrome && S.face !== 'sedan' ? silver : C.dark; // slats, cut to the grille's shape
+    strip(GX, yF(g0), yF(g1), photo?'photoOptic':'gloss', C.black, .006, gt);
+    { const n = photo?0:!hi ? (S.chrome ? 2 : 0) : S.face === 'xl' || S.face === 'truck' ? gb : gb + 2, col = S.chrome && S.face !== 'sedan' ? silver : C.dark; // slats, cut to the grille's shape
       for (let i = 1; i <= n; i++) { const y = lerp(yF(g0), yF(g1), i / (n + 1)), low = (y - yF(g0)) / (Math.abs(gt) * H0 || 1), x = GX * (gt > 0 ? Math.min(.97, Math.max(0, low) ** (1 / 3)) : .97) - .012; if (x > .08) patch(-qF(x), qF(x), y - (S.chrome ? .009 : .006), y + (S.chrome ? .009 : .006), 'metal', col, {n: 10, off: .014, mirror: false}); }
       if (hi && S.chrome && S.face !== 'slim') { patch(-qF(GX), qF(GX), yF(g1) - .004, yF(g1) + .014, 'metal', C.chrome, {n: 12, off: .012, mirror: false}); if (gt >= 0) patch(-qF(GX), qF(GX), t => yF(g0) + gt * H0 * Math.abs(2 * t - 1) ** 3 - .014, t => yF(g0) + gt * H0 * Math.abs(2 * t - 1) ** 3 + .004, 'metal', C.chrome, {n: 14, off: .012, mirror: false}); }
-      if (hi) disc(.0001, lerp(yF(g0), yF(g1), S.face === 'slim' ? .5 : .55), S.face === 'slim' ? .034 : .052, 'metal', C.chrome, .02, 20); if (hi) disc(.0001, lerp(yF(g0), yF(g1), S.face === 'slim' ? .5 : .55), S.face === 'slim' ? .025 : .042, 'gloss', C.dark, .023, 20); } // blank emblem
+      if (hi&&!photo) disc(.0001, lerp(yF(g0), yF(g1), S.face === 'slim' ? .5 : .55), S.face === 'slim' ? .034 : .052, 'metal', C.chrome, .02, 20); if (hi&&!photo) disc(.0001, lerp(yF(g0), yF(g1), S.face === 'slim' ? .5 : .55), S.face === 'slim' ? .025 : .042, 'gloss', C.dark, .023, 20); } // blank emblem
   } else { // one wide dark opening with two body-colour bars between round lamps
     strip(GX, yF(g0), yF(g1), 'gloss', C.black, .006); for (const f of [.36, .68]) patch(-qF(GX - .02), qF(GX - .02), lerp(yF(g0), yF(g1), f) - .017, lerp(yF(g0), yF(g1), f) + .017, 'paint', undefined, {n: 8, off: .016, mirror: false});
   }
   if (F.intake) { const [x, a, b, t] = F.intake; strip(x * half / .93, yF(a), yF(b), 'gloss', C.black, S.face.startsWith('truck') ? .022 : .008, t); if (hi && b - a > .15) for (const f of [.35, .7]) { const X = x * half / .93 * (t > .1 ? .72 : .9), y = lerp(yF(a), yF(b), f); patch(-qF(X), qF(X), y - .006, y + .006, 'gloss', C.plastic, {n: 8, off: .014, mirror: false}); } }
   if (S.face.startsWith('truck') || S.face === 'round') { patch(0, qS(N - .26), yF(.10), yF(S.face === 'round' ? .30 : .35), S.chrome ? 'metal' : 'trim', S.chrome ? C.chrome : C.plastic, {n: 14, rows: 2, off: .02}); // steel bumper
     if (hi) for (const s of [-1, 1]) m.box(s * .52, sill + .05, N + .02, .05, .07, .10, 'trim', [.09, .006, .006]); } // tow hooks
-  const q0 = qF(HX), lamp = (a, b, f0, f1, mat, col, off, n = 6) => patch(lerp(q0, lampOut, a), lerp(q0, lampOut, b), t => lerp(lampLo(lerp(a, b, t)), lampHi(lerp(a, b, t)), f0), t => lerp(lampLo(lerp(a, b, t)), lampHi(lerp(a, b, t)), f1), mat, col, {n, off});
+  const q0 = qF(HX), lamp = (a, b, f0, f1, mat, col, off, n = 6) => patch(lerp(q0, lampOut, a), lerp(q0, lampOut, b), t => lerp(lampLo(lerp(a, b, t)), lampHi(lerp(a, b, t)), f0), t => lerp(lampLo(lerp(a, b, t)), lampHi(lerp(a, b, t)), f1), mat, col, {n, off,uv:mat==='photoOptic'?'head':false});
   if (sport || S.face==='blade') {
     if(sport){
       strip(.043,yF(g0-.012),yF(g1+.014),'paint',undefined,.035);
@@ -723,6 +736,11 @@ export function buildCar(name, {detail = 1} = {}) {
   } else if (S.face === 'round') {
     const q = qF(half * .66), y = yF(.73), r = .098; discs(q, y, r + .014, 'gloss', C.black, .007, 24); discs(q, y, r, 'metal', C.silver, .010, 24); discs(q, y, r * .56, 'head', undefined, .014, 20);
     patch(qS(axles[0] + .10), qS(axles[0] - .02), R + arch + .012, R + arch + .045, 'gloss', amber, {n: 2, off: .022});
+  } else if(photo) {
+    // Actual projector lens and reflector surfaces on the original curved lamp.
+    lamp(0,1,0,1,'photoOptic',undefined,.008,hi?14:7);
+    // Small functional native running-light mesh retains brake/night detection.
+    lamp(.12,.83,.055,.12,'head',undefined,.013,hi?12:5);
   } else {
     lamp(0, 1, 0, 1, 'gloss', C.lens, .007, hi ? 14 : 7);
     lamp(.10, .80, .16, .84, 'metal', silver, .010, hi ? 10 : 3); // reflector bowl
@@ -810,9 +828,10 @@ export function buildCar(name, {detail = 1} = {}) {
   const qOut = qS(-N + (post ? .10 : TS === 'corner' ? .46 : .36)), qIn = qR(half * tl[0]), tall = (tl[2] - tl[1]) * (rearH - sill);
   // outer edge t = 0 (on the wing) to inner t = 1: corner lamps are wedges, slim ones thin out towards the middle
   const tLo = t => yR(tl[1]) + tall * (post ? 0 : TS === 'corner' ? .30 * (1 - smooth(0, .4, t)) + .52 * smooth(.42, 1, t) : .32 * (1 - smooth(0, .3, t)) + .30 * smooth(.5, 1, t)), tHi = t => yR(tl[2]) - (TS === 'corner' ? .10 * tall * t : 0);
-  const led = (a, b, f0, f1, n = 6, mat = 'tail', col, off = .013) => patch(lerp(qOut, qIn, a), lerp(qOut, qIn, b), t => { const u = lerp(a, b, t); return lerp(tLo(u), tHi(u), f0); }, t => { const u = lerp(a, b, t); return lerp(tLo(u), tHi(u), f1); }, mat, col, {n, off});
-  led(0, 1, 0, 1, hi ? 14 : 6, 'gloss', C.redLens, .009);
-  if(hi&&['mustang','camaro','gtr','f8','sf90','roma','z400'].includes(name)){
+  const led = (a, b, f0, f1, n = 6, mat = 'tail', col, off = .013) => patch(lerp(qOut, qIn, a), lerp(qOut, qIn, b), t => { const u = lerp(a, b, t); return lerp(tLo(u), tHi(u), f0); }, t => { const u = lerp(a, b, t); return lerp(tLo(u), tHi(u), f1); }, mat, col, {n, off,uv:mat==='photoOptic'?'tail':false});
+  led(0, 1, 0, 1, hi ? 14 : 6, photo?'photoOptic':'gloss', C.redLens, .009);
+  if(photo){led(.06,.91,.055,.13,hi?10:4);}
+  else if(hi&&['mustang','camaro','gtr','f8','sf90','roma','z400'].includes(name)){
     if(name==='mustang'||name==='camaro'){
       for(const t of [.33,.54,.75])led(t,t+.124,.1,.95,3);
     }else{

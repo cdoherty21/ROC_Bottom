@@ -7,6 +7,7 @@
 // grime climbs the lower body (heavier with snow: salt). All of it is illustrative.
 import * as THREE from '/vendor/three.module.min.js';
 import {buildCar, buildWheel, buildDriver, roadShell, carWorker} from '/car_core.mjs';
+import {CAR_PHOTO_ATLAS} from '/car_photo_optics.mjs';
 import {FX} from '/facade_fx.js';
 import {partitionPanel, doorVolumes} from '/action_core.mjs';
 import {NIGHT, SNOW, WET} from '/weather.js';
@@ -91,6 +92,10 @@ function material(role, low, parked) {
     else if (role === 'gloss') m = finish(std({vertexColors: true, roughness: .16, ...decal}), 'gloss');
     else if (role === 'metal') m = finish(std({vertexColors: true, roughness: .34, metalness: .55, ...decal}), 'metal');
     else if (role === 'plate') m = plateMaterial();
+    else if (role === 'photoOptic') {
+      const map=once('carPhotoOpticAtlas',()=>{const t=new THREE.TextureLoader().load(CAR_PHOTO_ATLAS);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t;});
+      m=finish(std({map,roughness:.28,metalness:.10,...decal}),'gloss');
+    }
     else { // head / tail: open_world.js finds the player's lamps by these two colours
       const head = role === 'head'; m = finish(std({color: head ? 0xfff6d8 : 0xb3121b, emissive: head ? 0xfff4e0 : 0xa00a10, emissiveIntensity: 0, roughness: .2, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4}), 'gloss');
       LAMPS[parked ? 'off' : 'on'].push([m, head]);
@@ -142,7 +147,7 @@ export function releaseShowroomCar(car){
 }
 function prepareBody(car){
   const parts = [];
-  for (const [role, g] of Object.entries(car.groups)) parts.push({role, geometry: geometry(g, role === 'plate', TINTED.has(role)), doorZones:g.doorZones});
+  for (const [role, g] of Object.entries(car.groups)) parts.push({role, geometry: geometry(g, role === 'plate'||role==='photoOptic', TINTED.has(role)), doorZones:g.doorZones});
   // Drop the raw channels once the used typed arrays belong to Three.js.
   const {groups,...metadata}=car;
   return {car:metadata, parts};

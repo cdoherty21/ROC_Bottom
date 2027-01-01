@@ -35,6 +35,7 @@
   "/boat_activity.mjs": "boat_activity.mjs",
   "/camera_rig.js": "camera_rig.js",
   "/car3d.js": "car3d.js",
+  "/car_photo_optics.mjs": "car_photo_optics.mjs",
   "/car_core.mjs": "car_core.mjs",
   "/car_art_profiles.mjs": "car_art_profiles.mjs",
   "/city_families.json": "city_families.json",
