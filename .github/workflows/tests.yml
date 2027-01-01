@@ -56,6 +56,7 @@ jobs:
       - run: node --test tests/test_subway.mjs
       - run: node tests/test_play3d_syntax.js
       - run: node tests/test_character_rig.mjs
+      - run: node tests/test_human_motion_flow.mjs
       - run: node tests/test_cast_face.mjs
       - run: node tests/test_human_cast.mjs
       - run: node tests/test_reference_wardrobe.mjs

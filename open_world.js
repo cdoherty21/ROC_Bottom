@@ -1087,7 +1087,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       return true;
     }
     b.t=Math.min(CAR_ACTION_SECONDS,b.t+dt);
-    const progress=b.t/CAR_ACTION_SECONDS,pose=b.pose=carActionPose(b.kind,progress), {p,seat}=b.stand;
+    const progress=b.t/CAR_ACTION_SECONDS,pose=b.pose={...carActionPose(b.kind,progress),boardingKind:b.kind,boardingProgress:Math.min(1,Math.max(0,progress))}, {p,seat}=b.stand;
     carBody.userData.setDoor?.(pose.door);
     if(!b.soundOpen&&pose.door>.16){b.soundOpen=true;soundCue('door-open',{gain:.85});}
     if(b.soundOpen&&!b.soundSeat&&progress>.39){b.soundSeat=true;soundCue('seat',{gain:.65});}

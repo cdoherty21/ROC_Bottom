@@ -44,7 +44,7 @@ try:
         page.on('pageerror',lambda e:(errors.append(str(e)),print('PAGE ERROR',str(e),flush=True)))
         page.goto(f'http://127.0.0.1:{server.server_port}/?quality=low',wait_until='commit')
         check(page,'window.roc3d?.renderer');page.evaluate("""()=>{const r=roc3d.renderer;r.__qaDraw=r.render.bind(r);window.qaActors=[];
-        r.__qaAuditDraw=(s,c)=>{const actors=[];s.traverse(o=>{if(!o.name?.startsWith('cutscene-actor-'))return;const a=o.userData.anim,g=o.userData.pedRig,b=[];g?.model?.traverse(x=>{if(x.isBone)b.push(x.name)});actors.push({id:o.name.slice(15),realistic:!!g?.realisticFace,cloth:!!g?.referenceWardrobe,bones:new Set(b).size,clips:Object.keys(g?.clips||{}).length,seat:a?.w?.Sitting_Idle_Loop||0,expressions:a?.expressionTargets?.length||0});});if(actors.length)window.qaActors=actors;r.__qaDraw(s,c);};
+        r.__qaAuditDraw=(s,c)=>{const actors=[];s.traverse(o=>{if(!o.name?.startsWith('cutscene-actor-'))return;const a=o.userData.anim,g=o.userData.pedRig,b=[];g?.model?.traverse(x=>{if(x.isBone)b.push(x.name)});actors.push({id:o.name.slice(15),realistic:!!g?.realisticFace,cloth:!!g?.referenceWardrobe,bones:new Set(b).size,clips:Object.keys(g?.clips||{}).length,seat:(a?.w?.Sitting_Idle_Loop||0)+(a?.w?.Sitting_Talking_Loop||0),seatedTalking:a?.w?.Sitting_Talking_Loop||0,expressions:a?.expressionTargets?.length||0});});if(actors.length)window.qaActors=actors;r.__qaDraw(s,c);};
         r.render=(s,c)=>{if(roc3d.ow()?.story?.cinematic?.active)r.__qaAuditDraw(s,c)}}""")
         page.wait_for_selector('#gs-start:not(.gs-hide)',timeout=240000);page.locator('#gs-play').click()
         page.locator('[data-mission="1"][data-state=current]').click()

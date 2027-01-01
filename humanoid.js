@@ -19,7 +19,7 @@ import {reachArmTo} from '/connor.js';
 import {castFaceLook} from '/cast_face_profiles.mjs';
 import {humanSkinShape,humanSkinMaterial,humanNaturalBodyMaterial,humanEyeMaterial,humanBrows,humanHair,humanBodyTint,humanCollar,humanNeckPatch,humanHairFringe,humanHairMaterial,humanShortGroom,humanBrowFibers,humanEyeShape,humanBeardGroom,humanBaseballCap} from '/human_cast.mjs';
 import {castFacePoint, castFaceNormal, nativeBlinkDelta} from '/cast_face.mjs';
-import {resolveBones, resolveClips, motionProfile, motionBlend, stockGaitPhase, crossedGaitContact, gaitCyclesPerSecond, naturalBodyPitch, stockSeatDrop, supportedBlinkTargets, BlinkClock, validateAnimationPack, readPersonalAnimations, connorFacePoint, connorFaceNormal} from '/character_rig.mjs';
+import {resolveBones, resolveClips, motionProfile, motionBlend, stockGaitPhase, crossedGaitContact, gaitCyclesPerSecond, naturalBodyPitch, stockSeatDrop, shotEnvelope, PivotFootwork, supportedBlinkTargets, BlinkClock, validateAnimationPack, readPersonalAnimations, connorFacePoint, connorFaceNormal} from '/character_rig.mjs';
 
 let base = null, people = null, characterRegistry = null;
 const nativeAssets = new Map(), realisticAssets=new Map(),bodyAssets=new Map(),wardrobeAssets=new Map();
@@ -689,12 +689,18 @@ function twoBone(l, lift, dx=0, dz=0) {
 export class ClipAnimator {
   constructor(rig, {seed = 0} = {}) {
     this.rig = rig; this.mixer = rig.mixer; this.a = {}; this.motion=rig.motion||motionProfile(null,null);this.seed=seed;this.characterId=null;
-    for (const name of [...LOCO, 'Jump_Loop', 'Swim_Fwd_Loop', 'Swim_Idle_Loop', 'Pistol_Aim_Neutral', 'Driving_Loop', 'Sitting_Idle_Loop', 'Crouch_Idle_Loop', 'Crouch_Fwd_Loop', 'Death01', 'Idle_Talking_Loop', 'Idle_Looking_Around', 'Interact']) {
+    for (const name of [...LOCO, 'Jump_Loop', 'Swim_Fwd_Loop', 'Swim_Idle_Loop', 'Pistol_Aim_Neutral', 'Driving_Loop', 'Sitting_Idle_Loop', 'Sitting_Talking_Loop', 'Crouch_Idle_Loop', 'Crouch_Fwd_Loop', 'Death01', 'Idle_Talking_Loop', 'Idle_Looking_Around', 'Interact']) {
       const clip = rig.clips[name]; if (!clip) continue;
       const act = this.mixer.clipAction(clip); act.play(); act.setEffectiveWeight(0); this.a[name] = act;
     }
+    // Sample selected native transitions under authored game state progress,
+    // on separate AnimationActions so gameplay one-shots never share them.
+    for(const name of ['Sitting_Enter','Sitting_Exit','PickUp_Table','Jump_Start','Jump_Land']){
+      const c=rig.clips[name];if(!c)continue;const clip=new THREE.AnimationClip('Sample_'+name,c.duration,c.tracks);
+      const a=this.mixer.clipAction(clip);a.play();a.setEffectiveWeight(0);a.timeScale=0;this.a['Sample_'+name]=a;
+    }
     this.once = {};
-    for (const name of ['Jump_Start', 'Jump_Land', 'Hit_Chest', 'PickUp_Table', 'Roll', 'Punch_Jab', 'Punch_Cross']) {
+    for (const name of ['Jump_Start', 'Jump_Land', 'Hit_Chest','Hit_Head', 'Roll', 'Punch_Jab', 'Punch_Cross']) {
       const clip = rig.clips[name]; if (!clip) continue;
       const act = this.mixer.clipAction(clip); act.setLoop(THREE.LoopOnce, 1); act.clampWhenFinished = true; this.once[name] = act;
     }
@@ -723,7 +729,7 @@ export class ClipAnimator {
     this.drop = 0; this.footOff = [0, 0]; this.lift = 0; this.soles = null; this.footLocks=[null,null]; this.motionSpeed=0; this.pitchLean=0; this.canAnchorFeet=false; this.seatedOffset=false;this.visualRestY=rig.root.position.y;
     this.durations=Object.fromEntries(LOCO.filter(n=>this.a[n]).map(n=>[n,this.a[n].getClip().duration]));
     this.lookYaw = 0; this.lookPitch = 0; this.lean = 0; this.wasAction = null;
-    this.idleClock=0;this.phase = (seed * .37) % 1; this.air = 0; this.wasGrounded = true; this.minVz = 0; this.shot = null; this.shotT = 0; this.wasBlocked = false;
+    this.idleClock=0;this.phase = (seed * .37) % 1; this.air = 0; this.wasGrounded = true; this.minVz = 0; this.shot = null; this.shotT = 0; this.shotDuration=0;this.shotElapsed=0;this.shotWeight=0;this.fadingShot=null;this.pivot=new PivotFootwork();this.turnRate=0;this.wasBlocked = false;
     this.a.Idle_Loop?.setEffectiveWeight(1);
   }
   setCharacterId(id){
@@ -732,7 +738,25 @@ export class ClipAnimator {
     this.motion=motionProfile(characterRegistry,{characterId:id});
     this.blinkClock=new BlinkClock(this.seed,this.motion.blinkSeconds);
   }
-  play(name, dur) { const act = this.once[name]; if (!act) return; act.reset().play(); this.shot = act; this.shotT = dur ?? act.getClip().duration; }
+  stopShots(){
+    this.shot?.stop();this.fadingShot?.act.stop();this.shot=null;this.fadingShot=null;this.shotWeight=0;this.shotT=0;
+  }
+  play(name,dur){
+    const act=this.once[name];if(!act)return;
+    // Rapid retrigger of an identical clip must not leave a second binding.
+    if(this.shot===act&&this.shotElapsed<.10)return;
+    this.fadingShot?.act.stop();this.fadingShot=null;
+    if(this.shot&&this.shot!==act&&this.shotWeight>.0001)this.fadingShot={act:this.shot,weight:this.shotWeight,t:0};
+    else this.shot?.stop();
+    act.reset().play();act.timeScale=0;act.setEffectiveWeight(0);
+    this.shot=act;this.shotDuration=Math.max(.10,Math.min(8,Number.isFinite(dur)?dur:act.getClip().duration));
+    this.shotT=this.shotDuration;this.shotElapsed=0;this.shotWeight=0;
+  }
+  sample(name,p,target,w){
+    const a=this.a['Sample_'+name];if(!a||!(w>0))return;
+    w=Math.min(1,Math.max(0,w));for(const n of Object.keys(target))target[n]*=1-w;
+    target['Sample_'+name]=w;a.time=Math.min(1,Math.max(0,p))*a.getClip().duration;
+  }
   update(dt, o) {
     const speed = Math.max(0, o.speed || 0), target = Object.fromEntries(Object.keys(this.a).map(k => [k, 0]));
     // Air: jump start on take-off, loop while airborne, landing absorb scaled by the fall speed.
@@ -744,18 +768,27 @@ export class ClipAnimator {
     // Scripted moves from locomotion.js: knockdown (fall pose, held), get-up (blend back), stagger, vault, climb.
     const act = o.action || null;
     if (act !== this.wasAction) {
-      if (act === 'knockdown') this.a.Death01?.reset().play();
+      if (act === 'knockdown'){this.stopShots();this.a.Death01?.reset().play();}
       if (act === 'stagger') this.play('Hit_Chest', .55);
-      if (act === 'vault' || act === 'climb') this.play('Jump_Start', .25);
+      if(act==='vault'||act==='climb')this.stopShots();
     }
     this.wasAction = act;
-    this.canAnchorFeet=!this.shot&&!act&&!o.swimming&&!o.carAction&&!o.driving&&!o.sitting&&!o.crouch&&!o.aiming&&o.grounded;
-    if(!this.canAnchorFeet)this.footLocks.fill(null);
+    if(o.carAction||o.driving||o.sitting||o.swimming){if(this.shot||this.fadingShot)this.stopShots();}
+    this.turnRate=Number.isFinite(o.turnRate)?o.turnRate:0;
+    this.canAnchorFeet=!this.shot&&!this.fadingShot&&!act&&!o.swimming&&!o.carAction&&!o.driving&&!o.sitting&&!o.crouch&&!o.aiming&&o.grounded;
+    if(!this.canAnchorFeet){this.footLocks.fill(null);this.pivot.reset();}
     this.idleClock=speed<.1&&o.grounded&&!o.talking&&!o.aiming&&!o.driving&&!o.sitting&&!o.crouch&&!act?this.idleClock+dt:0;
     let lead = null;
     if (act === 'knockdown') target.Death01 = 1;
     else if (act === 'getup') { target.Death01 = Math.max(0, 1 - (o.actionT || 0) * 1.3); target.Idle_Loop = 1 - target.Death01; }
-    else if (act === 'vault' || act === 'climb') target.Jump_Loop = 1;
+    else if(act==='vault'||act==='climb'){
+      const p=Math.min(1,Math.max(0,o.actionT||0));
+      target.Jump_Loop=1;
+      if(p<.35)this.sample('Jump_Start',.22+.78*p/.35,target,Math.min(1,(.35-p)/.10));
+      else if(p>.65)this.sample('Jump_Land',(p-.65)/.35,target,Math.min(1,(p-.65)/.13));
+      // No dedicated climb clip: the source poses remain a visual
+      // approximation while the capsule follows the tested obstacle path.
+    }
     else if (o.swimming) target[speed > .3 ? 'Swim_Fwd_Loop' : 'Swim_Idle_Loop'] = 1;
     else if (o.carAction) {
       const c=o.carAction,seat=this.a.Sitting_Idle_Loop?Math.max(0,Math.min(1,c.seat||0)):0;
@@ -763,10 +796,19 @@ export class ClipAnimator {
       target.Idle_Loop=Math.max(0,1-seat-crouch);
       if(this.a.Sitting_Idle_Loop)target.Sitting_Idle_Loop=seat;
       if(this.a.Crouch_Idle_Loop)target.Crouch_Idle_Loop=crouch;
-
+      if(Number.isFinite(c.workProgress)){
+        const p=Math.min(1,Math.max(0,c.workProgress));
+        this.sample('PickUp_Table',p,target,.72*Math.sin(Math.PI*p));
+      }else if(Number.isFinite(c.boardingProgress)){
+        const p=Math.min(1,Math.max(0,c.boardingProgress));
+        // Weight the real seat transition only during the authored bend.
+        // Keep the solved door hand and existing roof-safe seat offset.
+        const exit=c.boardingKind==='exit',u=exit?1-p:p;
+        this.sample(exit?'Sitting_Exit':'Sitting_Enter',Math.min(1,Math.max(0,((exit?p:u)-.23)/.58)),target,.30*Math.sin(Math.PI*u));
+      }
     }
     else if (o.driving) target.Driving_Loop = 1;
-    else if (o.sitting) target.Sitting_Idle_Loop = 1;
+    else if (o.sitting) target[o.talking&&this.a.Sitting_Talking_Loop?'Sitting_Talking_Loop':'Sitting_Idle_Loop'] = 1;
     else if (this.air > .12) target.Jump_Loop = 1;
     else if (o.aiming && speed < 1.2) target.Pistol_Aim_Neutral = 1;
     else if (o.talking && speed < .3 && this.a.Idle_Talking_Loop) target.Idle_Talking_Loop = 1;
@@ -804,10 +846,24 @@ export class ClipAnimator {
       this.phase=(this.phase+advance)%1;
       for (const n of ['Walk_Loop', 'Jog_Fwd_Loop', 'Sprint_Loop']) if (this.a[n]) { this.a[n].time = this.phase * this.a[n].getClip().duration; this.a[n].timeScale = 0; }
     } else for (const n of ['Walk_Loop', 'Jog_Fwd_Loop', 'Sprint_Loop']) if (this.a[n]) this.a[n].timeScale = 0;
-    // One-shots override the base layers while they run, fading in and out.
-    let shotW = 0;
-    if (this.shot) { this.shotT -= dt; const d = this.shot.getClip().duration; shotW = Math.min(1, Math.max(0, this.shotT / .15), (d - this.shotT + .001) / .08); if (this.shotT <= 0) { this.shot.stop(); this.shot = null; shotW = 0; } else this.shot.setEffectiveWeight(shotW); }
-    for (const name of Object.keys(this.a)) this.a[name].setEffectiveWeight(this.w[name] * (1 - shotW));
+    // A bounded crossfade, including an interrupted gesture, always sums
+    // to one. Advance to the requested wall-time phase explicitly.
+    let shotW=0,fadeW=0;
+    if(this.fadingShot){
+      const f=this.fadingShot;f.t+=dt;fadeW=f.weight*(1-Math.min(1,f.t/.12))**2;
+      if(fadeW<=1e-5){f.act.stop();this.fadingShot=null;fadeW=0;}else f.act.setEffectiveWeight(fadeW);
+    }
+    if(this.shot){
+      this.shotElapsed+=dt;this.shotT=Math.max(0,this.shotDuration-this.shotElapsed);
+      const q=shotEnvelope(this.shotElapsed,this.shotDuration);
+      if(q.done){this.shot.stop();this.shot=null;this.shotWeight=0;}
+      else{
+        this.shot.time=q.phase*this.shot.getClip().duration;
+        shotW=q.weight*(1-fadeW);this.shotWeight=shotW;this.shot.setEffectiveWeight(shotW);
+      }
+    }
+    const total=Object.values(this.w).reduce((sum,v)=>sum+Math.max(0,v),0)||1;
+    for(const name of Object.keys(this.a))this.a[name].setEffectiveWeight(Math.max(0,this.w[name])*(1-shotW-fadeW)/total);
     // Restore last frame's pre-layer transforms before the mixer. Bones not keyed by
     // a sparse clip otherwise accumulate tiny procedural rotations every frame.
     if(this.layerApplied)for(const [b,q] of this.layerBase)b.quaternion.copy(q);
@@ -842,7 +898,13 @@ export class ClipAnimator {
     // Small horizontal stance correction on the planted toe. Capture its
     // world contact while low, release on swing or a grade/position jump;
     // never pull the collider or force a planted foot across a kerb.
-    if(this.canAnchorFeet&&moving>.24&&moving<8.1){
+    let pivot=null;
+    if(this.canAnchorFeet&&moving<=.65){
+      const pivotFeet=this.legs.map(l=>{const p=(l.ball||l.ankle).getWorldPosition(A);return {x:p.x,z:p.z,h:ground(p.x,p.z)};});
+      pivot=this.pivot.update(dt,{feet:pivotFeet,speed:moving,turnRate:this.turnRate});
+    }else if(this.pivot.active||this.pivot.previous)this.pivot.reset();
+    if(pivot){this.footLocks.fill(null);this.legs.forEach((l,i)=>{const p=pivot[i];twoBone(l,p.lift,p.dx,p.dz);});}
+    else if(this.canAnchorFeet&&moving>.24&&moving<8.1){
       const toe=new THREE.Vector3();
       this.legs.forEach((l,i)=>{
         if(!l.ball){this.footLocks[i]=null;return;}
@@ -938,7 +1000,8 @@ export class ClipAnimator {
       // The library idle stands wide like a boxer; bring the feet in under the hips.
       for (const [k, th] of this.thighs.entries()) if (th) th.rotateOnAxis(new THREE.Vector3(0, 0, 1), (k ? -1 : 1) * (this.rig.nativeAnatomy?.12:.09) * idle);
       const br = Math.sin(this.breath * Math.PI * 2);
-      if (this.chest) this.chest.rotateX(-.018 * br * idle);
+      if (this.chest) {this.chest.rotateX(-.018 * br * idle);this.chest.rotateZ(.019*Math.sin(this.breath*Math.PI)*idle);}
+      if(spine)spine.rotateZ(-.011*Math.sin(this.breath*Math.PI)*idle);
       for (const [k, cl] of this.clav.entries()) if (cl) cl.rotateOnAxis(new THREE.Vector3(0, 0, 1), (k ? 1 : -1) * .012 * br * idle);
     }
     if (Math.abs(this.lookYaw) + Math.abs(this.lookPitch) + Math.abs(this.lean)+Math.abs(this.pitchLean) < 1e-3) return;
