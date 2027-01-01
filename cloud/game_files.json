@@ -141,6 +141,7 @@
   "/sidewalk.js": "sidewalk.js",
   "/signs3d.js": "signs3d.js",
   "/street_asset_core.mjs": "street_asset_core.mjs",
+  "/neighborhood_evidence.mjs": "neighborhood_evidence.mjs",
   "/street_fixture_style.mjs": "street_fixture_style.mjs",
   "/parking_layout.mjs": "parking_layout.mjs",
   "/street_detail.js": "street_detail.js",
