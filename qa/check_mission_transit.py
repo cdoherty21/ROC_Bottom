@@ -139,6 +139,9 @@ try:
   else:assert after['wallet']==before['wallet']
   if case!='m3-return': assert p.evaluate('roc3d.ow().requestMissionTravel()') is False
   wait('()=>{const r=roc3d,c=r.ow().car,t=document.getElementById("travel-fade");return !r.travel()&&Number(getComputedStyle(t).opacity)<.01&&Math.hypot(r.camera.position.x-c.x,-r.camera.position.z-c.y)<50}',30000);shot('mission-arrival')
+  if case=='m4-mario':
+   lawn=p.evaluate('''()=>{const r=roc3d,c=r.chunks.get('256:27:12'),cars=c?.group?.userData?.marioLawnCars||[];return {cars,solid:cars.map(o=>r.characterSolid(o.x,o.y,r.walkGround(o.x,o.y),{includeOccupied:true})),house:c?.colliders?.some(q=>q.f?.id==='msft-global-6083fb436a5d35d46cb1')}}''')
+   record('marioLawn',lawn);assert lawn['house'] and len(lawn['cars'])==2 and all(lawn['solid']),lawn
   # Current checkpoint/save remains valid and idempotent through normal save/reload.
   p.evaluate('roc3d.writeSave()');checkpoint=state();wallet=after['wallet'];p.reload(wait_until='commit');wait('window.roc3d?.renderer');p.evaluate('()=>{const r=roc3d.renderer;r.__qaDraw=r.render.bind(r);r.render=()=>{}}')
   p.wait_for_selector('#gs-start:not(.gs-hide)',timeout=240000);p.locator('#gs-play').click();p.locator(f'[data-mission="{checkpoint["index"]+1}"][data-state=current]').click()

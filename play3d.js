@@ -10,7 +10,7 @@ import {interiors} from '/interiors.js';
 import {GREG_DEPOT,depotCleared,gregDoorNear,buildGregDepot} from '/greg_depot.mjs';
 import {STORY_INTERIORS} from '/story_interior_core.mjs';
 import {createStoryInteriorRuntime} from '/story_interior_runtime.js';
-import {ACT_ONE_SITES} from '/story_act_one.mjs';
+import {ACT_ONE_SITES,MARIO_LAWN} from '/story_act_one.mjs';
 import {createSubway} from '/subway3d.js';
 import {createFictionalSewers} from '/sewer_scene.js';
 import {UtilityStreetscape} from '/utility3d.js';
@@ -2434,6 +2434,33 @@ function buildChunk(id, features, d, streets) {
     return !woodSources[k]&&q>=128+50&&q!==255;
   };
   buildGregDepot(THREE,{bounds:[x0,y0,x1,y1],ground:meshHeight,group,addSupport:support,disposables,colliders,roadMaterial:ROAD,snowify,low:LOW,makePlow:(paint,i)=>carModel('plow',paint,i,{low:LOW,parked:true,far:LOW}),makeYardMaterial:map=>{const m=new THREE.MeshStandardMaterial({map,color:0x8e8d87,roughness:.97});pave(m,'asphalt',LOW);snowify(m,.48);return m;}});
+  // Fictional front-lawn car display on the mapped Rossman Drive house site.
+  // No house remodeling, no road/sidewalk changes. Only vehicles with clear,
+  // gently graded wheel support and solid collision enter the owning chunk.
+  if(features.some(f=>f.id===MARIO_LAWN.footprint))for(const [i,p] of MARIO_LAWN.cars.entries()){
+    const {x,y,heading,model,paint}=p;
+    if(x<x0||y<y0||x>=x1||y>=y1)continue;
+    const o=carModel(model,paint,i,{low:LOW,parked:true,far:LOW}),dims=o.userData.dims,ring=hullRing(x,y,heading,dims,.06);
+    const cs=Math.cos(heading),sn=Math.sin(heading);
+    const samples=o.userData.wheels.map(w=>{const lx=w.position.x,lz=w.position.z;return {lx,lz,h:meshHeight(x+lz*cs-lx*sn,y+lz*sn+lx*cs)};});
+    const mean=(a,k)=>a.reduce((sum,v)=>sum+v[k],0)/a.length;
+    const sides=[samples.filter(w=>w.lx>0),samples.filter(w=>w.lx<0)];
+    const ends=[samples.filter(w=>w.lz>0),samples.filter(w=>w.lz<0)];
+    if(samples.length!==4||sides.some(a=>!a.length)||ends.some(a=>!a.length)||samples.some(v=>!Number.isFinite(v.h)))continue;
+    const h=mean(samples,'h'),sx=(mean(sides[0],'h')-mean(sides[1],'h'))/(mean(sides[0],'lx')-mean(sides[1],'lx')),sz=(mean(ends[0],'h')-mean(ends[1],'h'))/(mean(ends[0],'lz')-mean(ends[1],'lz'));
+    const spread=Math.max(...samples.map(v=>Math.abs(v.h-h-sx*v.lx-sz*v.lz)));
+    if(Math.hypot(sx,sz)>.18||spread>.13||colliders.some(c=>polygonHitsPrism(ring,h-.3,h+dims.height+.3,c)))continue;
+    const right=new THREE.Vector3(-sn,sx,-cs).normalize(),forward=new THREE.Vector3(cs,sz,-sn).normalize(),up=forward.clone().cross(right).normalize();
+    right.copy(up).cross(forward).normalize();
+    o.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(right,up,forward));
+    o.position.set(x,h,-y);o.name='mario-fictional-lawn-car-'+i;
+    o.updateMatrixWorld(true);
+    const contacts=o.userData.wheels.map(w=>{const v=new THREE.Vector3();w.getWorldPosition(v);v.y-=dims.wheelR;return v.y-meshHeight(v.x,-v.z);});
+    if(contacts.some(v=>!Number.isFinite(v)||Math.abs(v)>.18))continue;
+    group.add(o);
+    colliders.push({group:COLLISION_GROUPS.VEHICLE,id:o.name,rings:[ring],box:bbox(ring),base:h-.3,top:h+dims.height+.15,parked:true});
+    (group.userData.marioLawnCars??=[]).push({x,y,model,contacts});
+  }
   let vergePlan=[],vergeNatural=null,vergeGround=null,vergeRoad=null,supportIndex=null;
   if(terrain&&streets&&!field&&pavementSampler?.count){
     // Use the final actual support triangles, including curbs and garden walks.

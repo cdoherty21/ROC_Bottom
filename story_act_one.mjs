@@ -3,8 +3,12 @@
 // Legacy previews keep their original IDs/save key. New canonical state is separate.
 export const ACT_ONE_KEY='roc.story.act1.v1';
 const site=(road,walk,heading,street,label)=>({road,walk,heading,street,label,canonical:label,provisional:false});
-// Public mapped approaches in the retained release, not real home addresses,
-// businesses or alleged incident sites. The sets/scenes themselves are invented.
+// Public mapped approaches in the retained release. User-designated story locations
+// use existing public mapped geometry; the characters, lots, and events are fictional.
+// Rossman Drive: NYS geocoder 100 match, mapped house footprint contains the
+// address point; Census street geocoder independently confirms the approach.
+export const MARIO_LAWN=Object.freeze({footprint:"msft-global-6083fb436a5d35d46cb1",roadId:"osm-way-20131971",
+  cars:Object.freeze([{x:7028.8,y:3195.8,heading:-.047866,model:"sedanM",paint:0x234b6b},{x:7036.4,y:3195.8,heading:-.047866,model:"crossover",paint:0xb3b5b8}])});
 export const ACT_ONE_SITES=Object.freeze({
   a1Home:site([9743.66,-6073.38],[9742.6,-6067.98],.1933,'Crescent Road, Fairport','Fairport home (fictional scene)'),
   a1Depot:site([-57.98,2019.22],[-49.79,2015.49],1.1439,'North Street','Restaurant equipment depot (fictional gameplay)'),
@@ -12,7 +16,7 @@ export const ACT_ONE_SITES=Object.freeze({
   a1Pittsford:site([5866.73,-6973.98],[5858.9,-6969.54],-2.0872,'Pittsford village area','Pittsford cleanout (fictional set)'),
   a1Irondequoit:site([1769.57,4944.05],[1769.57,4955.05],.0002,'Irondequoit · Ridge Road area','Foreclosed estate (fictional set)'),
   a1Pete:site([1207.93,4948.30],[1210.10,4939.56],.2428,'Irondequoit · Ridge Road area','Pete’s meeting spot (fictional)'),
-  a1Mario:site([9230.19,2984.67],[9230.52,2993.66],-.0367,'Webster · Plank Road corridor','Mario’s dealership (fictional set)'),
+  a1Mario:site([7045.47,3181.513],[7040.8,3192.7],-.047866,'Rossman Drive, Webster','Mario’s front-lawn dealership (fictional set)'),
   a1RecoveryA:site([9148.69,2819.53],[9157.68,2819.21],-1.6065,'Webster area','Vehicle challenge A (fictional arena)'),
   a1RecoveryB:site([9171.30,3461.15],[9180.29,3460.90],-1.5992,'Webster area','Vehicle challenge B (fictional arena)'),
   a1Casino:site([-735.31,439.88],[-726.67,442.40],-1.2868,'Downtown · Parcel 5','Genesee Crown (fictional casino)')
