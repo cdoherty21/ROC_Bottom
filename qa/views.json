@@ -3150,6 +3150,150 @@
     720
    ],
    "quality": "low"
+  },
+  "ground-farm-air": {
+   "note": "Striped farm fields east of Fairport, from the air",
+   "x": 16768,
+   "y": -2050,
+   "h": 120,
+   "yaw": 0,
+   "pitch": -28,
+   "fov": 70,
+   "hour": 12,
+   "time": "day",
+   "weather": "sun",
+   "season": "summer",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "ground-farm-walk": {
+   "note": "Edge of a farm field, on foot",
+   "x": 16768,
+   "y": -1850,
+   "h": 1.7,
+   "yaw": 0,
+   "pitch": -4,
+   "fov": 75,
+   "hour": 12,
+   "time": "day",
+   "weather": "sun",
+   "season": "summer",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "ground-fields-south": {
+   "note": "Bare and green fields in the south, from the air",
+   "x": 3750,
+   "y": -10150,
+   "h": 120,
+   "yaw": 0,
+   "pitch": -28,
+   "fov": 70,
+   "hour": 12,
+   "time": "day",
+   "weather": "sun",
+   "season": "summer",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "ground-woods-air": {
+   "note": "Durand Eastman woods, from the air",
+   "x": 2050,
+   "y": 8200,
+   "h": 110,
+   "yaw": 0,
+   "pitch": -28,
+   "fov": 70,
+   "hour": 12,
+   "time": "day",
+   "weather": "sun",
+   "season": "summer",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "ground-woods-walk": {
+   "note": "Woods, on foot",
+   "x": 2050,
+   "y": 8400,
+   "h": 1.7,
+   "yaw": 0,
+   "pitch": -3,
+   "fov": 75,
+   "hour": 12,
+   "time": "day",
+   "weather": "sun",
+   "season": "summer",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "ground-suburb-air": {
+   "note": "A suburb by Irondequoit Bay, from the air",
+   "x": 7800,
+   "y": 5900,
+   "h": 110,
+   "yaw": 0,
+   "pitch": -30,
+   "fov": 70,
+   "hour": 12,
+   "time": "day",
+   "weather": "sun",
+   "season": "summer",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "ground-airport-air": {
+   "note": "The airport, from the air",
+   "x": -5845,
+   "y": -3650,
+   "h": 160,
+   "yaw": 0,
+   "pitch": -26,
+   "fov": 70,
+   "hour": 12,
+   "time": "day",
+   "weather": "sun",
+   "season": "summer",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "ground-fairport-air": {
+   "note": "Fairport village, from the air",
+   "x": 12400,
+   "y": -6400,
+   "h": 110,
+   "yaw": 0,
+   "pitch": -32,
+   "fov": 70,
+   "hour": 12,
+   "time": "day",
+   "weather": "sun",
+   "season": "summer",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
   }
  },
  "parcel-five-turf": {

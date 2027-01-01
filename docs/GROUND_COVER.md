@@ -19,3 +19,8 @@ Each picture holds three things: how far the ground is paved or bare (1 m), how 
 
 To refresh: run the action (empty box = whole map), then put the new commit of `ground-cover` into `cloud/ground-release.json`. A push to `ground-cover-run` reads only a small test area into `ground-cover-test`.
 Test pictures: `ground-lyell-air`, `ground-lyell-walk`, `ground-clinton-air`, `ground-clinton-walk`, `ground-hudson-air` in `qa/views.json`.
+
+Whole map read January 1, 2027: 9,441 squares, 63 MB, none missing (branch `ground-cover`, run time about 2.5 hours).
+
+- Ground hidden under crowns is filled in smoothly, real edges jump within a metre or two. The shader counts a smooth in-between value as paved only when nearly everything round it is. In leafy village centers (Fairport) it still shows too much pavement between houses. A better reader would take yards from the parcels.
+- Bare ground on farmland (crop map, or warm color) is brown soil, not asphalt.

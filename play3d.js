@@ -62,7 +62,7 @@ import {streetFixtureStyle,fixtureLampHeads} from '/street_fixture_style.mjs';
 import {treeTrunkRadius,inferredLandscapeTree,landscapeTreeGround} from '/vegetation_core.mjs';
 import {mergedPoints, observedAt, candidates as signalCandidates} from '/street_asset_core.mjs';
 import {regionalPoleCandidates, ordinaryRoadType} from '/regional_poles.mjs';
-import {groundCover,groundSquare} from '/groundcover3d.js';
+import {farmland,groundCover,groundSquare} from '/groundcover3d.js';
 import {applyMarketHardstand} from '/market_hardstand.mjs';
 import {registerTurf,tickGrass,setGrassScan,groundGrass} from '/foliage3d.js';
 import {addRoadVerges} from '/road_verge3d.js';
@@ -1246,11 +1246,11 @@ function buildChunk(id, features, d, streets) {
   const seen = !photo && d.ground, made = (m, kind) => { if (!seen) return m; const c = m.clone(); c.color = m.color; c.map = m.map; c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; c.userData = {...m.userData}; disposables.push(c); return groundCover(c, seen, kind); };
   // Weather and late textures change the shared material; its copies follow.
   const live = (mesh, m) => { if (mesh && mesh.material !== m) mesh.onBeforeRender = () => { const c = mesh.material; c.roughness = m.roughness; c.metalness = m.metalness; if (c.map !== m.map) { c.map = m.map; c.needsUpdate = true; } }; return mesh; };
-  if (seen) { disposables.push(seen.texture); if (surface !== GROUND_PLAIN) groundCover(surface, seen, 'lawn'); }
   // Capture native terrain sampling through a closure; no crop collision or
   // separate terrain interpolation. The same surface as the road/foliage uses.
   const cropTile=terrain&&d.data?.crops?registerCrops(group,x0,y0,d.data.crops,(x,y)=>meshHeight(x,y)):null;
   if(cropTile&&surface!==GROUND_PLAIN)cropGroundMaterial(surface,cropTile,disposables);
+  if (seen) { disposables.push(seen.texture); if (cropTile) disposables.push(seen.farm = farmland(cropTile.raw)); if (surface !== GROUND_PLAIN) groundCover(surface, seen, 'lawn'); }
   const uvOf = (x, y) => [(x - x0) / size, (y - y0) / size];
   // Ground
   if (terrain) {
@@ -2447,7 +2447,7 @@ function buildChunk(id, features, d, streets) {
     const vergeBuildingBins=spatialCells(regionPoleBlock||[],c=>c.box);
     const sourceBlocked=(x,y)=>depotCleared(x,y)||cellItems(vergeBuildingBins,x,y).some(c=>insideSurface(x,y,c.rs))||Water.waterAt(x,y)||Water.nearDeck(x,y,7)!==null||FLIGHT?.near(x,y,7)||(x>-855&&x<-716&&y>505&&y<615)||photorealCovers(x,y);
     vergeNatural=(x,y)=>{
-      if(x<=x0||x>=x1||y<=y0||y>=y1||seen&&seen.paved(x,y)>.45||!hAt(x,y)||vergeRoad(x,y)||sourceBlocked(x,y)||cellItems(hardBins,x-x0,y-y0).some(v=>insideSurface(x-x0,y-y0,v.rings)))return false;
+      if(x<=x0||x>=x1||y<=y0||y>=y1||seen&&seen.paved(x,y)>.93||!hAt(x,y)||vergeRoad(x,y)||sourceBlocked(x,y)||cellItems(hardBins,x-x0,y-y0).some(v=>insideSurface(x-x0,y-y0,v.rings)))return false;
       const i=landIndex(x,y);if(cropTile?.raw[i]||rawLand?.[i])return false;
       // Preserve detailed aerial terrain unless the source explicitly maps a lawn.
       // On procedural terrain, only existing unpaved verge bands are eligible.
@@ -2467,7 +2467,7 @@ function buildChunk(id, features, d, streets) {
     registerTurf(group,[x0,y0,x1,y1],localBoxes,(x,y)=>{
       const a=x-x0,b=y-y0;
       const m=masks.find(m=>a>m.box[0]+.09&&a<m.box[2]-.09&&b>m.box[1]+.09&&b<m.box[3]-.09&&insideSurface(a,b,m.rings));
-      if(!m||seen&&seen.paved(x,y)>.45||depotCleared(x,y)||Water.waterAt(x,y)||photorealCovers(x,y)||cellItems(blockCells,a,b).some(s=>insideSurface(a,b,s.rings))||cellItems(buildCells,x,y).some(c=>insideSurface(x,y,c.rings)))return null;
+      if(!m||seen&&seen.paved(x,y)>.93||depotCleared(x,y)||Water.waterAt(x,y)||photorealCovers(x,y)||cellItems(blockCells,a,b).some(s=>insideSurface(a,b,s.rings))||cellItems(buildCells,x,y).some(c=>insideSurface(x,y,c.rings)))return null;
       // Keep every blade's root on the same mapped terrain as the grass surface.
       return meshHeight(x,y)+m.lift;
     });
@@ -2484,7 +2484,7 @@ function buildChunk(id, features, d, streets) {
     // Reuse the existing globally capped nature pool in source-confirmed
     // woodland. No extra dense lawn blades, no per-tree draw or collider.
     if(woodSources&&woodSources.some((v,i)=>i%2&&v>=178&&v!==255))registerTurf(group,[x0,y0,x1,y1],[[x0,y0,x1,y1]],(x,y)=>{
-      if(seen&&seen.paved(x,y)>.6||depotCleared(x,y)||!mappedWoodAt(x,y)||Water.waterAt(x,y)||photorealCovers(x,y)||cellItems(blockCells,x-x0,y-y0).some(s=>insideSurface(x-x0,y-y0,s.rings))||cellItems(buildCells,x,y).some(c=>insideSurface(x,y,c.rings)))return null;
+      if(seen&&seen.paved(x,y)>.95||depotCleared(x,y)||!mappedWoodAt(x,y)||Water.waterAt(x,y)||photorealCovers(x,y)||cellItems(blockCells,x-x0,y-y0).some(s=>insideSurface(x-x0,y-y0,s.rings))||cellItems(buildCells,x,y).some(c=>insideSurface(x,y,c.rings)))return null;
       // Skip existing turf polygons so park lawns/accents don't duplicate.
       if(masks.some(m=>x-x0>=m.box[0]&&x-x0<=m.box[2]&&y-y0>=m.box[1]&&y-y0<=m.box[3]&&insideSurface(x-x0,y-y0,m.rings)))return null;
       return meshHeight(x,y)+.025;

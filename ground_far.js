@@ -16,6 +16,6 @@ export async function loadSeenFar() {
 export const SEEN = `uniform sampler2D rocSeen;uniform vec4 rocSeenBox;
   vec4 seenAt(vec2 p){if(rocSeenBox.z<1.)return vec4(0.,0.,1.,0.);vec2 u=(p-rocSeenBox.xy)/rocSeenBox.zw;if(min(u.x,u.y)<.001||max(u.x,u.y)>.999)return vec4(0.,0.,1.,0.);
     vec3 s=texture2D(rocSeen,u).rgb;float l=dot(s,vec3(.3,.45,.25));if(l<.02)return vec4(0.,0.,1.,0.);float warm=log((s.r+.02)/(s.b+.02)),green=s.g-max(s.r,s.b);
-    return vec4(smoothstep(.05,0.,green)*smoothstep(.34,.14,warm)*smoothstep(.22,.38,l),smoothstep(.16,.5,warm)*smoothstep(.09,.0,green),clamp(l/.37,.62,1.45),1.);}
+    return vec4(smoothstep(.05,0.,green)*smoothstep(.2,.09,warm)*smoothstep(.22,.38,l),smoothstep(.12,.3,warm)*smoothstep(.07,.0,green),clamp(l/.37,.62,1.45),1.);}
   // Grass and fields take the lightness and dryness of the photograph, bare ground its grey.
-  vec3 seenGround(vec3 g,vec4 q,float snow){g*=mix(1.,q.z,.7);g=mix(g,vec3(.185,.145,.072)*q.z,q.y*.6);return mix(g,vec3(.135,.13,.124)*mix(1.,q.z,.6),q.x*.82*(1.-snow*.8));}`;
+  vec3 seenGround(vec3 g,vec4 q,float snow){g*=mix(1.,q.z,.7);g=mix(g,vec3(.185,.145,.072)*q.z,q.y*.78);return mix(g,vec3(.135,.13,.124)*mix(1.,q.z,.6),q.x*.82*(1.-snow*.8));}`;
