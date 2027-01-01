@@ -5,7 +5,7 @@
 // a low rumble near the falls. Physics: swimming with buoyancy, drag and river current
 // (strong enough on falling water to carry you over High Falls), walkable bridge decks with
 // railings. Bridge looks keyed in world_water.BRIDGE_LOOKS are approximations from photos.
-import {spanProjection, reachableDeck, bridgeNormal, densifyBridge as densify, BridgeSpatialIndex, levelDeck, joinDecks, insideOtherDeck} from '/road_grade_core.mjs';
+import {spanProjection, reachableDeck, bridgeNormal, densifyBridge as densify, BridgeSpatialIndex, levelDeck, joinDecks, insideOtherDeck, railStops} from '/road_grade_core.mjs';
 import {bridgeVisualJoints} from '/highway_visual_core.mjs';
 import * as THREE from '/vendor/three.module.min.js';
 import {FX} from '/facade_fx.js';
@@ -283,7 +283,7 @@ export function buildBridges(hydro, chunkBox, deckMaterials) {
         continue; // no road paint, barriers or faux street-light fixtures inside an enclosed skyway
       }
 
-      const merged = sgn => b.kind === 'road' && [.15, .85].every(t => { const x = ax + (bx - ax) * t + nx * (half - .3) * sgn, y = ay + (by - ay) * t + ny * (half - .3) * sgn; return insideOtherDeck(spans.get(b.id), spanIndex.around(x, y), x, y, az + (bz - az) * t); });
+      const merged = sgn => (b.kind === 'road' || path) && [.15, .85].every(t => { const x = ax + (bx - ax) * t + nx * (half - .3) * sgn, y = ay + (by - ay) * t + ny * (half - .3) * sgn; return insideOtherDeck(spans.get(b.id), spanIndex.around(x, y), x, y, az + (bz - az) * t); });
       if (lanes > 1 && Math.floor((pts[i - 1][3] + .01) / 3) % 4 === 0) for (let k = 1; k < lanes; k++) {
         const o = -half + .8 + (w - 1.6) * k / lanes; lines.push([edge(pts[i-1],na,o+.06,.025),edge(pts[i-1],na,o-.06,.025),edge(pts[i],nb,o-.06,.025),edge(pts[i],nb,o+.06,.025)]);
       }
@@ -298,7 +298,9 @@ export function buildBridges(hydro, chunkBox, deckMaterials) {
         sides.push([c(ax, ay, az, sgn), c(bx, by, bz, sgn), c(bx, by, bz, sgn, -thick), c(ax, ay, az, sgn, -thick)]);
         const r = half - .08;
         const pa = [ax + nx * r * sgn, az, -(ay + ny * r * sgn)], pb = [bx + nx * r * sgn, bz, -(by + ny * r * sgn)];
+        const ox = (ax + bx) / 2 + nx * (half + .9) * sgn, oy = (ay + by) / 2 + ny * (half + .9) * sgn, out = railGround ? railGround(ox, oy) : null;
         if (merged(sgn)) { /* another deck carries on here: the road is one surface */ }
+        else if (out !== null && Math.abs(out - (az + bz) / 2) < .55) { /* level ground beside the deck: nothing to fall off */ }
         else if (look.bare) { /* a hand-made model brings its own railings (tools/photoreal/sites); walkers are still kept on the deck */ }
         else if (path || look.rail) {
           posts.add(pa, [pa[0], pa[1] + 1.12, pa[2]], .07);
@@ -432,15 +434,9 @@ const onSpan=spanProjection;
 export function deckAt(x,y,z){return reachableDeck(spanIndex.around(x,y),x,y,z,['road','path']);}
 export function roadDeckAt(x,y,z,sourceId=null){return reachableDeck(spanIndex.around(x,y),x,y,z,['road'],sourceId);}
 // Railings: a walker on a deck cannot step off its sides (a jump of ~1 m can clear them).
-export function railBlocks(x, y, nx, ny, z) {
-  for (const sp of spanIndex.around(x,y)) {
-    if(!['road','path'].includes(sp.kind))continue;
-    const a = onSpan(sp, x, y); if (!a || a.d > sp.half || Math.abs(z - a.z) > 1.0) continue;
-    const b = onSpan(sp, nx, ny);
-    if (b && !b.end && b.d > sp.half - .3 && b.d > a.d) return true;
-  }
-  return false;
-}
+let railGround = null; // the street or lawn height at a point, null over water (set by the game)
+export function setRailGround(f) { railGround = f; }
+export function railBlocks(x, y, nx, ny, z) { return railStops(spanIndex.around(x, y), x, y, nx, ny, z, railGround); }
 
 // ---------------------------------------------------------------------------
 // Spray at the foot of falls and splashes, as soft additive points.

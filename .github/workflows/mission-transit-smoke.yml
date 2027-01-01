@@ -11,11 +11,11 @@ jobs:
   actual:
     if: github.head_ref == 'dot/mission-transit'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        case: [m1-return, m2-home, m3-estate, m3-return, m4-mario, m5-casino, required, completed]
+        case: [m1-return, m2-home, m3-estate, m3-return, m4-mario, m5-casino, required, completed, full-campaign]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -39,7 +39,11 @@ jobs:
           git -C work/live fetch --depth=1 origin 1ad0b970115cb7ec81851caa1cb42af145af62d5
           git -C work/live checkout --detach 1ad0b970115cb7ec81851caa1cb42af145af62d5
           python qa/stage_published_runtime.py
+      - name: Fresh complete Act I regression (all five missions, normal drives)
+        if: matrix.case == 'full-campaign'
+        run: ROC_QA_EXPANDED=1 python qa/check_act_one_browser.py work/main-fixture qa-mission-transit
       - name: Actual story transit via game UI
+        if: matrix.case != 'full-campaign'
         run: python qa/check_mission_transit.py work/main-fixture qa-mission-transit ${{ matrix.case }}
       - uses: actions/upload-artifact@v4
         if: always()

@@ -4,16 +4,13 @@
 import * as THREE from '/vendor/three.module.min.js';
 import {NIGHT, SNOW, WET, snowify} from '/weather.js';
 import {conformTerrainTriangle} from '/road_grade_core.mjs';
-import {LIFT,RUNWAY_RENDER_MARGIN,RUNWAY_RENDER_END,HELIPAD_LIFT, createAirport, createTraffic, inRing, AIRLINES} from '/airport_core.mjs';
+import {LIFT,RUNWAY_RENDER_MARGIN,RUNWAY_RENDER_END,HELIPAD_LIFT, createAirport, createTraffic, PARKED, stepBaggageCart, inRing, AIRLINES} from '/airport_core.mjs';
 import {TYPES, restPitch} from '/flight_core.mjs';
 import {pavedReceiver,projectPavedPaint} from '/road_surface3d.js';
 import {buildAircraft, glowField, addLamps, orient,updateAircraftContact,clearAircraftContact} from '/aircraft3d.js';
 const V = (x, y, h) => new THREE.Vector3(x, h, -y), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), hyp = Math.hypot, mix = (a, b, t) => a + (b - a) * t;
 const WHITE = [1, .96, .86], AMBER = [1, .62, .15], GREEN = [.12, 1, .35], RED = [1, .08, .05], BLUE = [.12, .3, 1];
 
-// Aircraft that stand on the ramps and can be taken. Spots are free apron in the municipal and OSM data; who parks there is made up.
-const PARKED = [['skylark', 'club', -5622, -3834, 1.99, 'N172RB'], ['skylark', 'club', -5599, -3823, 1.99, 'N585GP'], ['comet', 'club', -5576, -3814, 1.99, 'N300RB'], ['warbird', 'club', -5548, -3808, 1.99, 'N51GV'], ['skylark', 'club', -5650, -3851, 1.99, 'N716RB'],
-  ['envoy', 'flour', -5312, -3640, 1.99, 'N14FC'], ['regent', 'flour', -5286, -3664, 1.99, 'N350FC'], ['freighter757', 'fredex', -6516, -2700, -.55, 'N757FX'], ['regent', 'genny', -6474, -2655, -.55, 'N90GC'], ['regent', 'genny', -6550, -2750, -.55, 'N91GC']];
 // Digits as strokes on a 3 x 6 grid, painted 18 m tall like the real numbers.
 const DIGIT = {0: [[0, 0, 1, 6], [2, 0, 3, 6], [0, 0, 3, 1], [0, 5, 3, 6]], 1: [[1, 0, 2, 6]], 2: [[0, 5, 3, 6], [2, 3, 3, 6], [0, 2.5, 3, 3.5], [0, 0, 1, 3], [0, 0, 3, 1]], 4: [[0, 2.6, 1, 6], [2, 0, 3, 6], [0, 2, 3, 3]], 5: [[0, 5, 3, 6], [0, 3, 1, 6], [0, 2.5, 3, 3.5], [2, 0, 3, 3], [0, 0, 3, 1]], 7: [[0, 5, 3, 6], [2, 0, 3, 6]], 8: [[0, 0, 1, 6], [2, 0, 3, 6], [0, 0, 3, 1], [0, 5, 3, 6], [0, 2.5, 3, 3.5]]};
 
@@ -33,7 +30,7 @@ export function createAirport3d({scene, data, low = false, hour = 12, seed = (Da
   const A = createAirport(data), root = new THREE.Group(), near = new THREE.Group(), G = A.ground; root.name = 'airport'; root.visible = false; root.add(near); scene.add(root);
   const ids = new Map(data.buildings.map(b => [b.id, b])), gr = data.ground, traffic = createTraffic(A, {seed, hour});
   for (let i = 0; i < 1200; i++) traffic.step(.5, hour); traffic.events.length = 0; // a busy field from the first moment
-  let cap = null, canopy = null; const holds = [], solids = [], rails = [], live = glowField(1400); root.add(live.object);
+  let cap = null, canopy = null; const holds = [], cartBodies = [], solids = [], rails = [], live = glowField(1400); root.add(live.object);
   const add = (g, m, to = root, o = {}) => { if (g.empty) return null; const q = new THREE.Mesh(g.build ? g.build() : g, m); q.receiveShadow = !low && o.receive !== false; q.castShadow = !low && !!o.cast; if (o.order) q.renderOrder = o.order; to.add(q); return q; };
   // Everything painted or paved lies on the same 32 m triangles as the drawn ground.
   const drape = (g, rings, lift, scale = 8, ang = 0, col = null) => { const R = rings.map(r => r.map(p => new THREE.Vector2(p[0], p[1]))), all = rings.flat(), ca = Math.cos(ang), sa = Math.sin(ang), uv = p => [(p[0] * ca + p[1] * sa) / scale, (-p[0] * sa + p[1] * ca) / scale], up = V(0, 0, 1); let faces; try { faces = THREE.ShapeUtils.triangulateShape(R[0], R.slice(1)); } catch { return; }
@@ -147,13 +144,35 @@ export function createAirport3d({scene, data, low = false, hour = 12, seed = (Da
   yield;
   // ---- Jet bridges and ramp vehicles ----
   const bridges = [], van = (g, x, y, a, l, w, h, col, cab = [.9, .9, .88]) => { const c = Math.cos(a), s = Math.sin(a); g.box(x, y, .55, l, w, h - .55, a, col); g.box(x + c * (l / 2 + .7), y + s * (l / 2 + .7), .5, 1.5, w * .96, 1.5, a, cab); g.box(x + c * (l / 2 + 1), y + s * (l / 2 + 1), 1.25, 1, w * .9, .7, a, [.1, .13, .16]); for (const u of [-l * .32, l * .5]) for (const v of [-1, 1]) g.wheel(x + c * u - s * v * w * .46, y + s * u + c * v * w * .46, .42, .3, a); };
+  const carts = new Geo(), frame = [.65, .7, .72], amber = [1, .53, .045];
+  carts.box(0, 0, .4, 11, .16, .16, 0, [.14, .16, .18]);
+  van(carts, 6, 0, 0, 1.6, 1.4, 1.2, [.95, .72, .1], [.95, .72, .1]);
+  carts.box(7.55, 0, 1.28, 1.22, 1.36, .61, 0, [.045, .09, .13]);
+  carts.box(7.35, 0, 2, .2, .2, .17, 0, amber);
+  for (const x of [1.6, -2, -5.6]) {
+    carts.box(x, 0, .5, 3, 1.6, 1.7, 0, frame);
+    carts.box(x, 0, .71, 2.76, 1.62, 1.34, 0, [.075, .15, .31]);
+    carts.box(x, 0, .66, .09, 1.64, 1.46, 0, frame);
+    for (const u of [-1, 1]) {
+      carts.box(x + u * 1.18, 0, .55, .42, 1.63, .1, 0, amber);
+      for (const v of [-1, 1]) carts.wheel(x + u, v * .7, .25, .2, 0, undefined, low ? 8 : 12);
+    }
+  }
+  const cartGeometry = carts.build();
   const tubeM = new THREE.MeshStandardMaterial({map: rib, color: 0xc7cbcc, roughness: .55, metalness: .2}), tube = new THREE.BoxGeometry(1, 2.7, 2.6).translate(.5, 0, 0);
   for (const s of A.stands) { if (s.kind !== 'gate') continue; const o = s.out, side = [o[1], -o[0]], g = new THREE.Group(), root2 = [s.wall[0] + side[0] * -9 + o[0] * 1.5, s.wall[1] + side[1] * -9 + o[1] * 1.5], z = G(...root2) + 4.2, arm = new THREE.Mesh(tube, tubeM), cab = new THREE.Mesh(new Geo().box(0, 0, -1.7, 3.4, 3.4, 3.4, 0, [.72, .74, .74]).build(), B.panel), legs = new THREE.Mesh(new Geo().box(0, 0, 0, .5, 3.4, .5, 0, [.2, .2, .2]).box(0, 1.2, 0, .35, .35, 3.4, 0, [.5, .5, .5]).box(0, -1.2, 0, .35, .35, 3.4, 0, [.5, .5, .5]).build(), B.panel); for (const m of [arm, cab, legs]) { m.castShadow = !low; g.add(m); } const knob = new THREE.Mesh(new Geo().box(root2[0], root2[1], G(...root2), 3.8, 3.8, 6, 0, [.66, .68, .68]).build(), B.panel); near.add(g, knob);
-    const gse = new Geo(); van(gse, 0, 0, 0, 6.6, 2.3, 2.9, [.92, .92, .9]); const car = new THREE.Mesh(gse.build(), B.panel), carts = new Geo(); van(carts, 6, 0, 0, 1.6, 1.4, 1.2, [.95, .72, .1], [.95, .72, .1]); for (let i = 0; i < 3; i++) { carts.box(1.6 - i * 3.6, 0, .5, 3, 1.6, 1.7, 0, i % 2 ? [.25, .33, .5] : [.32, .4, .56]); for (const u of [-1, 1]) for (const v of [-1, 1]) carts.wheel(1.6 - i * 3.6 + u, v * .7, .25, .2); } const cart = new THREE.Mesh(carts.build(), B.panel), tugG = new Geo(); tugG.box(0, 0, .35, 5.4, 2.5, .95, 0, [.93, .93, .9]); tugG.box(-1.2, .5, 1.3, 1.5, 1.3, .8, 0, [.12, .15, .18]); for (const u of [-1.7, 1.7]) for (const v of [-1.15, 1.15]) tugG.wheel(u, v, .5, .4); const tug = new THREE.Mesh(tugG.build(), B.panel); for (const m of [car, cart, tug]) { m.castShadow = !low; near.add(m); } bridges.push({s, side, o, root2, z, arm, cab, legs, car, cart, tug, k: 0}); }
+    const gse = new Geo(); van(gse, 0, 0, 0, 6.6, 2.3, 2.9, [.92, .92, .9]); const car = new THREE.Mesh(gse.build(), B.panel), cart = new THREE.Mesh(cartGeometry, B.panel), tugG = new Geo(); tugG.box(0, 0, .35, 5.4, 2.5, .95, 0, [.93, .93, .9]); tugG.box(-1.2, .5, 1.3, 1.5, 1.3, .8, 0, [.12, .15, .18]); for (const u of [-1.7, 1.7]) for (const v of [-1.15, 1.15]) tugG.wheel(u, v, .5, .4); const tug = new THREE.Mesh(tugG.build(), B.panel); for (const m of [car, cart, tug]) { m.castShadow = !low; near.add(m); } bridges.push({index: bridges.length, s, side, o, root2, z, arm, cab, legs, car, cart, tug, k: 0}); }
   const put = (m, x, y, a, dz = 0) => { m.position.copy(V(x, y, A.top(x, y) + dz)); m.rotation.y = a; };
-  function ramp(dt) { for (const b of bridges) { const p = traffic.standOf[b.s.id], here = p?.state === 'parked', T = p ? p.T : TYPES.narrow738; b.k = clamp(b.k + (here ? dt / 9 : -dt / 7), 0, 1); const e = b.k * b.k * (3 - 2 * b.k), wx = b.s.wall, nose = 8, door = nose + 4.6, hw = T.mass > 50000 ? 1.95 : 1.5, dock = [wx[0] + b.o[0] * door - b.side[0] * (hw + 1.4), wx[1] + b.o[1] * door - b.side[1] * (hw + 1.4)], rest = [wx[0] + b.o[0] * 9 - b.side[0] * 11, wx[1] + b.o[1] * 9 - b.side[1] * 11], c = [mix(rest[0], dock[0], e), mix(rest[1], dock[1], e)], g = G(...c), zc = g + mix(3.9, clamp(T.h + .55, 2.6, 4.9), e), dx = c[0] - b.root2[0], dy = c[1] - b.root2[1], L = hyp(dx, dy), a = Math.atan2(dy, dx); b.arm.position.copy(V(...b.root2, b.z)); b.arm.rotation.set(0, a, Math.atan2(zc - b.z, L), 'YXZ'); b.arm.scale.set(Math.max(1, L), 1, 1); b.cab.position.copy(V(...c, zc)); b.cab.rotation.y = Math.atan2(b.o[1], b.o[0]); b.legs.position.copy(V(mix(b.root2[0], c[0], .82), mix(b.root2[1], c[1], .82), A.top(mix(b.root2[0], c[0], .82), mix(b.root2[1], c[1], .82)))); b.legs.rotation.y = a; b.legs.scale.y = Math.max(.6, (mix(b.z, zc, .82) - g - 1.2) / 3.4);
-      const wait = [14, 9], f = [nose + T.len * .27, hw + 7.8], cf = [door + T.len * .2, hw + 3.6], sp = (u, v) => [wx[0] + b.o[0] * u + b.side[0] * v, wx[1] + b.o[1] * u + b.side[1] * v], out = Math.atan2(b.o[1], b.o[0]); put(b.car, ...sp(mix(wait[0], f[0], e), mix(18.5, f[1], e)), out + (1 - e) * .1); put(b.cart, ...sp(mix(4.5, cf[0], e), mix(15, cf[1], e)), out);
-      const pushing = p?.state === 'push', n = p && (pushing || here) ? [p.x + Math.cos(p.h) * (T.nose + 4.6), p.y + Math.sin(p.h) * (T.nose + 4.6)] : sp(6, 12); if (pushing || b.tug.userData.t > 0) { b.tug.userData.t = pushing ? 6 : b.tug.userData.t - dt; if (pushing) put(b.tug, ...n, p.h + Math.PI); } else put(b.tug, ...(here ? n : sp(6, 12)), here ? p.h + Math.PI : out); } }
+  function ramp(dt, blocker) { for (const b of bridges) { const p = traffic.standOf[b.s.id], here = p?.state === 'parked', T = p ? p.T : TYPES.narrow738; b.k = clamp(b.k + (here ? dt / 9 : -dt / 7), 0, 1); const e = b.k * b.k * (3 - 2 * b.k), wx = b.s.wall, nose = 8, door = nose + 4.6, hw = T.mass > 50000 ? 1.95 : 1.5, dock = [wx[0] + b.o[0] * door - b.side[0] * (hw + 1.4), wx[1] + b.o[1] * door - b.side[1] * (hw + 1.4)], rest = [wx[0] + b.o[0] * 9 - b.side[0] * 11, wx[1] + b.o[1] * 9 - b.side[1] * 11], c = [mix(rest[0], dock[0], e), mix(rest[1], dock[1], e)], g = G(...c), zc = g + mix(3.9, clamp(T.h + .55, 2.6, 4.9), e), dx = c[0] - b.root2[0], dy = c[1] - b.root2[1], L = hyp(dx, dy), a = Math.atan2(dy, dx); b.arm.position.copy(V(...b.root2, b.z)); b.arm.rotation.set(0, a, Math.atan2(zc - b.z, L), 'YXZ'); b.arm.scale.set(Math.max(1, L), 1, 1); b.cab.position.copy(V(...c, zc)); b.cab.rotation.y = Math.atan2(b.o[1], b.o[0]); b.legs.position.copy(V(mix(b.root2[0], c[0], .82), mix(b.root2[1], c[1], .82), A.top(mix(b.root2[0], c[0], .82), mix(b.root2[1], c[1], .82)))); b.legs.rotation.y = a; b.legs.scale.y = Math.max(.6, (mix(b.z, zc, .82) - g - 1.2) / 3.4);
+      const wait = [14, 9], f = [nose + T.len * .27, hw + 7.8], sp = (u, v) => [wx[0] + b.o[0] * u + b.side[0] * v, wx[1] + b.o[1] * u + b.side[1] * v], out = Math.atan2(b.o[1], b.o[0]); put(b.car, ...sp(mix(wait[0], f[0], e), mix(18.5, f[1], e)), out + (1 - e) * .1);
+      const pose = stepBaggageCart(b.s, b.pose, p, dt, A.top, blocker);
+      if (pose !== b.pose) {
+        b.pose = pose;
+        b.cart.position.set(pose.x, pose.base, -pose.y);
+        b.cart.rotation.y = pose.heading;
+        cartBodies[b.index] = pose.body;
+      }
+      const pushing = p?.state === 'push', n = p && (pushing || here) ? [p.x + Math.cos(p.h) * (T.nose + 4.6), p.y + Math.sin(p.h) * (T.nose + 4.6)] : sp(9, 12); if (pushing || b.tug.userData.t > 0) { b.tug.userData.t = pushing ? 6 : b.tug.userData.t - dt; if (pushing) put(b.tug, ...n, p.h + Math.PI); } else put(b.tug, ...(here ? n : sp(9, 12)), here ? p.h + Math.PI : out); } }
   // Windsocks near the touchdown zones.
   const sockT = canvas(128, 32, (g) => { for (let i = 0; i < 5; i++) { g.fillStyle = i % 2 ? '#f4f1ea' : '#e8641c'; g.fillRect(i * 26, 0, 26, 32); } }), socks = [['04', 330, -62], ['28', 420, 62], ['25', 170, 48]].map(([e, s, o]) => { const D = A.direction(e), p = [D.p[0] + D.dir[0] * s - D.dir[1] * o, D.p[1] + D.dir[1] * s + D.dir[0] * o]; sm.box(p[0], p[1], G(...p) - .2, .18, .18, 6.4, 0, [.85, .4, .1]); const m = new THREE.Mesh(new THREE.CylinderGeometry(.42, .2, 3.4, 10, 1, true).rotateZ(Math.PI / 2).translate(1.7, 0, 0).rotateY(0), new THREE.MeshStandardMaterial({map: sockT, side: THREE.DoubleSide, roughness: .8})); m.position.copy(V(...p, G(...p) + 6)); near.add(m); return m; });
   add(sm, smallM, near, {cast: false});
@@ -187,21 +206,21 @@ export function createAirport3d({scene, data, low = false, hour = 12, seed = (Da
       if (!ramped) { const run = p.engine > .1 && !(p.state === 'parked'); addLamps(live, o, {nav: true, beacon: run, strobe: air || ['lineup', 'takeoff', 'landed'].includes(p.state) && speed > 0 || p.state === 'lineup', land: air || p.state === 'takeoff' || p.state === 'landed' && speed > 16, taxi: p.state === 'taxi' && speed > .3}, t); } }
     for (const id of [...shown.keys()]) if (!alive.has(id)) drop(id);
   }
-  const api = {A, root, traffic, parked, solids, rails, ids, shown, get canopy() { return canopy; }, holds, get cap() { return cap; }, field: live, get still() { return S?.still; }, ready: () => advance(true), get built() { return !!S; }, get wind() { return traffic.wind; },
+  const api = {A, root, traffic, parked, cartBodies, solids, rails, ids, shown, get canopy() { return canopy; }, holds, get cap() { return cap; }, field: live, get still() { return S?.still; }, ready: () => advance(true), get built() { return !!S; }, get wind() { return traffic.wind; },
     // Ground cells belong to the field: their terrain comes from the airport survey grid.
     cell: (i, j) => i >= data.cells[0] && i <= data.cells[2] && j >= data.cells[1] && j <= data.cells[3],
     owns: id => ids.has(id),
     terrain(tr) { for (let j = 0; j < tr.n; j++) for (let i = 0; i < tr.n; i++) { const x = tr.x0 + i * tr.grid, y = tr.y0 + j * tr.grid; if (A.inside(x, y) || x === gr.x0 || y === gr.y0) tr.h[j * tr.n + i] = G(x, y); } },
     colliders(x0, y0, x1, y1) { advance(true); const out = []; for (const s of solids) { const c = s.ring[0]; if (s.b && ids.has(s.b.id) || c[0] < x0 || c[0] >= x1 || c[1] < y0 || c[1] >= y1) continue; out.push({ring: s.ring, base: s.base, top: s.top}); } for (const [a, b] of rails) { const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; if (m[0] < x0 || m[0] >= x1 || m[1] < y0 || m[1] >= y1) continue; const L = hyp(b[0] - a[0], b[1] - a[1]) || 1, n = [-(b[1] - a[1]) / L * .06, (b[0] - a[0]) / L * .06], z = Math.min(G(...a), G(...b)); out.push({ring: [[a[0] - n[0], a[1] - n[1]], [b[0] - n[0], b[1] - n[1]], [b[0] + n[0], b[1] + n[1]], [a[0] + n[0], a[1] + n[1]]], base: z - .3, top: z + 2.5}); } return out; },
-    solid(x, y, z) { for (const s of solids) if (z < s.top && z > s.base - 2 && inRing(x, y, s.ring)) return true; return false; },
+    solid(x, y, z) { for (const b of cartBodies) if (z >= b.base && z <= b.top && inRing(x, y, b.rings[0])) return true; for (const s of solids) if (z < s.top && z > s.base - 2 && inRing(x, y, s.ring)) return true; return false; },
     // Nearest aircraft you could climb into.
     nearest(x, y, reach = 6) { let best = null; for (const p of [...parked, ...traffic.planes]) { if (p.gone || !(p.state === 'ramp' || p.state === 'parked' || p.onGround && (p.v || 0) < 2)) continue; const dx = x - p.x, dy = y - p.y, u = dx * Math.cos(p.h) + dy * Math.sin(p.h), v = -dx * Math.sin(p.h) + dy * Math.cos(p.h), d = hyp(Math.max(0, Math.abs(u) - p.T.len * .46), Math.max(0, Math.abs(v) - 2)); if (d < reach && (!best || d < best.d)) best = {p, d}; } return best?.p || null; },
     take(p) { const pose = {type: p.type, airline: p.airline, reg: p.reg || p.tail, x: p.x, y: p.y, h: p.h}; if (p.state === 'ramp') p.gone = true; else traffic.remove(p); const o = shown.get(p.id) || model(p.type, p.airline, pose.reg); shown.delete(p.id); return {...pose, obj: o}; },
     leave(q) { parked.push({id: 'left' + parked.length, type: q.type, airline: q.airline, T: TYPES[q.type], x: q.x, y: q.y, h: q.h, reg: q.reg, state: 'ramp', gone: false}); },
-    tick(dt, cam, {x, y, hour, blockers = [], day = .22}) {
+    tick(dt, cam, {x, y, hour, blockers = [], rampBlocker, day = .22}) {
       t += dt; const d = hyp(cam.position.x + 6000, cam.position.z - 3400); if (d > 24000) { root.visible = false; return; } if (d < 5200 || cam.far > 5000 && d < 16000) advance(false);
       root.visible = true; near.visible = d < 4200; traffic.step(Math.min(dt, .1), hour, {blockers}); const N = NIGHT.value; live.uniforms.day.value = day * 1.2; live.begin(); planes(dt, cam); live.more && live.more(); if (!S) { live.end(); return; } const {still, nightly, poolM, poolMesh, wets, papi, flash, ramp, socks} = S; for (const m of nightly) m.emissiveIntensity = N * m.userData.night; poolM.opacity = N * .42; poolMesh.visible = N > .02; for (const m of wets) m.roughness = .94 - .5 * WET.value;
-      still.object.visible = N > .05 || d < 6000; still.uniforms.day.value = day * .3; if (near.visible) ramp(dt);
+      still.object.visible = N > .05 || d < 6000; still.uniforms.day.value = day * .3; if (near.visible) ramp(dt, rampBlocker);
       // PAPI: red when you are below that box's angle, white above it.
       for (const q of papi) { const g = G(...q.p), dx = cam.position.x - q.a[0], dy = -cam.position.z - q.a[1], back = -(dx * q.D[0] + dy * q.D[1]); if (back < 30) continue; const ang = Math.atan2(cam.position.y - g - 1, back) * 57.3, lim = 3.5 - q.i * .33, w = clamp((ang - lim) * 12 + .5, 0, 1); live.add(q.p[0], g + .7, -q.p[1], [1, mix(.05, .97, w), mix(.03, .9, w)], 1.7, 3.2, [-q.D[0], .06, q.D[1]], .3); }
       for (const f of flash) { if (f.wig != null) { const k = ((t * .8 + f.wig * .5) % 1) < .5 ? 1.5 : .05; live.add(f.p[0], G(...f.p) + f.z, -f.p[1], AMBER, .7, k); } else { const q = (t * f.rate + 1 - f.phase * 2) % 1; if (q < .09) live.add(f.p[0], G(...f.p) + f.z, -f.p[1], [1, .97, 1], 3.2, 3, f.d, .2); } }

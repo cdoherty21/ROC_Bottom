@@ -3,8 +3,34 @@
 // Here: the ground height the aircraft roll on, taxi routes along the real taxiway centre lines, and the traffic:
 // approach, landing, taxi, gate, pushback, take-off, circuits. The timetable is invented; the runways and routes are real.
 import {TYPES, stallSpeed, G} from './flight_core.mjs';
+import {vehiclePrism} from './collision_core.mjs';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), mix = (a, b, t) => a + (b - a) * t, hyp = Math.hypot, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const ease = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+// Aircraft that stand on the ramps and can be taken. Spots are free apron in the municipal and OSM data; who parks there is made up.
+export const PARKED = [['skylark', 'club', -5625, -3828, 1.99, 'N172RB'], ['skylark', 'club', -5602, -3816, 1.99, 'N585GP'], ['comet', 'club', -5576, -3814, 1.99, 'N300RB'], ['warbird', 'club', -5548, -3808, 1.99, 'N51GV'], ['skylark', 'club', -5650, -3851, 1.99, 'N716RB'],
+  ['envoy', 'flour', -5312, -3640, 1.99, 'N14FC'], ['regent', 'flour', -5286, -3664, 1.99, 'N350FC'], ['freighter757', 'fredex', -6504, -2707, -.55, 'N757FX'], ['regent', 'genny', -6474, -2655, -.55, 'N90GC'], ['regent', 'genny', -6550, -2750, -.55, 'N91GC']];
+
+// One continuous chassis covers the tractor, drawbars and three bins (-7.1 to +8.25 m).
+const cartDims = {len: 15.35, width: 1.6, height: 2.2};
+export function stepBaggageCart(stand, previous, aircraft, dt, top, blocker) {
+  const target = aircraft?.state === 'parked' ? 12.6 + aircraft.T.len * .2 : 9;
+  const start = previous?.distance ?? 9, step = 1.6 * clamp(dt, 0, .1);
+  const distance = start + clamp(target - start, -step, step);
+  if (previous && distance === start) return previous;
+  const [c, s] = stand.out, x = stand.wall[0] + c * distance + s * 5.5, y = stand.wall[1] + s * distance - c * 5.5;
+  const base = top(x, y);
+  if (previous && blocker && blocker.z < base + cartDims.height + blocker.radius && blocker.z > base - 2) {
+    const dx = blocker.x - x, dy = blocker.y - y, u = dx * c + dy * s - .575;
+    if (u * (distance - start) >= 0 && Math.abs(u) < cartDims.len / 2 + blocker.radius &&
+        Math.abs(dy * c - dx * s) < cartDims.width / 2 + blocker.radius) return previous;
+  }
+  const heading = Math.atan2(s, c);
+  const pose = {x: x + .575 * c, y: y + .575 * s, heading, dims: cartDims, id: 'baggage-' + stand.id};
+  const body = vehiclePrism(pose, cartDims, base);
+  body.physicsPose = pose;
+  return {x, y, base, heading, distance, body};
+}
+
 export function rng(seed) { let s = seed >>> 0 || 1; return () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 export function inRing(x, y, r) { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if (r[i][1] > y !== r[j][1] > y && x < (r[j][0] - r[i][0]) * (y - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; return c; }
 

@@ -105,31 +105,52 @@ function archetype(seed, kind) {
   for (let k = 0; k < 5; k++) twig(axis(.80 + k * .035), V3(Math.cos(k * 2.4), .9, Math.sin(k * 2.4)).normalize(), .06, .003);
   // Crown centre for the shading normals.
   const centre = V3(); let top = 0; for (const s of sprays) { centre.add(s.p); top = Math.max(top, s.p.y); } centre.divideScalar(sprays.length); const span = V3(); for (const s of sprays) { const d = s.p.clone().sub(centre); span.set(Math.max(span.x, Math.abs(d.x)), Math.max(span.y, Math.abs(d.y)), Math.max(span.z, Math.abs(d.z))); }
-  const shadeGeo = (P, UVs, I, varied=false) => {
+  const shadeGeo = (P, UVs, I, tones, varied=false) => {
     const n = P.length, nor = new Float32Array(n * 3), col = new Float32Array(n * 3), pos = new Float32Array(n * 3);
     P.forEach((p, i) => { const d = V3((p.x - centre.x) / span.x, (p.y - centre.y) / span.y, (p.z - centre.z) / span.z), L = d.length() || 1; pos.set([p.x, p.y, p.z], i * 3); nor.set(V3(d.x / L, d.y / L * .85 + .3, d.z / L).normalize().toArray(), i * 3); const s = Math.min(1.08, .33 + Math.min(1, L) * .60 + d.y * .19); const v=varied?.035*Math.sin(p.x*173+p.y*221+p.z*113+seed):0;col.set([s*(1+v),s*(1+v*.4),s*(1-v*.6)],i*3); });
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(UVs.flat()), 2)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('rocEvergreen',new THREE.Float32BufferAttribute(new Float32Array(n).fill(hb.evergreen?1:0),1)); g.setAttribute('rocBloom',new THREE.Float32BufferAttribute(new Float32Array(n).fill(hb.bloom?1:0),1));g.setIndex(I); return g;
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(UVs.flat()), 2)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    // One stable seasonal sample per spray. Pack all three channels into
+    // fewer bytes than the previous two float flags.
+    const season = new Uint8Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      season[i*3] = hb.evergreen ? 255 : 0;
+      season[i*3+1] = hb.bloom ? 255 : 0;
+      season[i*3+2] = tones[i];
+    }
+    g.setAttribute('rocSeason', new THREE.BufferAttribute(season, 3, true));
+    g.setIndex(I); return g;
   };
   // Near: each spray is a card folded along its twig and drooping at the tip. Left half of the leaf atlas.
-  const P = [], U = [], I = [];let sprayIndex=0;
-  for (const {p, dir, size} of sprays) {
+  const P = [], U = [], I = [], tones = [];let sprayIndex=0;
+  const palette = rng(seed * 4099);
+  for (const spray of sprays) spray.tone = Math.floor(palette() * 256);
+  for (const {p, dir, size, tone} of sprays) {
     const s = V3().crossVectors(dir, V3(J(1.6), 1, J(1.6))).normalize(), up = V3().crossVectors(s, dir).normalize(), w = size * (hb.airy?.43:hb.evergreen?.40:.52), b = P.length, fold = size * .16;
-    for (let j = 0; j <= 2; j++) for (let i = -1; i <= 1; i++) { const f = j / 2; P.push(p.clone().addScaledVector(dir, size * (f - .12)).addScaledVector(s, w * i).addScaledVector(up, (i ? fold : 0)).add(V3(0, -size * .22 * f * f, 0))); U.push([(i + 1) / 4 + .002, (hb.evergreen?0:.5)+.003+f*.494]); }
+    for (let j = 0; j <= 2; j++) for (let i = -1; i <= 1; i++) { const f = j / 2; P.push(p.clone().addScaledVector(dir, size * (f - .12)).addScaledVector(s, w * i).addScaledVector(up, (i ? fold : 0)).add(V3(0, -size * .22 * f * f, 0))); U.push([.25 + i * .248, (hb.evergreen?0:.5)+.003+f*.494]); }
     for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { const k = b + j * 3 + i; I.push(k, k + 1, k + 4, k, k + 4, k + 3); }
     // A smaller off-axis spray on every fifth twig disrupts the obvious
     // single-card silhouettes without increasing the far/distant meshes.
     if(!hb.evergreen&&sprayIndex++%5===0){const n=P.length,a=dir.clone().addScaledVector(s,.65).normalize(),side=V3().crossVectors(a,up).normalize();
       for(const [u,v] of [[-1,0],[1,0],[1,1],[-1,1]]){P.push(p.clone().addScaledVector(dir,size*.18).addScaledVector(a,v*size*.57).addScaledVector(side,u*size*.29).addScaledVector(up,.015+v*size*.10));U.push([.002+(u+1)*.249,.503+v*.494]);}I.push(n,n+1,n+2,n,n+2,n+3);}
+    while (tones.length < P.length) tones.push(tone);
   }
   // Far: groups of sprays drawn as one clump. Right half of the atlas. The distant version has fewer, larger clumps covering about the same area.
   const clumps = (every, grow) => {
-    const Pf = [], Uf = [], If = [], picks = sprays.filter((_, i) => i % every === 0);
-    for (const {p, size} of picks) { const s = V3(J(2), J(.7), J(2)).normalize(), up = V3().crossVectors(s, V3(J(1), J(.5), J(1)).normalize()).normalize(), w = grow * size * (hb.airy?1.01:hb.evergreen?1.05:1.17), b = Pf.length; for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { Pf.push(p.clone().addScaledVector(s, w * i).addScaledVector(up, w * j)); Uf.push([.75 + i * .247, (hb.evergreen?.25:.75)+j*.247]); } If.push(b, b + 1, b + 2, b, b + 2, b + 3); }
-    return shadeGeo(Pf, Uf, If);
+    const Pf = [], Uf = [], If = [], Tf = [], picks = sprays.filter((_, i) => i % every === 0);
+    for (const {p, size, tone} of picks) { Tf.push(tone,tone,tone,tone); const s = V3(J(2), J(.7), J(2)).normalize(), up = V3().crossVectors(s, V3(J(1), J(.5), J(1)).normalize()).normalize(), w = grow * size * (hb.airy?1.01:hb.evergreen?1.05:1.17), b = Pf.length; for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { Pf.push(p.clone().addScaledVector(s, w * i).addScaledVector(up, w * j)); Uf.push([.75 + i * .247, (hb.evergreen?.25:.75)+j*.247]); } If.push(b, b + 1, b + 2, b, b + 2, b + 3); }
+    return shadeGeo(Pf, Uf, If, Tf);
   };
-  const out = {near: {wood: mergeGeometries(near.slice(nearStemCount)), stem:mergeGeometries(near.slice(0,nearStemCount)), leaves: shadeGeo(P, U, I,true)}, far: {wood: mergeGeometries(far), leaves: clumps(5, 1)}, dist: {wood: mergeGeometries([limb(axis(0), axis(hb.trunk), rad(0) * 1.2, rad(hb.trunk), 3), limb(axis(hb.trunk), axis(.8), rad(hb.trunk), rad(.8), 3)]), leaves: clumps(30, 1.75)}};
+  const out = {near: {wood: mergeGeometries(near.slice(nearStemCount)), stem:mergeGeometries(near.slice(0,nearStemCount)), leaves: shadeGeo(P, U, I, tones, true)}, far: {wood: mergeGeometries(far), leaves: clumps(5, 1)}, dist: {wood: mergeGeometries([limb(axis(0), axis(hb.trunk), rad(0) * 1.2, rad(hb.trunk), 3), limb(axis(hb.trunk), axis(.8), rad(hb.trunk), rad(.8), 3)]), leaves: clumps(30, 1.75)}};
   let R = 0; for (const s of sprays) R = Math.max(R, Math.hypot(s.p.x, s.p.z)); const H = top + .05;
   for (const v of [out.near, out.far, out.dist]) for (const g of [v.wood, v.stem, v.leaves].filter(Boolean)) g.scale(1 / H, 1 / H, 1 / H);
+  // Bound the maximum local displacement in weather.js before applying
+  // each instance's rotation and scale. Include wind in all LOD tests.
+  for (const {leaves} of [out.near, out.far, out.dist]) {
+    leaves.computeBoundingBox(); leaves.computeBoundingSphere();
+    const gust = 1.33 * Math.hypot(.006, .004) * leaves.boundingBox.max.y ** 2;
+    leaves.boundingBox.expandByScalar(gust);
+    leaves.boundingSphere.radius += gust;
+  }
   return {...out, ratio: (R + .03) / H, normalizer:H};
 }
 
@@ -192,7 +213,7 @@ export function plantTrees(trees, group, {groundAt, woodMat, leafMat, seed = 1, 
     })};
     for (const lod of ['far', 'dist']) {
       const g = arch[k][lod], wood = new THREE.InstancedMesh(g.wood, woodMat, list.length), leaves = new THREE.InstancedMesh(g.leaves, leafMat, list.length); leaves.setColorAt(0, new THREE.Color(1, 1, 1)); wood.setColorAt(0,new THREE.Color(1,1,1));
-      B.trees.forEach((t, i) => { wood.setMatrixAt(i, t.matrix); leaves.setMatrixAt(i, t.matrix); }); wood.castShadow = leaves.castShadow = shadows; leaves.receiveShadow = true; wood.computeBoundingSphere(); leaves.computeBoundingSphere(); group.add(wood, leaves); B[lod] = {wood, leaves};
+      wood.castShadow = leaves.castShadow = shadows; leaves.receiveShadow = true; group.add(wood, leaves); B[lod] = {wood, leaves};
     }
     deal(B); rec.buckets.push(B);
   });
@@ -203,23 +224,76 @@ function deal(B, winter = false) {
   for (const [lod, level] of [['far', 1], ['dist', 0]]) {
     const {wood, leaves} = B[lod]; let n = 0;
     for (const t of B.trees) if (t.level === level) { wood.setMatrixAt(n, t.matrix); wood.setColorAt(n,tint.setRGB(...t.bark)); leaves.setMatrixAt(n, t.matrix); leaves.setColorAt(n, tint.setRGB(...t.color)); n++; }
-    wood.count = leaves.count = n; wood.visible = n > 0; leaves.visible = n > 0 && (!winter || B.k === 4); wood.instanceMatrix.needsUpdate = wood.instanceColor.needsUpdate = leaves.instanceMatrix.needsUpdate = leaves.instanceColor.needsUpdate = true;
+    wood.count = leaves.count = n;
+    // The active subset changes with LOD and when a tree falls.
+    if (n) { wood.computeBoundingSphere(); leaves.computeBoundingSphere(); }
+    wood.visible = n > 0; leaves.visible = n > 0 && (!winter || B.k === 4); wood.instanceMatrix.needsUpdate = wood.instanceColor.needsUpdate = leaves.instanceMatrix.needsUpdate = leaves.instanceColor.needsUpdate = true;
   }
 }
 
-// Called every frame; it only works when the camera has moved or a map square has arrived.
-let pool = null, lastAt = V3(1e9, 0, 0), lastTime = 0, lastWinter = null;
+// Choose detail by distance on the normal streaming cadence. On Low (no
+// shadow or mirror passes), also check the selected trees on every turn.
+// Keep the full selection for other cameras and for offscreen shadow casters.
+let pool = null, lastAt = V3(1e9, 0, 0), lastTime = -Infinity, lastWinter = null;
+let selected = [];
+const frustum = new THREE.Frustum(), projection = new THREE.Matrix4();
+const partBox = new THREE.Box3();
+function nearBounds(t, geometry) {
+  const box = t.bounds ||= new THREE.Box3();
+  box.makeEmpty();
+  for (const part of ['wood', 'stem', 'leaves']) {
+    const g = geometry[part];
+    if (!g.boundingBox) g.computeBoundingBox();
+    box.union(partBox.copy(g.boundingBox).applyMatrix4(part === 'stem' ? t.stem : t.matrix));
+  }
+  return box.expandByScalar(.01);
+}
+
+function showNear(camera, cull, refresh) {
+  if (!pool) return;
+  if (cull) {
+    camera.updateWorldMatrix(true, false);
+    frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+  }
+  for (const t of selected) {
+    const visible = !cull || frustum.intersectsBox(t.bounds);
+    if (visible !== t.inView) { t.inView = visible; pool[t.k].dirty = true; }
+  }
+  for (let k = 0; k < pool.length; k++) {
+    const batch = pool[k];
+    if (!refresh && !batch.dirty) continue;
+    batch.dirty = false;
+    const {w, stem, l} = batch;
+    let n = 0;
+    for (const t of selected) if (t.k === k && t.inView) {
+      w.setMatrixAt(n, t.matrix); stem.setMatrixAt(n, t.stem); l.setMatrixAt(n, t.matrix);
+      w.setColorAt(n, tint.setRGB(...t.bark)); stem.setColorAt(n, tint);
+      l.setColorAt(n, tint.setRGB(...t.color)); n++;
+    }
+    for (const mesh of [w, stem, l]) {
+      mesh.count = n;
+      mesh.visible = n > 0 && (mesh !== l || !lastWinter || k === 4);
+      if (n) mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true;
+    }
+  }
+}
+
 export function tickTrees(scene, camera, {woodMat, leafMat, low = false, shadows = true,winter=false}) {
-  const now = performance.now(); if (now - lastTime < 350) return; lastTime = now;
+  const cull = low && !shadows;
+  const now = performance.now();
+  if (now - lastTime < 350) return showNear(camera, cull, false);
+  lastTime = now;
   const cap = nearTreeBudget(low), range = low ? 42 : 70, mid = low ? 85 : 150, c = camera.position, arch = treeArchetypes();
   if (!pool) { pool = arch.map(a => { const g = new THREE.Group(), w = new THREE.InstancedMesh(a.near.wood, woodMat, cap), stem=new THREE.InstancedMesh(a.near.stem,woodMat,cap), l = new THREE.InstancedMesh(a.near.leaves, leafMat, cap); w.count = stem.count = l.count = 0; w.frustumCulled = stem.frustumCulled = l.frustumCulled = false; w.castShadow = stem.castShadow = l.castShadow = shadows; l.receiveShadow = true; l.setColorAt(0, new THREE.Color(1, 1, 1)); w.setColorAt(0,new THREE.Color(1,1,1));stem.setColorAt(0,new THREE.Color(1,1,1)); g.add(w, stem, l); stem.name='Inventory DBH stems'; g.name = 'near trees'; scene.add(g); return {w, stem, l}; }); }
-  let fresh = false; for (const rec of planted) { if (!rec.group.parent) { if (rec.live) planted.delete(rec); continue; } if (!rec.live) { rec.live = true; fresh = true; } }
-  if (!fresh && winter === lastWinter && c.distanceTo(lastAt) < 2.5) return;
+  let fresh = false; for (const rec of planted) { if (!rec.group.parent) { if (rec.live) { planted.delete(rec); fresh = true; } continue; } if (!rec.live) { rec.live = true; fresh = true; } }
+  if (!fresh && winter === lastWinter && c.distanceTo(lastAt) < 2.5) return showNear(camera, cull, false);
   const near = [], turned = winter !== lastWinter; lastWinter = winter; lastAt.copy(c);
   for (const rec of planted) if (rec.live) for (const B of rec.buckets) for (const t of B.trees) { t.d = Math.hypot(t.x - c.x, t.z - c.z); if (t.d < range) near.push(t); }
   near.sort((a, b) => a.d - b.d); near.length = Math.min(near.length, cap); const next = new Set(near);
   for (const rec of planted) if (rec.live) for (const B of rec.buckets) { let moved = turned; for (const t of B.trees) { const l = next.has(t) ? 2 : t.d < mid + (t.level ? 8 : -8) ? 1 : 0; if (l !== t.level) { t.level = l; moved = true; } } if (moved) deal(B, winter); }
-  pool.forEach(({w, stem, l}, k) => { let n = 0; for (const t of near) if (t.k === k) { w.setMatrixAt(n, t.matrix); stem.setMatrixAt(n,t.stem); w.setColorAt(n,tint.setRGB(...t.bark));stem.setColorAt(n,tint.setRGB(...t.bark)); l.setMatrixAt(n, t.matrix); l.setColorAt(n, tint.setRGB(...t.color)); n++; } w.count = stem.count = l.count = n; w.visible=stem.visible=n>0;l.visible=n>0&&(!winter||k===4); w.instanceMatrix.needsUpdate = w.instanceColor.needsUpdate = stem.instanceMatrix.needsUpdate = stem.instanceColor.needsUpdate = l.instanceMatrix.needsUpdate = l.instanceColor.needsUpdate = true; });
+  selected = near;
+  if (cull) for (const t of selected) nearBounds(t, arch[t.k].near);
+  showNear(camera, cull, true);
 }
 
 // Leaf atlas, 1024 x 1024: left = twig, right = clump; top = broadleaf, bottom = needles.

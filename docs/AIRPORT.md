@@ -4,7 +4,8 @@ Built December 30, 2026. The Frederick Douglass Greater Rochester International 
 
 ## Play
 - Pause menu, **Rochester airport**, puts you on the general aviation ramp. Walk up to a parked aircraft and press **E**.
-- **W/S** power, **down/up** nose up/down, **A/D** bank (steer on the ground), **left/right** rudder, hold the right mouse button to fly with the mouse, **Space** brake, **F** flaps, **G** gear, **V** cockpit view, **L** lights, **T** flight help, **E** get out or jump with a parachute.
+- On the ground, hold **R** to reverse. **S** or touch **Back** brakes first and starts pushback if held at a stop. **Space** stops without reversing.
+- **W/S** power in flight, **down/up** nose up/down, **A/D** bank (steer on the ground), **left/right** rudder, hold the right mouse button to fly with the mouse, **Space** brake, **F** flaps, **G** gear, **V** cockpit view, **L** lights, **T** flight help, **E** get out or jump with a parachute.
 - Flight help levels the wings when you let go and eases the pull just before a stall. With it off, nothing stops a stall.
 - Gamepad and touch buttons exist. Neither has been tried on real hardware.
 

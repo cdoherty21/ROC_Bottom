@@ -1,0 +1,149 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2027-01-01",
+  "use": "Company headquarters and offices",
+  "address": "343 State Street",
+  "built": "1914, heightened in 1935",
+  "about": "Headquarters of the Eastman Kodak Company since 1914. Three floors, the metal roof and the spire were added in the 1930s; the front was restored from 2008 to 2010.",
+  "tenants": [
+   {
+    "name": "Eastman Kodak Company",
+    "kind": "Headquarters",
+    "where": "tower",
+    "status": "open"
+   }
+  ],
+  "evidence": "Tower, entrance wing and State Street building from photographs. The west block and the north and west walls are estimates.",
+  "sources": [
+   "https://en.wikipedia.org/wiki/Kodak_Tower",
+   "https://ericwhitlock.com/properties/343-state-street-rochester-ny-14650-us",
+   "https://www.wxxinews.org/arts-life/2016-05-06/rits-next-big-shot-to-focus-on-the-kodak-tower"
+  ],
+  "signs": {
+   "kodak": {
+    "text": "K  O  D  A  K",
+    "style": "letters",
+    "fg": "#f0dc78",
+    "bg": "",
+    "font": "sans",
+    "lit": 1.5,
+    "neon": "red"
+   }
+  }
+ },
+ "photos": [
+  {
+   "url": "https://ericwhitlock.com/properties/343-state-street-rochester-ny-14650-us",
+   "credit": "Eric Whitlock listing (looked at only)",
+   "shows": "Three drone photographs: State Street, east corner, south side"
+  },
+  {
+   "url": "https://www.wxxinews.org/arts-life/2016-05-06/rits-next-big-shot-to-focus-on-the-kodak-tower",
+   "credit": "WXXI News (looked at only)",
+   "shows": "South corner"
+  },
+  {
+   "url": "https://accidentallywesanderson.com/places/kodak-tower/",
+   "credit": "Accidentally Wes Anderson (looked at only)",
+   "shows": "Roof, loggia and lantern straight on"
+  },
+  {
+   "credit": "Sent by the owner of this game, December 31, 2026 (looked at only)",
+   "shows": "Lit letters at dusk"
+  }
+ ],
+ "evidence": "Six photographs, OSM outline, LiDAR heights, State aerial, published height.",
+ "views": {
+  "kodak-street": {
+   "note": "State Street, east corner",
+   "x": -1842,
+   "y": 905,
+   "h": 2.4,
+   "yaw": 68,
+   "pitch": 24,
+   "fov": 82,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "kodak-south": {
+   "note": "From the south, as in the drone photograph",
+   "x": -1862,
+   "y": 800,
+   "h": 58,
+   "yaw": 36,
+   "pitch": 0,
+   "fov": 64,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "kodak-east": {
+   "note": "From above State Street",
+   "x": -1800,
+   "y": 985,
+   "h": 62,
+   "yaw": 102,
+   "pitch": -10,
+   "fov": 72,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "kodak-crown": {
+   "note": "Roof, loggia and lantern",
+   "x": -1868,
+   "y": 862,
+   "h": 86,
+   "yaw": 42,
+   "pitch": 6,
+   "fov": 52,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "kodak-wing": {
+   "note": "State Street building",
+   "x": -1856,
+   "y": 1010,
+   "h": 9,
+   "yaw": 80,
+   "pitch": 10,
+   "fov": 78,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

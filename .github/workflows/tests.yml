@@ -101,6 +101,9 @@ jobs:
       - run: node tests/test_neighborhood_evidence.mjs
       - run: node tests/test_fixture_detail.mjs
       - run: node tests/test_road_grade.mjs
+      - run: node tests/test_river_levels.mjs
+      - run: node tests/test_bridge_fit.mjs
+      - run: node tests/test_car_handling.mjs
       - run: node tests/test_parking_layout.mjs
       - run: node tests/test_city_services.mjs
       - run: node tests/test_surface_pack.mjs

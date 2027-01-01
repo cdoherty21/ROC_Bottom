@@ -109,6 +109,8 @@ const CROWNS = {
   timessq: `if (prAt.y > 46. && length(prAt.xz - vec2(41., -8.6)) < 10.) { float h = prAt.y - 49.; lamp = diffuseColor.rgb * vec3(1.45, 1.22, .50) * mix(1.5, .34, smoothstep(0., 17., h)) * smoothstep(-3., 1., h) * (.6 + .4 * (1. - abs(prUp))) + step(64., prAt.y) * vec3(.10, .10, .065) * smoothstep(80., 64., prAt.y); }`,
   // First Federal Plaza: a blue ring under the brim of the round top
   firstfed: `{ float q = length(prAt.xz - vec2(36.4, -39.7)); if (q < 18.2 && prAt.y > 79.5 && prAt.y < 84.3) lamp = vec3(.025, .13, 1.) * mix(.12, 1.25, smoothstep(79.5, 82.6, prAt.y)) * mix(1., .45, smoothstep(14.2, 17.7, q)); }`,
+  // Kodak Tower: floodlights behind the parapet on the metal roof and the lantern, a little on the loggia (amount estimated)
+  kodak: `if (prAt.y > 75. && abs(prAt.x - 18.75) < 20. && abs(-prAt.z - 13.45) < 15.) lamp = diffuseColor.rgb * vec3(1.35, 1.1, .72) * (prAt.y > 97. ? 1.5 : prAt.y > 86. ? .5 * smoothstep(97., 86., prAt.y) + .1 : .5);`,
   // Aqueduct Building: a blue line along the roof edge and a floodlit Mercury
   aqueduct: `if (prAt.y > 31.03 && prAt.y < 31.36) lamp = vec3(.03, .16, 1.) * 1.3; else if (prAt.y > 42. && length(prAt.xz - vec2(33.25, -46.25)) < 3.6) lamp = diffuseColor.rgb * vec3(1.3, 1.1, .66) * (prAt.y > 50. ? 4.2 : .5);`,
   // Tower 280: warm lines of light along the eaves, the glass top and the framed box
@@ -127,7 +129,7 @@ function wallMaterial(name, ao, metropolitan = false, crown = '') {
     p.vertexShader = WALL_V+p.vertexShader.replace('#include <begin_vertex>', WALL_V2+(flaked ? '\nvNormalMapUv *= 2.;' : ''));
     p.fragmentShader = WALL_PARS+p.fragmentShader.replace('#include <map_fragment>', WALL).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp((prKind.x < .01 ? .5 : prKind.x) - prGrain.r * .3 * prClose, .05, 1.);').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = prKind.z;')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n#ifdef USE_NORMALMAP_TANGENTSPACE\nnormal = normalize(normal + tbn * vec3(prGrain.gb * .95 * prClose, 0.));\n#endif').replace('#include <aomap_fragment>', BOUNCE.replace('PR_CROWN_LIGHT', crown ? CROWNS[crown] : '')+(low ? SHADE : '')); };
-  m.customProgramCacheKey = () => 'roc-photoreal-9'+low+flaked+metropolitan+crown; return m;
+  m.customProgramCacheKey = () => 'roc-photoreal-11'+low+flaked+metropolitan+crown; return m;
 }
 const GLASS = `
 #include <emissivemap_fragment>

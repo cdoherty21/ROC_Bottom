@@ -95,9 +95,26 @@ try:
    p.keyboard.press('m');wait('roc3d.gps().opened');assert not p.locator('#mission-fast-travel').is_visible() or p.evaluate('roc3d.ow().requestMissionTravel()') is False;p.keyboard.press('Escape')
    wait('!roc3d.gps().opened');wait('document.getElementById("mission-fast-travel")')
    shot('mission-travel-button')
-   invoke(method);wait('roc3d.travel()?.mission');p.locator('#cancel-story-travel').click();wait('roc3d.travel()?.returning||!roc3d.travel()');wait('roc3d.me.ready&&!roc3d.travel()',240000)
+   # Simulate a temporarily unavailable destination chunk, so a genuine
+   # pointer click on Cancel cannot race completion on a very fast runner.
+   # Restore the real network before the repeat trip; no runtime state setter.
+   tile=f"256_{math.floor(dest['x']/256)}_{math.floor(dest['y']/256)}.json.gz"
+   pattern='**/map/chunks/'+tile+'*';blocked=[]
+   def withhold(route):
+    blocked.append(route.request.url);route.abort()
+   assert p.evaluate('v=>!roc3d.chunks.get("256:"+Math.floor(v.x/256)+":"+Math.floor(v.y/256))?.group',dest)
+   p.route(pattern,withhold)
+   try:
+    invoke(method);wait('roc3d.travel()?.mission')
+    p.locator('#cancel-story-travel').click()
+    wait('roc3d.travel()?.returning',10000)
+    wait('roc3d.me.ready&&!roc3d.travel()',240000)
+   finally:p.unroute(pattern,withhold)
+   record('withheldDestinationChunk',{'tile':tile,'requests':len(blocked)})
+   # Permit the failed map chunk cooldown to expire before actual travel.
+   p.wait_for_timeout(3500)
    canceled=snapshot();record('cancel',canceled);assert canceled['story']['index']==before['story']['index'] and canceled['story']['step']==step and canceled['drive'] and math.dist([before['car']['x'],before['car']['y']],[canceled['car']['x'],canceled['car']['y']])<2
-   p.wait_for_timeout(3600);before=snapshot()
+   p.wait_for_timeout(500);before=snapshot()
   else:shot('mission-travel-button')
   invoke(method);wait('roc3d.travel()?.mission',15000)
   assert state()['step']==step
