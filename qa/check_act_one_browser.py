@@ -8,7 +8,7 @@ from playwright.sync_api import sync_playwright
 site=pathlib.Path(sys.argv[1]).resolve();out=pathlib.Path(sys.argv[2]).resolve();out.mkdir(parents=True,exist_ok=True)
 class Handler(http.server.SimpleHTTPRequestHandler):
  def log_message(self,*a):pass
-server=http.server.ThreadingHTTPServer(('127.0.0.1',0),lambda *a,**kw:Handler(*a,directory=str(site),**kw));threading.Thread(target=server.serve_forever,daemon=True).start();url=f'http://127.0.0.1:{server.server_address[1]}/?quality=low'
+server=http.server.ThreadingHTTPServer(('127.0.0.1',0),lambda *a,**kw:Handler(*a,directory=str(site),**kw));threading.Thread(target=server.serve_forever,daemon=True).start();quality=os.environ.get('ROC_QA_QUALITY','low');assert quality in ('low','auto');url=f'http://127.0.0.1:{server.server_address[1]}/?quality={quality}'
 report={'voices':[], 'missions':[],'drives':[],'interactions':[],'rooms':[],'indoorWalks':[],'screens':[],'errors':[]};errors=report['errors']
 replay_only=int(os.environ.get('ROC_QA_REPLAY_ONLY','0'));resume_file=os.environ.get('ROC_QA_RESUME');resume=json.loads(pathlib.Path(resume_file).read_text()) if resume_file else None
 first_mission=1 if not resume else json.loads(resume['roc.story.act1.v1'])['index']+1

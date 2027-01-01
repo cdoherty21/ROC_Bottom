@@ -1,0 +1,74 @@
+name: Connor D recast actual campaign and voices
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+concurrency:
+  group: connor-d-recast-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  real-playback:
+    if: github.head_ref == 'dot/connor-d-recast'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {suite: campaign, quality: low}
+          - {suite: campaign, quality: auto}
+          - {suite: scene-1, quality: low}
+          - {suite: scene-2, quality: low}
+          - {suite: scene-3, quality: low}
+          - {suite: scene-4, quality: low}
+          - {suite: scene-5, quality: low}
+          - {suite: scene-1, quality: auto}
+          - {suite: scene-2, quality: auto}
+          - {suite: scene-3, quality: auto}
+          - {suite: scene-4, quality: auto}
+          - {suite: scene-5, quality: auto}
+          - {suite: npc, quality: low}
+          - {suite: npc, quality: auto}
+    env:
+      ROC_QA_QUALITY: ${{ matrix.quality }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v4
+        with:
+          ref: 01f3c208d41944a3263eff31aaa182bab8ba60a4
+          path: work/live
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: |
+          python qa/stage_published_runtime.py
+          python -m pip install playwright
+          if ! command -v google-chrome && ! command -v chromium; then python -m playwright install chromium; fi
+          node tests/test_expanded_named_voice.mjs
+          node tests/test_npc_voice.mjs
+          node tests/test_story.mjs
+      - if: matrix.suite == 'campaign' && matrix.quality == 'low'
+        run: |
+          if ! command -v ffprobe; then sudo apt-get update -qq && sudo apt-get install -y ffmpeg; fi
+          python tools/check_named_voice_audio.py
+      - if: matrix.suite == 'campaign'
+        run: ROC_QA_EXPANDED=1 python -u qa/check_act_one_browser.py work/main-fixture qa-recast-output
+      - if: startsWith(matrix.suite, 'scene-')
+        run: |
+          SUITE='${{ matrix.suite }}'
+          python -u qa/check_expanded_named_scene_browser.py work/main-fixture qa-recast-output "${SUITE#scene-}"
+      - if: matrix.suite == 'npc'
+        run: python -u qa/check_npc_voice_browser.py work/main-fixture qa-recast-output '${{ matrix.quality }}'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: recast-${{ matrix.suite }}-${{ matrix.quality }}
+          path: qa-recast-output
+          retention-days: 1
+          if-no-files-found: ignore
