@@ -1719,28 +1719,6 @@ function buildChunk(id, features, d, streets) {
   // triangles. No new collisions, underground records or artificial slopes.
   const paintCells=spatialCells((streets||[]).filter(s=>['white','yellow','bike','crosswalk'].includes(s.kind)),s=>bbox(s.rings[0]));
   const pavementSampler=(bikePaint||yellow.p.length||white.p.length||terrain&&streets&&!field&&roadDetailLayers.some(l=>l.kind==='road'&&l.mesh))?pavedReceiver(roadDetailLayers):null;
-  let vergePlan=[],vergeNatural=null,vergeGround=null;
-  if(terrain&&streets&&!field&&pavementSampler?.count){
-    const turfMasks=grassAreas.map(a=>({rings:a.rings,box:bbox(a.rings[0]),lift:a.lift??.07})),turfBins=spatialCells(turfMasks,a=>a.box);
-    const turfAt=(x,y)=>cellItems(turfBins,x-x0,y-y0).find(v=>insideSurface(x-x0,y-y0,v.rings));
-    const hard=streets.filter(v=>['parking','sidewalk','plaza','bike','crosswalk'].includes(v.kind)),hardBins=spatialCells(hard,v=>bbox(v.rings[0]));
-    const rawLand=[1,2].includes(d.data?.landcover?.schema)&&d.data.landcover.n===64?Uint8Array.from(atob(d.data.landcover.cells),c=>c.charCodeAt(0)):null;
-    const landIndex=(x,y)=>2*(Math.floor((y-y0)/4)*64+Math.floor((x-x0)/4));
-    nearBlocks(x0,y0); // reuse the existing feature records, but spatially index the verge's repeated probes
-    const vergeBuildingBins=spatialCells(regionPoleBlock||[],c=>c.box);
-    const sourceBlocked=(x,y)=>depotCleared(x,y)||cellItems(vergeBuildingBins,x,y).some(c=>insideSurface(x,y,c.rs))||Water.waterAt(x,y)||Water.nearDeck(x,y,.5)!==null||photorealCovers(x,y);
-    vergeNatural=(x,y)=>{
-      if(x<=x0||x>=x1||y<=y0||y>=y1||sourceBlocked(x,y)||cellItems(hardBins,x-x0,y-y0).some(v=>insideSurface(x-x0,y-y0,v.rings)))return false;
-      const i=landIndex(x,y);if(cropTile?.raw[i]||rawLand?.[i])return false;
-      // Preserve detailed aerial terrain unless the source explicitly maps a lawn.
-      // On procedural terrain, only existing unpaved verge bands are eligible.
-      return !photo||!!turfAt(x,y);
-    };
-    vergeGround=(x,y)=>meshHeight(x,y)+(turfAt(x,y)?.lift??0);
-    const vrings=[...streets.filter(s=>s.kind==='road').map(s=>s.rings[0].map(([x,y])=>[x+x0,y+y0])),...vergeShoulders];
-    const verges=addRoadVerges(group,{rings:vrings,features,bounds:[x0,y0,x1,y1],low:LOW,roadAt:pavementSampler.at,groundAt:vergeGround,naturalAt:vergeNatural,blocked:sourceBlocked});
-    vergePlan=verges.plan;if(verges.mesh){disposables.push(verges.mesh.geometry);lampReceivers.push(verges.mesh);}
-  }
   const surfaceDetail=addRoadSurfaceDetails(group,{layers:roadDetailLayers,sampler:pavementSampler,mapped:furniture,features,bounds:[x0,y0,x1,y1],low:LOW,
     blocked:(x,y)=>nearBlocks(x,y)||Water.waterAt(x,y)||Water.nearDeck(x,y,.5)!==null||photorealCovers(x,y),
     paint:(x,y)=>cellItems(paintCells,x-x0,y-y0).some(s=>insideSurface(x-x0,y-y0,s.rings)),
@@ -2439,6 +2417,34 @@ function buildChunk(id, features, d, streets) {
     const k=(Math.floor((y-y0)/4)*64+Math.floor((x-x0)/4))*2,q=woodSources[k+1];
     return !woodSources[k]&&q>=128+50&&q!==255;
   };
+  buildGregDepot(THREE,{bounds:[x0,y0,x1,y1],ground:meshHeight,group,addSupport:support,disposables,colliders,roadMaterial:ROAD,snowify,low:LOW,makePlow:(paint,i)=>carModel('plow',paint,i,{low:LOW,parked:true,far:LOW}),makeYardMaterial:map=>{const m=new THREE.MeshStandardMaterial({map,color:0x8e8d87,roughness:.97});pave(m,'asphalt',LOW);snowify(m,.48);return m;}});
+  let vergePlan=[],vergeNatural=null,vergeGround=null,vergeRoad=null,supportIndex=null;
+  if(terrain&&streets&&!field&&pavementSampler?.count){
+    // Use the final actual support triangles, including curbs and garden walks.
+    // The same index is retained for collision/sole queries; no decorative grade.
+    supportIndex=new RenderedGround(supportLayers);
+    const hAt=(x,y)=>supportIndex.height(x,y);
+    vergeRoad=(x,y)=>{const h=hAt(x,y);return h&&!['terrain','grass'].includes(h.kind)?h:null;};
+    const turfMasks=grassAreas.map(a=>({rings:a.rings,box:bbox(a.rings[0]),lift:a.lift??.07})),turfBins=spatialCells(turfMasks,a=>a.box);
+    const turfAt=(x,y)=>cellItems(turfBins,x-x0,y-y0).find(v=>insideSurface(x-x0,y-y0,v.rings));
+    const hard=streets.filter(v=>['parking','sidewalk','plaza','bike','crosswalk'].includes(v.kind)),hardBins=spatialCells(hard,v=>bbox(v.rings[0]));
+    const rawLand=[1,2].includes(d.data?.landcover?.schema)&&d.data.landcover.n===64?Uint8Array.from(atob(d.data.landcover.cells),c=>c.charCodeAt(0)):null;
+    const landIndex=(x,y)=>2*(Math.floor((y-y0)/4)*64+Math.floor((x-x0)/4));
+    nearBlocks(x0,y0); // reuse the existing feature records, but spatially index the verge's repeated probes
+    const vergeBuildingBins=spatialCells(regionPoleBlock||[],c=>c.box);
+    const sourceBlocked=(x,y)=>depotCleared(x,y)||cellItems(vergeBuildingBins,x,y).some(c=>insideSurface(x,y,c.rs))||Water.waterAt(x,y)||Water.nearDeck(x,y,.5)!==null||photorealCovers(x,y);
+    vergeNatural=(x,y)=>{
+      if(x<=x0||x>=x1||y<=y0||y>=y1||!hAt(x,y)||vergeRoad(x,y)||sourceBlocked(x,y)||cellItems(hardBins,x-x0,y-y0).some(v=>insideSurface(x-x0,y-y0,v.rings)))return false;
+      const i=landIndex(x,y);if(cropTile?.raw[i]||rawLand?.[i])return false;
+      // Preserve detailed aerial terrain unless the source explicitly maps a lawn.
+      // On procedural terrain, only existing unpaved verge bands are eligible.
+      return !photo||!!turfAt(x,y);
+    };
+    vergeGround=(x,y)=>{const h=hAt(x,y);return h&&['terrain','grass'].includes(h.kind)?h.z:NaN;};
+    const vrings=[...streets.filter(s=>s.kind==='road').map(s=>s.rings[0].map(([x,y])=>[x+x0,y+y0])),...vergeShoulders];
+    const verges=addRoadVerges(group,{rings:vrings,features,bounds:[x0,y0,x1,y1],low:LOW,roadAt:vergeRoad,groundAt:vergeGround,naturalAt:vergeNatural,blocked:sourceBlocked});
+    vergePlan=verges.plan;if(verges.mesh){disposables.push(verges.mesh.geometry);lampReceivers.push(verges.mesh);}
+  }
   if(QUALITY.trees&&(grassAreas.length||woodSources||vergePlan.length)){
     const masks=grassAreas.map(a=>({rings:a.rings,box:bbox(a.rings[0]),lift:a.lift??.07}));
     const blocked=(streets||[]).filter(s=>['road','sidewalk','parking','plaza','bike'].includes(s.kind));
@@ -2458,7 +2464,7 @@ function buildChunk(id, features, d, streets) {
     if(vergePlan.length&&vergeNatural){
       const bins=spatialCells(vergePlan,v=>v.box,8);
       registerTurf(group,[x0,y0,x1,y1],vergePlan.map(v=>v.box),(x,y)=>{
-        if(!vergeNatural(x,y)||pavementSampler.at(x,y)||cellItems(buildCells,x,y).some(c=>insideSurface(x,y,c.rings))||masks.some(m=>x-x0>=m.box[0]&&x-x0<=m.box[2]&&y-y0>=m.box[1]&&y-y0<=m.box[3]&&insideSurface(x-x0,y-y0,m.rings)))return null;
+        if(!vergeNatural(x,y)||vergeRoad(x,y)||cellItems(buildCells,x,y).some(c=>insideSurface(x,y,c.rings))||masks.some(m=>x-x0>=m.box[0]&&x-x0<=m.box[2]&&y-y0>=m.box[1]&&y-y0<=m.box[3]&&insideSurface(x-x0,y-y0,m.rings)))return null;
         return cellItems(bins,x,y,8).some(v=>vergeContains(v,x,y))?vergeGround(x,y):null;
       },{verge:true});
     }
@@ -2471,13 +2477,12 @@ function buildChunk(id, features, d, streets) {
       return meshHeight(x,y)+.025;
     },{natureOnly:true});
   }
-  buildGregDepot(THREE,{bounds:[x0,y0,x1,y1],ground:meshHeight,group,addSupport:support,disposables,colliders,roadMaterial:ROAD,snowify,low:LOW,makePlow:(paint,i)=>carModel('plow',paint,i,{low:LOW,parked:true,far:LOW}),makeYardMaterial:map=>{const m=new THREE.MeshStandardMaterial({map,color:0x8e8d87,roughness:.97});pave(m,'asphalt',LOW);snowify(m,.48);return m;}});
   scene.add(group);
   renderer.shadowMap.needsUpdate = true;
   coatScene(group,LOW,true);
   const collisionCells=spatialCells(colliders,b=>b.box,16,.4);
   const surfaceCells=streets?spatialCells(streets.filter(s=>['sidewalk','road','parking'].includes(s.kind)),s=>bbox(s.rings[0])):null;
-  return {group, colliders, collisionCells, surfaceCells, supportLayers, disposables,lampReceivers, detail: !!d.data && !d.data.coarseTerrain, coarseTerrain: !!d.data?.coarseTerrain, photo: !!d.texture, exported: exportedIds.size, scans:d.game?.scans?.length||0, reviewed:(d.reviewed||[]).filter(Boolean).length, handMatched};
+  return {group, colliders, collisionCells, surfaceCells, supportLayers, supportIndex, disposables,lampReceivers, detail: !!d.data && !d.data.coarseTerrain, coarseTerrain: !!d.data?.coarseTerrain, photo: !!d.texture, exported: exportedIds.size, scans:d.game?.scans?.length||0, reviewed:(d.reviewed||[]).filter(Boolean).length, handMatched};
 }
 
 function fillPolygon(builder, rs, h, uvOf, color) {
