@@ -3312,6 +3312,7 @@ function respawnAt(site, lines = [], done = null, options = {}) {
   const door=!options.strict&&Number.isFinite(site.door?.x)&&Number.isFinite(site.door?.y)?site.door:null; // the jail lets you out at its own door
   TRAVEL = {x: door?.x??site.x, y: door?.y??site.y, name: site.name, lines, done, t: 0,serial:++travelSerial,strict:!!options.strict,spot:options.spot||null,mission:options.mission||null,door,origin:options.strict?{x:me.x,y:me.y,z:me.z,heading:me.heading}:null};
   me.ready = false; me.action = null; me.vz = 0; me.speed = 0; keys.clear();
+  travelEl.style.zIndex=options.mission?'2147483000':'20';if(options.mission)document.exitPointerLock?.();
   // Every streamed travel uses the shared seven-second art/tip rotation.
   window.rocLoading?.stop?.(travelEl);
   travelEl.classList.add('roc-loading-view');
@@ -3319,7 +3320,7 @@ function respawnAt(site, lines = [], done = null, options = {}) {
   travelEl.style.opacity = 1; travelEl.style.pointerEvents = 'auto';
   if(failure.active)travelEl.style.transition='none';
   window.rocLoading?.start?.(travelEl);
-  if(options.mission){const cancel=document.createElement('button');cancel.id='cancel-story-travel';cancel.type='button';cancel.textContent='Cancel fast travel · Esc';cancel.style.cssText='position:absolute;z-index:25;bottom:24px;right:24px;background:#18232d;color:#fff;border:1px solid #acb9c4;border-radius:8px;padding:12px 18px;cursor:pointer;pointer-events:auto;touch-action:manipulation;font:600 15px system-ui';const cancelPress=e=>{e.preventDefault();e.stopPropagation();cancelMissionTravel();};cancel.addEventListener('pointerdown',e=>{if(e.isPrimary!==false&&(e.button===0||e.pointerType==='touch'))cancelPress(e);});cancel.addEventListener('click',cancelPress);travelEl.append(cancel);}
+  if(options.mission){const cancel=document.createElement('button');cancel.id='cancel-story-travel';cancel.type='button';cancel.textContent='Cancel fast travel · Esc';cancel.style.cssText='position:absolute;z-index:25;bottom:24px;right:24px;background:#18232d;color:#fff;border:1px solid #acb9c4;border-radius:8px;padding:12px 18px;cursor:pointer;pointer-events:auto;touch-action:manipulation;font:600 15px system-ui';const cancelPress=e=>{e.preventDefault();e.stopPropagation();cancelMissionTravel();};cancel.addEventListener('pointerdown',e=>{if(e.isPrimary!==false&&(e.button===0||e.pointerType==='touch'))cancelPress(e);});cancel.addEventListener('click',cancelPress);travelEl.append(cancel);cancel.focus({preventScroll:true});}
 
   if(failure.active)document.getElementById('roc-failure').style.visibility='hidden';
   return true;
@@ -3356,7 +3357,7 @@ function travelTick(dt) {
   if(failure.active)document.getElementById('roc-failure').style.visibility='';
   T.done?.();
   travelEl.innerHTML = `<b style="font-size:26px">${esc(T.lines[0] || T.name)}</b>` + T.lines.slice(1).map(l => `<span style="max-width:560px">${esc(l)}</span>`).join('');
-  setTimeout(() => { if(!TRAVEL&&travelSerial===T.serial){travelEl.style.opacity = 0; travelEl.style.pointerEvents = 'none';} }, 3200);
+  setTimeout(() => { if(!TRAVEL&&travelSerial===T.serial){travelEl.style.opacity = 0; travelEl.style.pointerEvents = 'none';if(T.mission)travelEl.style.zIndex='20';} }, 3200);
 }
 // ---------------------------------------------------------------------------
 // Planning-area map (GTC reference layout): location label, minimap and full map (M)

@@ -107,7 +107,10 @@ try:
    try:
     invoke(method);wait('roc3d.travel()?.mission')
     p.evaluate("""()=>{window.qaCancelEvents=[];const b=document.getElementById('cancel-story-travel');for(const type of ['pointerdown','click'])b.addEventListener(type,e=>{const T=roc3d.travel();qaCancelEvents.push({type,active:!!T,returning:!!T?.returning,elapsed:T?.t});},true)}""")
-    button=p.locator('#cancel-story-travel');button.wait_for(state='visible');box=button.bounding_box();assert box
+    button=p.locator('#cancel-story-travel');button.wait_for(state='visible')
+    wait('()=>{const b=document.getElementById("cancel-story-travel");if(!b)return false;const r=b.getBoundingClientRect();return !document.pointerLockElement&&document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===b}',10000)
+    box=button.bounding_box();assert box
+    record('cancelHitTarget',p.evaluate('()=>{const b=document.getElementById("cancel-story-travel"),r=b.getBoundingClientRect();return {id:document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.id,locked:!!document.pointerLockElement,focused:document.activeElement===b,rect:[r.x,r.y,r.width,r.height]}}'))
     # Physical mouse press: the button intentionally removes itself on
     # pointerdown, so Locator.click's detached-element retry is not suitable.
     p.mouse.click(box['x']+box['width']/2,box['y']+box['height']/2)
