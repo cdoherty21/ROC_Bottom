@@ -129,7 +129,7 @@ def drive_target(t):
  for attempt in range(6):
   park=page.evaluate('''async ({t,skip,inline})=>{const r=roc3d,o=r.ow(),c=o.car,m=r.me,{hullRing}=await import('./collision_core.js'),{footprint,vehicleGroundContact}=await import('./vehicle_physics.js');const shape=o.vehicleCollisionShapes(c.x,c.y,c.z??m.z,null,true).find(v=>v.physicsKey==='own');const dims=shape?.physicsPose?.dims;if(!dims)throw Error('Holder dimensions unavailable');const z0=m.z;
   const env={loaded:(a,b)=>r.chunks.get('256:'+Math.floor(a/256)+':'+Math.floor(b/256))?.group!=null,vehicleGroundAt:r.vehicleGroundAt,railBlocks:r.water.railBlocks,waterAt:r.water.waterAt,colliderHit:r.colliderHit};const ok=(x,y,h,span)=>{let z=r.vehicleGroundAt(x,y,z0+.6);if(!Number.isFinite(z)||r.water.waterAt(x,y))return false;for(let i=0;i<=span;i+=1){const X=x+Math.cos(h)*i,Y=y+Math.sin(h)*i,g=r.vehicleGroundAt(X,Y,z+.6),origin={x:X,y:Y,z:g};if(!Number.isFinite(g)||Math.abs(g-z)>.6||footprint(X,Y,h,dims,.06).some(([a,b])=>vehicleGroundContact(a,b,origin,env))||r.vehicleHullHit(hullRing(X,Y,h,dims),g+.05,g+(dims.height||1.53)))return false;z=g;}return true;};
-  for(const reverse of [0,Math.PI])for(const d of (inline?[75,65,55,45,35,26,22]:[22,20,24,18,26]))for(const off of (inline?[1.8,0,-1.8,2.8,-2.8]:[0,1.8,-1.8,2.8,-2.8])){const h=t.site.heading+reverse,x=t.x-Math.cos(h)*d+Math.sin(h)*off,y=t.y-Math.sin(h)*d-Math.cos(h)*off,z=r.vehicleGroundAt(x,y,z0+.6);if(!ok(x,y,h,d-8))continue;for(const side of [1,-1]){if(skip.some(q=>Math.hypot(q.x-x,q.y-y)<.1&&Math.abs(q.h-h)<.01&&q.side===side))continue;const q=dims.width/2+1.25,a=x-Math.sin(h)*q*side,b=y+Math.cos(h)*q*side,g=r.walkGround(a,b,z+.6);if(!Number.isFinite(g)||Math.abs(g-z)>.6||r.characterSolid(a,b,g,{includeOccupied:true}))continue;Object.assign(c,{x,y,z,heading:h,speed:0,vx:0,vy:0,r:0});Object.assign(m,{x:a,y:b,z:g,drawZ:g,vx:0,vy:0,vz:0,speed:0,grounded:true,heading:h-side*Math.PI/2});r.cam.yaw=m.heading-Math.PI/2;r.rig.touched(performance.now());r.keys.clear();return {d:Math.hypot(x-t.x,y-t.y),x,y,z,h,player:[a,b],side,token:c.storyToken};}}throw Error('No collision-safe short drive fixture near authored road: '+t.site.label); }''',{'t':t,'skip':skipped,'inline':inline})
+  for(const reverse of (t.site.street.includes('Rossman Drive')?[Math.PI,0]:[0,Math.PI]))for(const d of (inline?[75,65,55,45,35,26,22]:[22,20,24,18,26]))for(const off of (inline||t.site.street.includes('Rossman Drive')?[1.8,0,-1.8,2.8,-2.8]:[0,1.8,-1.8,2.8,-2.8])){const h=t.site.heading+reverse,x=t.x-Math.cos(h)*d+Math.sin(h)*off,y=t.y-Math.sin(h)*d-Math.cos(h)*off,z=r.vehicleGroundAt(x,y,z0+.6);if(!ok(x,y,h,d-8))continue;for(const side of [1,-1]){if(skip.some(q=>Math.hypot(q.x-x,q.y-y)<.1&&Math.abs(q.h-h)<.01&&q.side===side))continue;const q=dims.width/2+1.25,a=x-Math.sin(h)*q*side,b=y+Math.cos(h)*q*side,g=r.walkGround(a,b,z+.6);if(!Number.isFinite(g)||Math.abs(g-z)>.6||r.characterSolid(a,b,g,{includeOccupied:true}))continue;Object.assign(c,{x,y,z,heading:h,speed:0,vx:0,vy:0,r:0});Object.assign(m,{x:a,y:b,z:g,drawZ:g,vx:0,vy:0,vz:0,speed:0,grounded:true,heading:h-side*Math.PI/2});r.cam.yaw=m.heading-Math.PI/2;r.rig.touched(performance.now());r.keys.clear();return {d:Math.hypot(x-t.x,y-t.y),x,y,z,h,player:[a,b],side,token:c.storyToken};}}throw Error('No collision-safe short drive fixture near authored road: '+t.site.label); }''',{'t':t,'skip':skipped,'inline':inline})
   page.wait_for_timeout(350);close_phone();key('e')
   try:
    wait('roc3d.ow().driving&&roc3d.ow().car.engine',25000);break
@@ -208,13 +208,21 @@ def drive_target(t):
   start=loc();before=math.dist([start['x'],start['y']],[q['x'],q['y']]);deadline=time.monotonic()+55
   while math.dist([loc()['x'],loc()['y']],[q['x'],q['y']])>2.4:
    assert time.monotonic()<deadline,('Real walking to Mario stalled',loc(),q,lawn)
-   # Camera direction only, no player position/velocity or state changes.
-   page.evaluate('''t=>{const r=roc3d,h=Math.atan2(t.y-r.me.y,t.x-r.me.x);r.cam.yaw=h-Math.PI/2;r.rig.touched(performance.now())}''',q)
-   page.keyboard.down('w');page.wait_for_timeout(500);page.keyboard.up('w')
+   # Navigate around parked hulls and the curb using collision-aware
+   # waypoints. Only camera direction and actual W input move the player.
+   route=page.evaluate('''async t=>{const r=roc3d,o=r.ow(),{Nav}=await import('./gameplay.js');const n=new Nav((a,b)=>!o.nav.walkable(a,b)||r.characterSolid(a,b,r.walkGround(a,b),{includeOccupied:true}),{cell:.65,margin:12});return n.path(r.me.x,r.me.y,t.x,t.y)}''',q)
+   if not route:page.wait_for_timeout(250);continue
+   pos=loc();n=next((w for w in route if math.dist([pos['x'],pos['y']],[w['x'],w['y']])>.55),q)
+   page.evaluate('''t=>{const r=roc3d,h=Math.atan2(t.y-r.me.y,t.x-r.me.x);r.cam.yaw=h-Math.PI/2;r.rig.touched(performance.now())}''',n)
+   page.keyboard.down('w');page.wait_for_timeout(300);page.keyboard.up('w')
   end=loc();dist=math.dist([end['x'],end['y']],[start['x'],start['y']])
   assert before<=3.6 or dist>1,('No real walk movement',start,end,q)
   record('marioLawnWalk',{'meters':dist,'start':start,'end':end,'lawn':lawn})
-  page.evaluate('''()=>{const r=roc3d,h=Math.atan2(3214.33-r.me.y,7029.46-r.me.x);r.cam.yaw=h-Math.PI/2;r.rig.touched(performance.now())}''');page.wait_for_timeout(350);shot('mario-rossman-lawn')
+  # Render normally for a short actual camera settling window (the replay
+  # harness suppresses expensive software WebGL draws between screenshots).
+  page.evaluate('''()=>{const r=roc3d,h=Math.atan2(3214.33-r.me.y,7029.46-r.me.x);r.cam.yaw=h-Math.PI/2;r.rig.touched(performance.now());r.renderer.render=r.renderer.__qaDraw}''')
+  try:page.wait_for_timeout(2300);shot('mario-rossman-lawn')
+  finally:page.evaluate('()=>{roc3d.renderer.render=()=>{}}')
 
 # Keep all gameplay input via the actual key/mouse binding and wait for core
 # changes. Arrange only the QA camera/player position on collision-free ground.
