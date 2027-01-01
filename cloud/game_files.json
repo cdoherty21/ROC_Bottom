@@ -516,6 +516,8 @@
   "/models/cast/wardrobe/female_casualsuit01-normal.jpg": "models/cast/wardrobe/female_casualsuit01-normal.jpg",
   "/models/cast/wardrobe/shoes04-normal.jpg": "models/cast/wardrobe/shoes04-normal.jpg",
   "/models/cast/wardrobe/male_casualsuit06-diffuse.jpg": "models/cast/wardrobe/male_casualsuit06-diffuse.jpg",
+  "/road_verge_core.mjs": "road_verge_core.mjs",
+  "/road_verge3d.js": "road_verge3d.js",
   "/ringo3d.js": "ringo3d.js",
   "/ringo_assist.mjs": "ringo_assist.mjs"
 }
