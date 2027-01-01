@@ -15,11 +15,11 @@ const blocked = (x, y) => Math.abs(x) > 30 || Math.abs(y) > 30 || wall(x, y) || 
 const nav = new Nav(blocked);
 const run = (c, w, seconds) => { for (let t = 0; t < seconds; t += 1 / 30) { c.update(1 / 30, w); if (w.move) w.move(1 / 30); } };
 
-// Follow: Ringo catches up and stays beside the player, without standing on them.
+// Follow: the player remains walkable (does not phase through the synthetic wall); Ringo keeps up without a visible teleport.
 let store = memory();
 let ringo = new Companion(store, {x: -5, y: 0});
 const player = {x: -5, y: -10, heading: 0, speed: 1.4};
-const world = {player, nav, viewer: {x: -5, y: -16, dirX: 0, dirY: 1}, move: dt => { player.x += 1.4 * dt; }};
+const world = {player, nav, viewer: {x: -5, y: -16, dirX: 0, dirY: 1}, move: dt => { const nx=player.x+1.4*dt;if(nav.walkable(nx,player.y))player.x=nx;else{player.y-=1.4*dt;player.heading=-Math.PI/2;} }};
 run(ringo, world, 6);
 let d = Math.hypot(ringo.x - player.x, ringo.y - player.y);
 assert.ok(d < 4 && d > .5, 'follow keeps Ringo near the player: ' + d.toFixed(2));

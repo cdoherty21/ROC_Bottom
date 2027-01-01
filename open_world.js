@@ -3,6 +3,7 @@
 // ads, the white-hot token mission and Plate Runner, and the purple GPS line on the street. Rules come from
 // gameplay.js and data from shared_world/gameplay_liberty_pole.json; this file only draws and wires input.
 import * as THREE from '/vendor/three.module.min.js';
+import {ringoModel,animateRingo} from './ringo3d.js';
 import {makeHuman, Animator, CIVILIANS, STORY_LOOKS, streetLook} from '/connor.js';
 import {humanoidReady, makeSkinned, ClipAnimator} from '/humanoid.js';
 import {vehicleModel, trafficModel, serviceTrafficModel, TRAFFIC_MIX, KINDS, bodyDims} from '/vehicles.js';
@@ -42,63 +43,6 @@ const mat = (color, o = {}) => new THREE.MeshStandardMaterial({color, roughness:
 
 // ---------------------------------------------------------------------------
 // Models (original low-poly, built from primitives)
-
-function ringoModel() {
-  const orange = new THREE.CanvasTexture((() => { // tabby stripes
-    const c = document.createElement('canvas'); c.width = 128; c.height = 64; const g = c.getContext('2d');
-    g.fillStyle = '#e08a3c'; g.fillRect(0, 0, 128, 64);
-    for (let x = 4; x < 128; x += 14) { g.fillStyle = 'rgba(150,70,20,.55)'; g.beginPath(); g.ellipse(x, 32, 3.5, 30, 0, 0, Math.PI * 2); g.fill(); }
-    return c; })());
-  orange.colorSpace = THREE.SRGBColorSpace; orange.wrapS = THREE.RepeatWrapping;
-  const fur = new THREE.MeshStandardMaterial({map: orange, roughness: .9}), white = mat(0xf4efe6, {roughness: .95}), dark = mat(0x1d1d1b), pink = mat(0xd98b8b), eye = mat(0x9fbf3a, {roughness: .3});
-  const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
-  const add = (parent, geo, m, x, y, z, s = [1, 1, 1]) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.scale.set(...s); o.castShadow = true; parent.add(o); return o; };
-  const sphere = new THREE.SphereGeometry(1, 14, 10);
-  add(body, sphere, fur, 0, .26, 0, [.13, .12, .25]);               // torso (z = forward)
-  add(body, sphere, white, 0, .22, .13, [.1, .1, .1]);              // white chest
-  const head = new THREE.Group(); head.position.set(0, .36, .25); body.add(head);
-  add(head, sphere, fur, 0, 0, 0, [.1, .09, .09]);
-  add(head, sphere, white, 0, -.03, .06, [.06, .045, .05]);          // muzzle
-  add(head, sphere, pink, 0, -.01, .105, [.012, .01, .01]);          // nose
-  for (const s of [-1, 1]) {
-    add(head, sphere, eye, s * .04, .02, .075, [.016, .018, .01]);
-    add(head, sphere, dark, s * .04, .02, .084, [.005, .014, .004]);
-    const ear = add(head, new THREE.ConeGeometry(.035, .07, 4), fur, s * .055, .085, -.01); ear.rotation.z = -s * .3;
-  }
-  const legs = [];
-  for (const [x, z] of [[-.07, .15], [.07, .15], [-.07, -.14], [.07, -.14]]) {
-    const leg = new THREE.Group(); leg.position.set(x, .2, z); body.add(leg);
-    add(leg, new THREE.CylinderGeometry(.025, .022, .18, 6), fur, 0, -.09, 0);
-    add(leg, sphere, white, 0, -.19, .01, [.032, .022, .04]);        // white paw
-    legs.push(leg);
-  }
-  const tail = []; let parent = body, py = .3, pz = -.24;
-  for (let i = 0; i < 6; i++) { // chain of segments: the tail curls and swishes
-    const seg = new THREE.Group(); seg.position.set(0, i ? 0 : py, i ? .07 : pz); seg.rotation.x = i ? -.25 : -1.1; parent.add(seg);
-    add(seg, new THREE.CylinderGeometry(.018, .022, .075, 6), i === 5 ? white : fur, 0, 0, -.035).rotation.x = Math.PI / 2;
-    seg.rotation.order = 'YXZ'; tail.push(seg); parent = seg;
-    seg.position.z = i ? -.07 : pz;
-  }
-  root.userData = {body, head, legs, tail};
-  return root;
-}
-const RINGO_POSE = {t: 0};
-function animateRingo(m, anim, speed, dt) {
-  const {body, head, legs, tail} = m.userData; RINGO_POSE.t += dt;
-  const t = RINGO_POSE.t, sit = anim === 'sit' || anim === 'lick';
-  const f = anim === 'sprint' ? 14 : anim === 'trot' ? 10 : anim === 'walk' ? 6 : 0;
-  body.rotation.x += ((sit ? -.55 : 0) - body.rotation.x) * Math.min(1, dt * 8);
-  body.position.y += ((sit ? -.06 : 0) - body.position.y) * Math.min(1, dt * 8);
-  legs.forEach((l, i) => {
-    const phase = (i === 0 || i === 3 ? 0 : Math.PI);
-    l.rotation.x = f ? Math.sin(t * f + phase) * (anim === 'walk' ? .35 : .6) : sit && i > 1 ? 1.25 : sit ? .5 : 0;
-  });
-  if (anim === 'lick') { legs[1].rotation.x = -1.2 + Math.sin(t * 9) * .15; head.rotation.x = .55 + Math.sin(t * 9) * .08; head.rotation.y = .4; }
-  else { head.rotation.x = sit ? .45 : f ? -.05 : Math.sin(t * .7) * .08; head.rotation.y = f ? 0 : Math.sin(t * .4) * .5; }
-  if (anim === 'swat') { legs[0].rotation.x = -1.4 + Math.sin(t * 16) * .5; }
-  const swish = f ? .25 : anim === 'swat' ? .9 : .5;
-  tail.forEach((s, i) => { s.rotation.y = Math.sin(t * (f ? 6 : 1.6) - i * .6) * swish * (i + 1) / 6; s.rotation.x = i ? (sit ? -.05 : -.25 - (f ? .1 : 0)) : (sit ? -1.5 : f ? -.6 : -1.1); });
-}
 
 function pedModel(i, actorId, persona) {
   const look = actorId && STORY_LOOKS[actorId]
@@ -611,7 +555,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     });
   }
   menu.hidden = wheel.hidden = talk.hidden = cross.hidden = shopEl.hidden = true;
-  const COMMANDS = [['follow', 'Follow'], ['stay', 'Stay'], ['come', 'Come here'], ['scout', 'Scout'], ['fetch', 'Fetch'], ['distract', 'Distract'], ['cancel', 'Cancel / recall']];
+  const COMMANDS = [['follow', 'Follow'], ['stay', 'Stay'], ['come', 'Come here'], ['scout', 'Scout'], ['fetch', 'Fetch'], ['distract', 'Distract'], ['cancel', 'Cancel / recall'], ['pounce','Pounce · scripted rival'], ['pet','Pet Ringo']];
   menu.innerHTML = '<b>Ringo</b> <span id="ow-ringo-state"></span><ul>' + COMMANDS.map(([id, label], i) => `<li data-cmd="${id}"><kbd>${i + 1}</kbd> ${label}</li>`).join('') + '</ul><small>C or Esc closes</small>';
   menu.onclick = e => { const li = e.target.closest('li'); if (li) { command(li.dataset.cmd); menu.hidden = true; } };
   btn.onclick = () => { menu.hidden = !menu.hidden; };
@@ -875,15 +819,21 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
   function command(cmd) {
     const w = world();
     let arg = null;
+    if(cmd==='pounce'){
+      if(driving||boarding||me.swimming||api.busy?.()||api.failureActive?.()){toast('Ringo needs a safe place to land.');return {ok:false,message:'Ringo needs a safe place to land.'};}
+      arg=storyLayer?.companionTarget;
+    }
     if (cmd === 'scout') {
-      if (missions.wh.stage === 'scout') arg = S.scout_point;
+      const active=storyLayer?.story?.stage,t=storyLayer?.target?.();
+      if(storyLayer?.enabled&&active?.type==='work'&&t&&!t.inside&&!t.interiorEntrance&&Math.hypot(t.x-me.x,t.y-me.y)<55) arg={x:t.x,y:t.y,missionClue:true};
+      else if (missions.wh.stage === 'scout') arg = S.scout_point;
       else { const f = {x: -Math.sin(cam.yaw), y: Math.cos(cam.yaw)}; arg = nav.nearestWalkable(me.x + f.x * 15, me.y + f.y * 15, 8); }
     }
     if (cmd === 'fetch' && missions.available('token')) arg = {...S.token, id: 'token'}; // the mission's token comes first
     else if (cmd === 'fetch') arg = items().filter(i => Math.hypot(i.x - me.x, i.y - me.y) < 60).sort((a, b) => Math.hypot(a.x - me.x, a.y - me.y) - Math.hypot(b.x - me.x, b.y - me.y))[0] || null;
     if (cmd === 'distract' && !distracted && Math.hypot(S.distract.x - me.x, S.distract.y - me.y) < 60) arg = S.distract;
-    if (arg) { const p = nav.nearestWalkable(arg.x, arg.y, 6); if (p) arg = {...arg, x: p.x, y: p.y}; }
-    const r = ringo.command(cmd, arg, w);soundCue('cat',{gain:.72,cooldown:1});toast(r.message);
+    if (arg&&cmd!=='pounce') { const p = nav.nearestWalkable(arg.x, arg.y, 6); if (p) arg = {...arg, x: p.x, y: p.y}; }
+    const r = ringo.command(cmd, arg, w);if(r.ok)soundCue('cat',{gain:cmd==='pet'?.32:.54,cooldown:2.5});toast(r.message);
     return r;
   }
   // Fetchable things still out in the world (the token only once its clue is found; cap-1 only after the bin is knocked over).
@@ -974,6 +924,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     return {p,seat,side,forward,safe};
   }
   function startApproach() {
+    if(ringo.assist?.airborne){toast('Wait for Ringo to land.');return;}ringo.assist?.cancel(ringo);
     const stand=carDoorStand();
     if(!stand){toast('There is not enough room to open this door.');return false;}
     const {p,side,forward}=stand,points=[];
@@ -1162,7 +1113,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
   function hitTarget(t) { if (t.down > 0) return; t.down = 6; score++;soundCue('target-hit',{gain:.55}); if (targets.every(q => q.down > 0)) toast(`Range cleared! ${score} cardboard pigeons humbled.`); }
 
   const viewDir = () => { const d = new THREE.Vector3(); camera.getWorldDirection(d); return {x: d.x, y: -d.z}; };
-  const world = () => { const v = viewDir(); return {player: {x: driving ? car.x : me.x, y: driving ? car.y : me.y, heading: driving ? car.heading : me.heading, speed: driving ? Math.abs(car.speed) : me.speed}, nav, viewer: {x: camera.position.x, y: -camera.position.z, dirX: v.x, dirY: v.y}}; };
+  const world = () => { const v = viewDir(); return {player: {x: driving ? car.x : me.x, y: driving ? car.y : me.y, heading: driving ? car.heading : me.heading, speed: driving ? Math.abs(car.speed) : me.speed,inCar:driving||!!boarding}, nav,hostile:()=>storyLayer?.companionTarget,ground:walkGroundAt,safeGround:(x,y)=>nav.walkable(x,y)&&api.sidewalkAt?.(x,y)!=='vehicle',arcClear:(x,y,z)=>loaded(x,y)&&!colliderHit(x,y,z+.16,.14), viewer: {x: camera.position.x, y: -camera.position.z, dirX: v.x, dirY: v.y}}; };
   const frustum = new THREE.Frustum(), pm = new THREE.Matrix4(), pedBounds=new THREE.Sphere(new THREE.Vector3(),1.65);
   const hidden = (x, y) => !frustum.containsPoint(V3(x, y, groundAt(x, y) + 1)) || Math.hypot(x - me.x, y - me.y) > 120;
 
@@ -1279,7 +1230,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       const site = respawnSite(type, {x: me.x, y: me.y}, DATA.facilities);
       const reset = done => {
         settle?.();
-        const arrived=()=>{ringo.x=me.x-1;ringo.y=me.y-1;ringoPlaced=false;done?.();};
+        const arrived=()=>{ringo.assist.reset(ringo);ringo.mode='follow';ringo.x=me.x-1;ringo.y=me.y-1;ringoPlaced=false;done?.();};
         if (site && api.respawnAt) { api.respawnAt(site, wakeLines(site,type,fee), arrived); return; }
         api.respawn?.(); arrived();
       };
@@ -1580,7 +1531,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     weaponPose, viewWeapon, get sights(){return sights;}, get wheelOpen(){return wheelOpen;}, pistol, get pistolStance() { return pistol.stance; },
     ringo, missions, story:storyLayer, personalProgression, sideMissions:sideLayer, explorer, car, traffic, cyclists, arsenal, nav, targets, command, enterCar, exitCar, releaseAt, vehicleCollisionShapes, interact, fire, items, openWheel, closeWheel, police, junctions3d, graph: () => graph, punch, inReach, strike,
     hurt: (amount, why) => police.hurt(amount, why),
-    save: clock => makeSave({me:boarding?{...me,...boarding.safe}:me, car:car.placed?garageCurrent():pendingCar?{...pendingCar,placed:true}:garageCurrent(), driving:driving||(!car.placed&&pendingCar?.resumeDriving===true), clock, health:police.health, garage}),
+    save: clock => {ringo.persist();return makeSave({me:boarding?{...me,...boarding.safe}:me, car:car.placed?garageCurrent():pendingCar?{...pendingCar,placed:true}:garageCurrent(), driving:driving||(!car.placed&&pendingCar?.resumeDriving===true), clock, health:police.health, garage});},
     // Restore a save (play3d calls this once the world around the saved spot has loaded).
     restore(sv) {
       garage=readGarage(sv.garage);
@@ -1718,22 +1669,25 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       const now = performance.now() / 1000, rdt = api.failureActive?.()?dt:lastT ? Math.min(.1, now - lastT) : dt; lastT = now;
       pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frustum.setFromProjectionMatrix(pm);
       // Ringo
-      ringo.update(dt, world());
+      if(!api.failureActive?.())ringo.update(dt, world());else if(ringo.assist.action){ringo.assist.reset(ringo);ringo.mode='follow';ringo.anim='idle';}
       for (const ev of ringo.events.splice(0)) {
         const lines = missions.onCompanion(ev);
+        if(ev.type==='pounceLaunch')storyLayer.holdForRingo?.(ev.targetId);
+        if(ev.type==='pounceContact'&&storyLayer.stunRival?.(ev.targetId)){soundCue('cloth',{gain:.4,cooldown:2});toast('Ringo has the rival distracted. Your move!',2100);}
+        if(ev.type==='pounceLanded')toast('Ringo is back on his paws.',1400);
         if (ev.type === 'unreachable') toast("Ringo can't find a way there. He looks at you like it's your fault.");
-        if (ev.type === 'scouted' && !lines.length) toast('Ringo sniffs around. Nothing but a cigarette butt and civic decline.');
+        if (ev.type === 'scouted' && !lines.length) toast(ev.target?.missionClue?'Ringo indicates the next job location. Interact to continue.':'Ringo sniffs around. Nothing but a cigarette butt and civic decline.');
         if (ev.type === 'distracted' && !distracted) {soundCue('bin',{gain:.8});soundCue('bird-flap',{gain:.4});distracted = true; distractT = 0; tipRequested=true; commotion.push({x: S.distract.x, y: S.distract.y, r: 20, t: 2.5}); toast('CLANG. The bin goes over. The pigeon council adjourns in a hurry.'); }
         if (ev.type === 'delivered' && ev.item !== 'token' && !lines.length) toast('Ringo brings it back.');
         say(lines);
       }
-      ringoMesh.visible = ringo.mode !== 'riding'; ringoSeat.visible = ringo.mode === 'riding' && (driving || boarding?.kind==='exit');
+      ringoMesh.visible = ringo.mode !== 'riding'&&loaded(ringo.x,ringo.y); ringoSeat.visible = ringo.mode === 'riding' && (driving || boarding?.kind==='exit');
       if(occupant&&!boarding?.occupied)drawOccupant(dt);
       drawStoryPassenger(dt);
       if (carBody.userData.driver) carBody.userData.driver.visible = driving && !boarding && !api.firstPerson?.(); // Connor at the wheel, out of the way of their own eyes
-      ringoMesh.position.copy(V3(ringo.x, ringo.y, walkGroundAt(ringo.x, ringo.y)));
+      ringoMesh.position.copy(V3(ringo.x, ringo.y, Number.isFinite(ringo.visualZ)?ringo.visualZ:walkGroundAt(ringo.x, ringo.y)));
       ringoMesh.rotation.y = ringo.heading + Math.PI / 2; // models face +z
-      animateRingo(ringoMesh, ringo.anim, ringo.speed, dt); if (ringoSeat.visible) animateRingo(ringoSeat, 'sit', 0, dt);
+      if(ringoMesh.visible)animateRingo(ringoMesh, ringo.anim, ringo.speed, dt,{ground:walkGroundAt}); if (ringoSeat.visible) animateRingo(ringoSeat, 'sit', 0, dt);
       // Car: placement is the source of truth, including adopted traffic cars.
       carMesh.visible = car.placed&&(driving||loaded(car.x,car.y));
       if (carMesh.visible) {
@@ -1957,7 +1911,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       renderWanted();
       refreshVitals();
       hurtFx.style.opacity = Math.min(.8, police.flash * 2.2 + (police.health < 25 ? .25 + .1 * Math.sin(now * 5) : 0)).toFixed(2);
-      if (!menu.hidden) $('ow-ringo-state').textContent = '— ' + ringo.status;
+      if (!menu.hidden) $('ow-ringo-state').textContent = '— ' + ringo.status+(ringo.assist.cooldown>0?' · Pounce rests '+Math.ceil(ringo.assist.cooldown)+'s':'');
     },
     // Over-the-shoulder offset (metres to the right of the head) for the walking camera.
     get shoulder() { return driving ? 0 : arsenal.current !== 'unarmed' ? .75 : .45; },
