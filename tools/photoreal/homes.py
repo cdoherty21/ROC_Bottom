@@ -171,7 +171,7 @@ def sites():
     look = json.loads((AREAS/'look.json').read_text()) if (AREAS/'look.json').exists() else {}; out = {}
     for a in areas():
         d = {k: {**v, 'look': {**city(k, v), **look.get(k, {})}} for k, v in a['homes'].items()}
-        for b in a['blocks']: s = street(b['key'], d, b['ids'], b['name'])[0]; s['rays'] = ('1', '32', '64'); s['light'] = 'homes1'; s['fine'] = .72; low = floor(s, [d[i] for i in b['ids']]); s['quick'] = hashlib.sha1(json.dumps([code, s['base'], s['feet'], b['ids'], [d[i] for i in b['ids']]]+low, sort_keys=True).encode()).hexdigest()[:16]; out[b['key']] = s
+        for b in a['blocks']: s = street(b['key'], d, b['ids'], b['name'])[0]; s['rays'] = ('1', '32', '64'); s['light'] = 'homes1'; s['fine'] = .72; low = floor(s, [d[i] for i in b['ids']]); s['quick'] = hashlib.sha1(json.dumps([code, s['base'], s['feet'], b['ids'], [d[i] for i in b['ids']]]+low+([CITY] if any(d[i]['look'].get('siding') in CITY for i in b['ids']) else []), sort_keys=True).encode()).hexdigest()[:16]; out[b['key']] = s
     return out, shared
 
 
