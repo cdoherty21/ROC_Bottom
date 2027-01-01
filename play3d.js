@@ -2774,7 +2774,17 @@ const failure=new FailureStateManager({
 const failureAudio={lowPass:failureLowPass,impact:kind=>soundCue(kind==='cuffed'?'cuffed':'flatlined',{bus:'ui',gain:.9,cooldown:.4})};
 function controlsLocked(){return failure.active||!!TRAVEL;}
 for(const ev of ['keydown','keyup','mousedown','mouseup','mousemove','wheel','pointerdown','pointermove','pointerup','click','contextmenu']){
-  addEventListener(ev,e=>{if(!controlsLocked())return;e.stopImmediatePropagation();if(e.cancelable)e.preventDefault();},{capture:true,passive:false});
+  addEventListener(ev,e=>{
+    if(!controlsLocked())return;
+    // Keep the world locked, but allow the single explicit cancellation UI.
+    // The capture guard otherwise swallows events before the button receives them.
+    if(!failure.active&&TRAVEL?.mission&&!TRAVEL.returning){
+      const cancelTarget=e.target?.closest?.('#cancel-story-travel');
+      if(ev==='keydown'&&(e.key==='Escape'||cancelTarget&&(e.key==='Enter'||e.key===' ')))cancelMissionTravel();
+      else if(cancelTarget&&['pointerdown','pointerup','mousedown','mouseup','click'].includes(ev))return;
+    }
+    e.stopImmediatePropagation();if(e.cancelable)e.preventDefault();
+  },{capture:true,passive:false});
 }
 function placeFailureCamera(){
   const shot=failure.sample(),f=failureCamera;if(!shot||!f)return;
@@ -2807,7 +2817,6 @@ function placeFailureCamera(){
   SIGHT.value.copy(center);
 }
 window.rocUISound=uiSound;
-addEventListener('keydown',e=>{if(e.key==='Escape'&&cancelMissionTravel()){e.preventDefault();e.stopImmediatePropagation();}},true);
 const gps=new window.GPS(()=>me.ready?{...me,driving:!!OW?.driving}:null,()=>world,()=>{keys.clear();if(document.pointerLockElement)document.exitPointerLock?.();},false,(point,name)=>fastTravelWaypoint(point,name,{fromMap:true}),mapTravelUnavailable);
 // Curated game destinations are only existing public street approach anchors;
 // fictional base names do not expose any private address, structure or entrance.
