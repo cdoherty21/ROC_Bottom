@@ -106,15 +106,18 @@ try:
    p.route(pattern,withhold)
    try:
     invoke(method);wait('roc3d.travel()?.mission')
+    p.evaluate("""()=>{window.qaCancelEvents=[];const b=document.getElementById('cancel-story-travel');for(const type of ['pointerdown','click'])b.addEventListener(type,e=>{const T=roc3d.travel();qaCancelEvents.push({type,active:!!T,returning:!!T?.returning,elapsed:T?.t});},true)}""")
     p.locator('#cancel-story-travel').click()
-    wait('roc3d.travel()?.returning',10000)
+    wait('roc3d.travel()?.returning||!roc3d.travel()',10000)
     wait('roc3d.me.ready&&!roc3d.travel()',240000)
-   finally:p.unroute(pattern,withhold)
+   finally:
+    p.unroute(pattern,withhold)
+    record('cancelEvents',p.evaluate('window.qaCancelEvents||[]'))
    record('withheldDestinationChunk',{'tile':tile,'requests':len(blocked)})
-   # Permit the failed map chunk cooldown to expire before actual travel.
-   p.wait_for_timeout(3500)
    canceled=snapshot();record('cancel',canceled);assert canceled['story']['index']==before['story']['index'] and canceled['story']['step']==step and canceled['drive'] and math.dist([before['car']['x'],before['car']['y']],[canceled['car']['x'],canceled['car']['y']])<2
-   p.wait_for_timeout(500);before=snapshot()
+   assert report['cancelEvents'] and canceled['wallet']==before['wallet'] and canceled['car']['token']==before['car']['token']
+   # Permit destination chunk retry cooldown to expire before actual travel.
+   p.wait_for_timeout(4000);before=snapshot()
   else:shot('mission-travel-button')
   invoke(method);wait('roc3d.travel()?.mission',15000)
   assert state()['step']==step
@@ -129,7 +132,7 @@ try:
   if case=='m3-return':assert after['wallet']-before['wallet']==200
   else:assert after['wallet']==before['wallet']
   if case!='m3-return': assert p.evaluate('roc3d.ow().requestMissionTravel()') is False
-  p.wait_for_timeout(3500);shot('mission-arrival')
+  wait('()=>{const r=roc3d,c=r.ow().car,t=document.getElementById("travel-fade");return !r.travel()&&Number(getComputedStyle(t).opacity)<.01&&Math.hypot(r.camera.position.x-c.x,-r.camera.position.z-c.y)<50}',30000);shot('mission-arrival')
   # Current checkpoint/save remains valid and idempotent through normal save/reload.
   p.evaluate('roc3d.writeSave()');checkpoint=state();wallet=after['wallet'];p.reload(wait_until='commit');wait('window.roc3d?.renderer');p.evaluate('()=>{const r=roc3d.renderer;r.__qaDraw=r.render.bind(r);r.render=()=>{}}')
   p.wait_for_selector('#gs-start:not(.gs-hide)',timeout=240000);p.locator('#gs-play').click();p.locator(f'[data-mission="{checkpoint["index"]+1}"][data-state=current]').click()

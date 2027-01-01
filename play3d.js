@@ -3319,7 +3319,7 @@ function respawnAt(site, lines = [], done = null, options = {}) {
   travelEl.style.opacity = 1; travelEl.style.pointerEvents = 'auto';
   if(failure.active)travelEl.style.transition='none';
   window.rocLoading?.start?.(travelEl);
-  if(options.mission){const cancel=document.createElement('button');cancel.id='cancel-story-travel';cancel.textContent='Cancel fast travel · Esc';cancel.style.cssText='position:absolute;z-index:25;bottom:24px;right:24px;background:#18232d;color:#fff;border:1px solid #acb9c4;border-radius:8px;padding:12px 18px;cursor:pointer;font:600 15px system-ui';cancel.addEventListener('click',cancelMissionTravel);travelEl.append(cancel);}
+  if(options.mission){const cancel=document.createElement('button');cancel.id='cancel-story-travel';cancel.type='button';cancel.textContent='Cancel fast travel · Esc';cancel.style.cssText='position:absolute;z-index:25;bottom:24px;right:24px;background:#18232d;color:#fff;border:1px solid #acb9c4;border-radius:8px;padding:12px 18px;cursor:pointer;pointer-events:auto;touch-action:manipulation;font:600 15px system-ui';const cancelPress=e=>{e.preventDefault();e.stopPropagation();cancelMissionTravel();};cancel.addEventListener('pointerdown',e=>{if(e.isPrimary!==false&&(e.button===0||e.pointerType==='touch'))cancelPress(e);});cancel.addEventListener('click',cancelPress);travelEl.append(cancel);}
 
   if(failure.active)document.getElementById('roc-failure').style.visibility='hidden';
   return true;
