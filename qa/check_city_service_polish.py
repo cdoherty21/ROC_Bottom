@@ -15,6 +15,7 @@ def capture(p,name):
  raw=p.evaluate('()=>{const r=roc3d;r.renderer.__qaDraw(r.scene,r.camera);return r.renderer.domElement.toDataURL("image/png").split(",")[1]}')
  data=base64.b64decode(raw);assert len(data)>30000,(name,len(data));(out/(name+'.png')).write_bytes(data)
  p.evaluate('()=>{roc3d.setView(null);svcQA.freeze=false;}')
+ wait(p,'Math.hypot(roc3d.camera.position.x-roc3d.me.x,-roc3d.camera.position.z-roc3d.me.y)<15')
 try:
  with sync_playwright() as pw:
   b=pw.chromium.launch(executable_path=os.environ.get('ROC_CHROME') or shutil.which('chromium') or shutil.which('google-chrome'),headless=True,args=['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'])
@@ -70,6 +71,13 @@ try:
      q.municipal={id:w.id,vehicle:c.id};const dx=w.x-c.x,dy=w.y-c.y,L=Math.hypot(dx,dy)||1,x=w.x+dx/L*2.4-dy/L*.7,y=w.y+dy/L*2.4+dx/L*.7;
      q.look(x,y,w.x,w.y,R.walkGround(w.x,w.y)+1.68);return {role,worker:w.id,vehicle:c.id,phase:w.serviceTask.phase,fixture:w.serviceTask.fixture?.k||null,observed,fixtureVisits,seen:[...seen]};}""",{'role':role,'hour':hour})
    report['municipal'].append(result);capture(p,role+'-municipal-worker');print('actual municipal route',result,flush=True)
+  # Separate public approach in a neighborhood with more verified verge
+  # opportunities. No fixture/worker is injected; normal service spawning.
+  p.evaluate('()=>roc3d.respawnAt({x:1354,y:-531,name:"Public Park Avenue QA"},[],null,{strict:false})')
+  wait(p,'roc3d.me.ready&&!roc3d.travel()&&Math.hypot(roc3d.me.x-1354,roc3d.me.y+531)<80',240000)
+  wait(p,'[...roc3d.chunks.values()].filter(c=>c.group).length>=Math.min(7,roc3d.stream().target.size)&&svcQA.last&&Math.hypot(svcQA.last.player.x-roc3d.me.x,svcQA.last.player.y-roc3d.me.y)<1&&svcQA.T.localCarDemand(roc3d.me).slots.length>20',240000)
+  report['alternatePlans']=p.evaluate("""()=>{const {T,last:C}=svcQA;let cones=0,walks=0;for(const {e,s,p} of T.localCarDemand(C.player).slots){const plan=T.serviceStopPlan({e,s,x:p.x,y:p.y,service:'construction'},C);if(plan){walks++;if(plan.cone)cones++;}}return {cones,walks,fixtures:C.serviceFixtures(C.player.x,C.player.y,250).length};}""")
+  print('Alternate source-validated public site',report['alternatePlans'],flush=True)
   report['worker']=p.evaluate("""()=>{const q=svcQA,T=q.T,C=q.last,R=roc3d;q.reset(16.5);let w=null,c=null,seen=new Set();
     for(let i=0;i<8000;i++){q.old(.1,{...C,hour:16.5,season:'summer',weather:'sun'});for(const v of T.cars)if(v.service)seen.add(v.service);
       w=T.peds.find(p=>p.state==='service'&&['construction','utility'].includes(p.serviceRole)&&p.serviceTask?.phase==='wait'&&p.serviceTask.cone);if(w){c=T.cars.find(c=>c.id===w.serviceTask.vehicle);if(c)break;}}
