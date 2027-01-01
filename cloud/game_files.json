@@ -148,6 +148,7 @@
   "/signs3d.js": "signs3d.js",
   "/street_asset_core.mjs": "street_asset_core.mjs",
   "/neighborhood_evidence.mjs": "neighborhood_evidence.mjs",
+  "/rossman_evidence.mjs": "rossman_evidence.mjs",
   "/market_hardstand.mjs": "market_hardstand.mjs",
   "/street_fixture_style.mjs": "street_fixture_style.mjs",
   "/parking_layout.mjs": "parking_layout.mjs",

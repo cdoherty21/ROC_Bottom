@@ -72,6 +72,7 @@ import {turfNeedsConform} from '/vegetation_core.mjs';
 import {plantTrees, leafLitter, litterTexture, leafTexture, tickTrees, settleHeights, treePits, tipTree} from '/tree3d.js';
 import {flagstones, flagAngle, flagUV, kerbFinish} from '/sidewalk.js';
 import {applyNeighborhoodEvidence,reviewedNoSidewalk} from '/neighborhood_evidence.mjs';
+import {applyRossmanSurfaces,reviewedRossmanNoSidewalk,rossmanHouseProfile} from '/rossman_evidence.mjs';
 import {addPuddles, addLowRelief, updateReflection} from '/wet_reflect.js';
 import {attach as attachRelief, detach as detachRelief, RELIEF as STREET_RELIEF} from '/relief3d.js';
 import {build as buildDefects} from '/defects3d.js';
@@ -1576,7 +1577,7 @@ function buildChunk(id, features, d, streets) {
     const major=['motorway','trunk','primary','secondary','tertiary'].includes(hw);
     const taggedWidth=Number(tags.width), lanes=Number(tags.lanes);
     const half=taggedWidth>0&&taggedWidth<40 ? taggedWidth/2 : path ? 1 : lanes>0&&lanes<=10 ? lanes*1.65 : major ? 5 : 3.2;
-    const sidewalk=!path&&!reviewedNoSidewalk(f)&&tags.sidewalk!=='no'&&tags.sidewalk!=='none'&&['primary','secondary','tertiary','residential','living_street','unclassified'].includes(hw);
+    const sidewalk=!path&&!reviewedNoSidewalk(f)&&!reviewedRossmanNoSidewalk(f)&&tags.sidewalk!=='no'&&tags.sidewalk!=='none'&&['primary','secondary','tertiary','residential','living_street','unclassified'].includes(hw);
     let run=0;
     for(let i=1;i<f.points.length;i++){
       const [ax,ay]=f.points[i-1],[bx,by]=f.points[i], dx=bx-ax,dy=by-ay,L=Math.hypot(dx,dy);
@@ -2318,7 +2319,7 @@ function buildChunk(id, features, d, streets) {
       const n = near(h.cx, h.cy);
       h.front = n && n.d < 45 ? [(n.px - h.cx) / (n.d || 1), (n.py - h.cy) / (n.d || 1)] : null;
       h.key = n && n.d < 60 ? `${n.name}|${n.side}` : 'none:' + h.f.id;
-      h.garage = ['garage', 'garages', 'shed', 'carport'].includes(h.f.tags?.building) || Math.abs(ringArea(h.ring)) < 42;
+      h.garage = rossmanHouseProfile(h.f)?.family==='garage' || ['garage', 'garages', 'shed', 'carport'].includes(h.f.tags?.building) || Math.abs(ringArea(h.ring)) < 42;
       h.storeys = storeysFor(h.height, Math.abs(ringArea(h.ring))); h.area = Math.abs(ringArea(h.ring));
       if (!h.garage) { if (!blocks.has(h.key)) blocks.set(h.key, []); blocks.get(h.key).push(h); }
     }
@@ -2326,19 +2327,21 @@ function buildChunk(id, features, d, streets) {
     for (const h of kitHouses) {
       const inferred = h.garage ? 'garage' : blockFamily(blocks.get(h.key) || [h]);
       const assessed = !h.garage && !h.f._zoningProtected && !wallColour(h.f) ? assessedHouseFamily(h.f,h.height,h.area) : null;
-      const family = assessed || (h.f.regional_placeholder&&!h.garage ? regionalHouseFamily(h.f,{height:h.height,area:h.area,blockFamily:inferred}) : inferred);
+      const frontage=rossmanHouseProfile(h.f);
+      const family = assessed || frontage?.family || (h.f.regional_placeholder&&!h.garage ? regionalHouseFamily(h.f,{height:h.height,area:h.area,blockFamily:inferred}) : inferred);
       const mappedMaterial=mappedWall(h.f.tags), representative=h.f.regional_placeholder&&!h.garage&&!mappedMaterial?representativeHouseWall(h.f,h.height,h.area,h.cx,h.cy):null;
       const roofTag = taggedRoof(h.f);
       const sampled = !roofTag && sample ? roofColourFrom(h.ring, sample) : null;
-      const args = {id: h.f.id, ring: h.ring, base: h.base, height: h.height, front: h.front, family, key: h.key,
-        roofColour: roofTag || sampled || h.f.roof_swatch || roofPhotoTone(h.f) || (h.f.regional_placeholder?estimatedRoof(h.f,h.height):null), garage: h.garage,
+      const args = {id: h.f.id, ring: h.ring, base: h.base, height: h.height, front: frontage?.front || h.front, family, key: h.key,
+        roofColour: roofTag || sampled || h.f.roof_swatch || frontage?.roofColour || roofPhotoTone(h.f) || (h.f.regional_placeholder?estimatedRoof(h.f,h.height):null), garage: h.garage,
         preserveHeight:!!h.f.regional_placeholder, heightEvidence:h.heightEvidence,
-        roofSource: roofTag ? 'OSM roof:colour' : sampled ? 'aerial photo sample' : h.f.roof_swatch ? 'NYS aerial estimate' : roofPhotoTone(h.f) ? MEDIUM_SOURCE : h.f.regional_placeholder ? "estimated representative roof finish" : null,
-        wallColour: wallColour(h.f), wallMaterial: mappedMaterial || representative, wallMaterialSource:representative ? "representative neighborhood material estimate" : null, roofShape: h.f.tags?.['roof:shape'], weatherFeature:{id:h.f.id,tags:h.f.tags,architecture:h.f.architecture}};
+        roofSource: roofTag ? 'OSM roof:colour' : sampled ? 'aerial photo sample' : h.f.roof_swatch ? 'NYS aerial estimate' : frontage?.roofColour ? 'NYS ITS spring 2023 ortho; interpreted roof tone' : roofPhotoTone(h.f) ? MEDIUM_SOURCE : h.f.regional_placeholder ? "estimated representative roof finish" : null,
+        wallColour: wallColour(h.f), wallMaterial: mappedMaterial || representative, wallMaterialSource:representative ? "representative neighborhood material estimate" : null, roofShape: h.f.tags?.['roof:shape'] || frontage?.roofShape, sourceSiding:!mappedMaterial?frontage?.sidingKind:null, weatherFeature:{id:h.f.id,tags:h.f.tags,architecture:h.f.architecture}};
       let plan = planHouse(args);
       // A dated style must not displace the measured roof height.
       if (assessed && plan && h.height!=null && Math.abs(plan.eave+plan.rise-h.base-h.height)>.35) plan=planHouse({...args,family:inferred});
       if (assessed && plan?.family===assessed) plan.evidence.style='2012 municipal assessment; compatible estimated house form';
+      else if(frontage&&plan){plan.evidence.style='NYS public parcel architecture; '+frontage.recordStyle;plan.evidence.roof_shape=frontage.roofShape?'Spring 2023 aerial interpretation':'Estimated';}
       if (plan?.frontEdge && !plan.garage) {
         const e = plan.frontEdge;
         frontWalk((e.ax + e.bx) / 2, (e.ay + e.by) / 2, e.nx, e.ny);
@@ -2605,6 +2608,7 @@ function syncChunks() {
         return;
       }
       const evidence=applyNeighborhoodEvidence(id,data.streets,d.data?.trees,data.features);
+      evidence.streets=applyRossmanSurfaces(id,evidence.streets,data.features);
       if(evidence.streets!==data.streets)data.streets=evidence.streets;
       data.streets=applyMarketHardstand(id,data.streets,data.features);
       if(d.data&&evidence.trees!==d.data.trees)d.data={...d.data,trees:evidence.trees};
@@ -3060,7 +3064,7 @@ function surfaceAt(x,y,z=me.z){
       if(f.kind!=='road')continue;const t=f.tags||{},hw=t.highway;
       if((t.bridge&&t.bridge!=='no')||(t.tunnel&&t.tunnel!=='no')||t.indoor==='yes'||Number(t.layer)<0||(['footway','cycleway','path','pedestrian'].includes(hw)&&Number(t.layer)>0)||['steps','construction','proposed'].includes(hw))continue;
       const path=['footway','path','cycleway','pedestrian'].includes(hw),major=['motorway','trunk','primary','secondary','tertiary'].includes(hw),w=Number(t.width),lanes=Number(t.lanes),half=w>0&&w<40?w/2:path?1:lanes>0&&lanes<=10?lanes*1.65:major?5:3.2;
-      const hasWalk=!path&&!reviewedNoSidewalk(f)&&t.sidewalk!=='no'&&t.sidewalk!=='none'&&['primary','secondary','tertiary','residential','living_street','unclassified'].includes(hw);
+      const hasWalk=!path&&!reviewedNoSidewalk(f)&&!reviewedRossmanNoSidewalk(f)&&t.sidewalk!=='no'&&t.sidewalk!=='none'&&['primary','secondary','tertiary','residential','living_street','unclassified'].includes(hw);
       for(let i=1;i<(f.points?.length||0);i++){
         const [ax,ay]=f.points[i-1],[bx,by]=f.points[i],dx=bx-ax,dy=by-ay,len=Math.hypot(dx,dy);if(len<.01)continue;
         const u=((x-ax)*dx+(y-ay)*dy)/len,v=((y-ay)*dx-(x-ax)*dy)/len;if(u<0||u>len||Math.abs(v)>half+1.8)continue;
