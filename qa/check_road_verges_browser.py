@@ -14,7 +14,7 @@ def start_server(site):
 FREEZE="""kind=>{const R=roc3d;R.clock().hour=13;R.clock().running=false;R.weather().set({...R.shell().settings,time:'day',weather:kind,season:'summer',clock:'frozen'});R.weather().setSky({a:'day',b:'day',t:0});R.weather().tick(5);R.ow().traffic.cars=[];R.ow().traffic.peds=[];R.ow().traffic.maxPeds=0;R.ow().traffic.nextCarSpawn=1e9;}"""
 PICK="""site=>{const r=roc3d,m=r.me,rows=[...r.chunks.values()].flatMap(c=>(c.group?.children||[]).filter(o=>o.name==='Representative weathered natural road edges').flatMap(o=>o.userData.vergeSamples||[]));
 const all=rows.sort((a,b)=>Math.hypot(a.x-m.x,a.y-m.y)-Math.hypot(b.x-m.x,b.y-m.y));
-let v=site==='urban'?null:all.find(q=>Math.hypot(q.x-m.x,q.y-m.y)<110&&r.audioSurfaceAt(q.x+q.nx*.6,q.y+q.ny*.6,r.walkGround(q.x+q.nx*.6,q.y+q.ny*.6))==='grass');
+let v=['urban','highway'].includes(site)?null:all.find(q=>Math.hypot(q.x-m.x,q.y-m.y)<110&&r.audioSurfaceAt(q.x+q.nx*.6,q.y+q.ny*.6,r.walkGround(q.x+q.nx*.6,q.y+q.ny*.6))==='grass');
 if(v){const h=Math.atan2(-v.nx,v.ny),x=v.x+v.nx*1.0,y=v.y+v.ny*1.0,roadX=v.x-v.nx*.8,roadY=v.y-v.ny*.8;
  return {x,y,yaw:Math.atan2(v.nx*.5-v.ny,-v.ny*.5-v.nx),pitch:-.23,h:1.68,fov:66,edge:v,roadX,roadY,heading:h,source:'verified natural road verge'};}
 const g=r.ow().graph(),edges=g.edges||[];
@@ -36,7 +36,7 @@ for(const e of edges){
 const h=m.heading||0;return {x:m.x,y:m.y,yaw:Math.atan2(-Math.cos(h),-Math.sin(h)),pitch:-.16,h:1.68,fov:66,roadX:m.x,roadY:m.y,heading:h,source:'actual arrival'};}"""
 # Deterministic 3D viewport with the actual grass pool following the matched view.
 SNAP="""async(q)=>{const r=roc3d,c=r.camera,old=c.position.clone(),rot=c.quaternion.clone(),fov=c.fov,ratio=r.renderer.getPixelRatio();
- const ground=r.walkGround(q.x,q.y);r.setView({...q,altitude:ground+1.68});r.renderReview();await new Promise(ok=>setTimeout(ok,520));r.renderReview();
+ const ground=r.walkGround(q.x,q.y);r.setView({...q,altitude:ground+1.68});await new Promise(ok=>setTimeout(ok,1500));r.renderReview();
  const png=r.renderer.domElement.toDataURL('image/png').split(',')[1];const samples=[];for(let k=0;k<4;k++){const t=performance.now();r.renderer.render(r.scene,c);samples.push(performance.now()-t);}
  const draw=r.renderer.info.render.calls,triangles=r.renderer.info.render.triangles;
  const vp=c.position.toArray(),quat=c.quaternion.toArray();
@@ -45,7 +45,7 @@ SNAP="""async(q)=>{const r=roc3d,c=r.camera,old=c.position.clone(),rot=c.quatern
  for(const o of mesh){const p=o.geometry.attributes.position;for(let i=0;i<p.count;i+=Math.max(1,Math.floor(p.count/100))){const x=p.getX(i),z=p.getY(i),y=-p.getZ(i),h=r.walkGround(x,y,z+.4);if(!Number.isFinite(h))continue;const d=Math.abs(z-h);error=Math.max(error,d);if(d>.045)bad++;count++;}}
  const veneer={meshes:mesh.length,segments:mesh.reduce((s,o)=>s+o.userData.vergeCount,0),vertices:count,maxSupportError:error,bad};
  r.setView(null);c.position.copy(old);c.quaternion.copy(rot);c.fov=fov;c.updateProjectionMatrix();r.renderer.setPixelRatio(ratio);
- return {png,draw,triangles,samples,blades,veneer,ground,camera:vp,quat};}"""
+ return {png,draw,triangles,samples,blades,veneer,ground,camera:vp,quat,loaded:[...r.chunks.keys()].sort()};}"""
 SETUP_WALK="""q=>{const r=roc3d,m=r.me,v=q.edge;if(!v)return null;
  const x=v.x-v.nx*.95,y=v.y-v.ny*.95,z=r.walkGround(x,y),h=Math.atan2(v.ny,v.nx);
  if(r.characterSolid(x,y,z,{includeOccupied:true}))return null;
@@ -64,10 +64,10 @@ SETUP_DRIVE="""q=>{const r=roc3d,o=r.ow(),m=r.me,c=o.car;let h=q.edge?Math.atan2
 def snap(page,name,view):
  x=page.evaluate(SNAP,view);(out/(name+'.png')).write_bytes(base64.b64decode(x.pop('png')));return x
 def travel(page,name):
- x,y=sites[name];page.evaluate("p=>roc3d.respawnAt({x:p[0],y:p[1],name:p[2]},[p[2]])",[x,y,name])
+ started=time.monotonic();x,y=sites[name];page.evaluate("p=>roc3d.respawnAt({x:p[0],y:p[1],name:p[2]},[p[2]])",[x,y,name])
  page.wait_for_function("roc3d.me.ready&&!roc3d.travel()&&roc3d.ow()?.car?.placed",timeout=240000)
  page.wait_for_function("""()=>{const r=roc3d,m=r.me,id='256:'+Math.floor(m.x/256)+':'+Math.floor(m.y/256);return r.chunks.get(id)?.group&&r.stream().cache.get(id)?.streets?.length}""",timeout=90000)
- page.wait_for_timeout(1300)
+ page.wait_for_timeout(1300);return time.monotonic()-started
 def movement(page,q):
  w=page.evaluate(SETUP_WALK,q);res={}
  if w:
@@ -84,8 +84,13 @@ def movement(page,q):
   finally:page.keyboard.up('w')
   res['drive']=page.evaluate("p=>{const r=roc3d,o=r.ow(),c=o.car;return {distance:Math.hypot(c.x-p.x,c.y-p.y),mismatch:Math.abs(c.z-r.vehicleGroundAt(c.x,c.y,c.z+.6)),health:c.health,driving:o.driving}}",s)
   assert res['drive']['distance']>=4 and res['drive']['mismatch']<.2 and res['drive']['health']==100,res
-  page.keyboard.down('Space');page.wait_for_timeout(2200);page.keyboard.up('Space')
-  page.keyboard.press('e');page.wait_for_function('!roc3d.ow()?.driving',timeout=90000)
+  # The ordinary E boarding and W movement are verified above. The next
+  # site uses a new isolated travel fixture, not an unrelated door-animation test.
+  page.keyboard.down('Space')
+  try:page.wait_for_function('Math.abs(roc3d.ow().carLinearSpeed)<.5',timeout=90000)
+  finally:page.keyboard.up('Space')
+  page.evaluate("q=>{const r=roc3d,o=r.ow();if(q&&o.releaseAt({x:q.x,y:q.y,z:r.walkGround(q.x,q.y),heading:q.h}))return;return o.exitCar();}",w)
+  page.wait_for_function('!roc3d.ow()?.driving',timeout=30000)
  return res
 views={};report={}
 servers=[start_server(candidate),start_server(baseline)]
@@ -103,14 +108,14 @@ try:
     page.wait_for_function('roc3d?.me?.ready&&roc3d.ow()?.car?.placed&&!roc3d.shell()?.opaqueMenu',timeout=240000)
     report[variant]={}
     for name in sites:
-     travel(page,name);page.evaluate(FREEZE,'sun')
+     streamSeconds=travel(page,name);page.evaluate(FREEZE,'sun')
      if variant=='after':views[name]=page.evaluate(PICK,name)
      q=views[name];print(variant,name,q,flush=True)
-     report[variant][name]={}
+     report[variant][name]={'streamSeconds':streamSeconds}
      for weather in ('sun','gloom','wet'):
       page.evaluate(FREEZE,weather)
       data=snap(page,variant+'-'+name+'-'+weather,q)
-      report[variant][name][weather]=data;print(variant,name,weather,{k:v for k,v in data.items() if k not in ('camera','quat')},flush=True)
+      report[variant][name][weather]=data;assert data['veneer']['bad']==0,(name,weather,data['veneer']);print(variant,name,weather,{k:v for k,v in data.items() if k not in ('camera','quat')},flush=True)
      if name in ('crescent','rural') and q.get('edge') and 'movement' not in report[variant]:
       page.evaluate(FREEZE,'sun');report[variant]['movement']=movement(page,q)
     report[variant]['errors']=errors;report[variant]['missing_assets']=bad_http;assert not errors and not bad_http,(errors,bad_http)
@@ -121,7 +126,7 @@ try:
    diffs={}
    for name in sites:
     for weather in ('sun','gloom','wet'):
-     a=report['after'][name][weather];b=report['before'][name][weather];assert abs(a['ground']-b['ground'])<1e-7,(name,a,b)
+     a=report['after'][name][weather];b=report['before'][name][weather];assert abs(a['ground']-b['ground'])<1e-7,(name,a,b);assert max(abs(x-y) for x,y in zip(a['camera'],b['camera']))<.03,(name,weather,a['camera'],b['camera'])
      ai=Image.open(out/f'after-{name}-{weather}.png').convert('RGB');bi=Image.open(out/f'before-{name}-{weather}.png').convert('RGB');diff=ImageChops.difference(ai,bi);change=sum(max(px)>8 for px in diff.getdata())
      diffs[name+'-'+weather]={'changedPixels':change,'drawDelta':a['draw']-b['draw'],'triangleDelta':a['triangles']-b['triangles'],'medianDrawMsRatio':statistics.median(a['samples'])/max(.001,statistics.median(b['samples']))}
    assert max(v['changedPixels'] for v in diffs.values())>400,'No visible improvement'

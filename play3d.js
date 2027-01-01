@@ -1726,7 +1726,9 @@ function buildChunk(id, features, d, streets) {
     const hard=streets.filter(v=>['parking','sidewalk','plaza','bike','crosswalk'].includes(v.kind)),hardBins=spatialCells(hard,v=>bbox(v.rings[0]));
     const rawLand=[1,2].includes(d.data?.landcover?.schema)&&d.data.landcover.n===64?Uint8Array.from(atob(d.data.landcover.cells),c=>c.charCodeAt(0)):null;
     const landIndex=(x,y)=>2*(Math.floor((y-y0)/4)*64+Math.floor((x-x0)/4));
-    const sourceBlocked=(x,y)=>depotCleared(x,y)||nearBlocks(x,y)||Water.waterAt(x,y)||Water.nearDeck(x,y,.5)!==null||photorealCovers(x,y);
+    nearBlocks(x0,y0); // reuse the existing feature records, but spatially index the verge's repeated probes
+    const vergeBuildingBins=spatialCells(regionPoleBlock||[],c=>c.box);
+    const sourceBlocked=(x,y)=>depotCleared(x,y)||cellItems(vergeBuildingBins,x,y).some(c=>insideSurface(x,y,c.rs))||Water.waterAt(x,y)||Water.nearDeck(x,y,.5)!==null||photorealCovers(x,y);
     vergeNatural=(x,y)=>{
       if(x<=x0||x>=x1||y<=y0||y>=y1||sourceBlocked(x,y)||cellItems(hardBins,x-x0,y-y0).some(v=>insideSurface(x-x0,y-y0,v.rings)))return false;
       const i=landIndex(x,y);if(cropTile?.raw[i]||rawLand?.[i])return false;

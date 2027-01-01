@@ -86,12 +86,12 @@ const GLSL = `
   // irregular soft patches and rare fine seams, never black cartoon lines.
   vec3 rocWearSurface(vec2 xy){
     float coarse=rocPaveNoise(xy*.085+19.),fine=rocPaveNoise(xy*.43+81.);
-    float patch=smoothstep(.68,.87,coarse*.74+fine*.26);
+    float repairMask=smoothstep(.68,.87,coarse*.74+fine*.26);
     float seam=abs(rocPaveNoise(xy*.71+31.)-.51);
     float aa=max(.004,fwidth(seam)*1.1);
     float crack=(1.-smoothstep(.004,.014+aa,seam))*smoothstep(.66,.86,coarse)* (1.-smoothstep(.02,.14,length(dFdx(xy))+length(dFdy(xy))));
-    float binder=1.+.09*(fine-.5)-.16*patch-.13*crack;
-    return vec3(binder, binder*(1.+.014*(coarse-.5)),binder*(1.-.028*patch));
+    float binder=1.+.09*(fine-.5)-.16*repairMask-.13*crack;
+    return vec3(binder, binder*(1.+.014*(coarse-.5)),binder*(1.-.028*repairMask));
   }
   vec3 gGrain, gPave; vec2 gSlope;`;
 
