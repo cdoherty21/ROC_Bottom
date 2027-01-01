@@ -29,9 +29,9 @@
         "relationships": "Anthony equal partner; Lauren girlfriend; Lex sister; Wilkie roommate; Ringo existing game companion, not in script."
       },
       "motion": {
-        "walkMps": 1.43,
-        "jogMps": 3.1,
-        "sprintMps": 5.3,
+        "walkMps": 1.5,
+        "jogMps": 4.1,
+        "sprintMps": 7.3,
         "leanDegrees": 6,
         "blinkSeconds": {
           "min": 2.4,

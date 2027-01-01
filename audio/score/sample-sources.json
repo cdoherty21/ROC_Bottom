@@ -1,0 +1,88 @@
+{
+  "license": "CC0-1.0",
+  "license_url": "https://versilian-studios.com/vsco-community/",
+  "revision": "52ceb8232052f43e60090dbdccc6eff7d0252ac2",
+  "repo": "https://github.com/sgossner/VSCO-2-CE",
+  "samples": {
+    "Keys/Upright Piano/Player_dyn1_rr1_012.wav": {
+      "sha256": "16be23a8378185f1b392600d3fa800a206945543866548640f7573534f76faf2",
+      "midi": 45,
+      "instrument": "piano"
+    },
+    "Keys/Upright Piano/Player_dyn1_rr1_018.wav": {
+      "sha256": "01387cb5318c5abf11410ae8e2f4ef6aa83ec03254b4bccfe865aba262a2e412",
+      "midi": 57,
+      "instrument": "piano"
+    },
+    "Keys/Upright Piano/Player_dyn1_rr1_022.wav": {
+      "sha256": "660e57ad8fd868ed9c56fe36e4862a6aff1cb65b7838a568d4c4f2f0865ad1ab",
+      "midi": 65,
+      "instrument": "piano"
+    },
+    "Keys/Upright Piano/Player_dyn1_rr1_024.wav": {
+      "sha256": "916c3ec2d61fb421e74fb4866ef75d3ef17e9d88e9dc858da24159846489d33f",
+      "midi": 69,
+      "instrument": "piano"
+    },
+    "Keys/Upright Piano/Player_dyn1_rr1_010.wav": {
+      "sha256": "6bdbe8457f7b921ddfd2456aa5dd5932e60a687ca6fb255b3b80ffc6eecbd199",
+      "midi": 41,
+      "instrument": "piano"
+    },
+    "Keys/Upright Piano/Player_dyn1_rr1_020.wav": {
+      "sha256": "08242e8d1c865c8cdc794cc7921d3d9663bedb5a12bfefe0de13aaa86fd23133",
+      "midi": 61,
+      "instrument": "piano"
+    },
+    "Strings/Cello Section/susvib/susvib_A2_v1_1.wav": {
+      "sha256": "c97a003184fdcb153d6b6c0bae8d82a90592a1b04b06bd7caaeda8b9776d5284",
+      "midi": 57,
+      "instrument": "bow"
+    },
+    "Strings/Cello Section/pizzT/pizzT_B1_v1_RR1.wav": {
+      "sha256": "33bbfc9664e8536e8931fba5c53ab4e06abeb6f75fc3b6186bcdb159d6000604",
+      "midi": 47,
+      "instrument": "pizz"
+    },
+    "Strings/Cello Section/pizzT/pizzT_A2_v1_RR1.wav": {
+      "sha256": "3ef328e9c07e58797bb65831edef89b1fc946013a736826b6e380776c91b1f83",
+      "midi": 57,
+      "instrument": "pizz"
+    },
+    "Strings/Cello Section/pizzT/pizzT_C3_v1_RR1.wav": {
+      "sha256": "63353870ad00cebe9882b96abcceae12480d37b78b62ded6228fb638871e8a81",
+      "midi": 60,
+      "instrument": "pizz"
+    },
+    "Strings/Cello Section/pizzT/pizzT_F2_v1_RR1.wav": {
+      "sha256": "ff44e135372083b7c7989fc741c2ebc97bf91f11c5ba7d3c99bcf2c967f6c4e8",
+      "midi": 53,
+      "instrument": "pizz"
+    },
+    "Strings/Cello Section/pizzT/pizzT_G1_v1_RR1.wav": {
+      "sha256": "4bfeddd80e7dd07d71f627d16b7458231c6b14118b8b8b3fe039ba8b73d88236",
+      "midi": 43,
+      "instrument": "pizz"
+    },
+    "Strings/Cello Section/susvib/susvib_B1_v1_1.wav": {
+      "sha256": "4f95c087c4b8d87ee591e9d39c3c9caf085c6f1b9125eac3ca9e4e637da628ee",
+      "midi": 47,
+      "instrument": "bow"
+    },
+    "Keys/Upright Piano/Player_dyn1_rr1_016.wav": {
+      "sha256": "f1a3a542cf70a13aa865ce130d50d72cd735449e605d1c5a45dc06b5a60b27fd",
+      "midi": 53,
+      "instrument": "piano"
+    },
+    "Strings/Cello Section/susvib/susvib_E1_v1_1.wav": {
+      "sha256": "de31a61b02d4e1d5a79b8bc432b0f35fe2e434290ad34402cc0f2dd7dc278cde",
+      "midi": 40,
+      "instrument": "bow"
+    },
+    "Strings/Cello Section/susvib/susvib_F2_v1_1.wav": {
+      "sha256": "162054eab4ba118924f8f8986cf1b17ccfd65211d1945743ffbae30b4953f901",
+      "midi": 53,
+      "instrument": "bow"
+    }
+  }
+}

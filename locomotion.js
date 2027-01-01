@@ -14,9 +14,9 @@
 import {CHARACTER,sweepMove} from './collision_core.mjs';
 
 export const MOVE = {
-  walk: 1.55, jog: 3.6, sprint: 6.6, crouch: 1.3, swimNote: 'swimming stays in water3d.js',
-  accel: 9, sprintAccel: 6, decel: 12, airControl: .18,
-  turnSlow: 13, turnFast: 5.5, // rad/s at walking pace and at a full sprint
+  walk: 1.9, jog: 4.3, sprint: 7.6, crouch: 1.8, swimNote: 'swimming stays in water3d.js',
+  accel: 15, sprintAccel: 10, decel: 19, airControl: .18,
+  turnSlow: 14, turnFast: 8, // rad/s at walking pace and at a full sprint
   jump: 4.9, gravity: 9.81, coyote: .14, buffer: .16,
   stepUp: CHARACTER.stepHeight, stepDown: .35, radius: CHARACTER.radius, height: CHARACTER.height, skin: CHARACTER.skin, maxSlope: CHARACTER.maxSlope,
   vaultMax: 1.25, climbMax: 2.3, reach: .75,
@@ -237,9 +237,9 @@ export function knockDown(m, fromX, fromY, strength = 4) {
   m.vx = dx / L * strength; m.vy = dy / L * strength; m.action = {kind: 'knockdown', t: 0, dur: .9 + strength * .05}; return true;
 }
 
-// Full keyboard direction is a normal walk; analog tilt continues to
+// The keys jog (the owner's rule: walking was too slow to get around); holding Alt strolls. Analog tilt continues to
 // determine gait independently. Scripted approaches retain authored intent.
 export function keyboardWalkIntent(keys,autoMove=null){
   if(autoMove)return !!autoMove.walk;
-  return !keys.has('alt')&&['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].some(k=>keys.has(k));
+  return keys.has('alt')&&['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].some(k=>keys.has(k));
 }
