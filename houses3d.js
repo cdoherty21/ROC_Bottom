@@ -81,7 +81,7 @@ export function storeysFor(height, area) {
  * height: LiDAR top or explicit source height above base, or null; front: unit vector toward the street (or null); family: from blockFamily;
  * key: block key for the siding palette; roofColour: '#rrggbb' from the aerial photo or null.
  */
-export function planHouse({id, ring, base, height, front, family, key, roofColour, garage, wallColour, wallMaterial, roofSource, roofShape, preserveHeight=false, heightEvidence=null, wallMaterialSource=null, weatherFeature=null}) {
+export function planHouse({id, ring, base, height, front, family, key, roofColour, garage, wallColour, wallMaterial, roofSource, roofShape, preserveHeight=false, heightEvidence=null, wallMaterialSource=null, weatherFeature=null, sourceSiding=null}) {
   const fam = FAMILIES[garage ? 'garage' : family] || FAMILIES.ranch;
   const box = orientedBox(ring); if (!box) return null;
   const area = Math.abs(ringArea(ring));
@@ -113,10 +113,10 @@ export function planHouse({id, ring, base, height, front, family, key, roofColou
   }
   if (preserveHeight && !frontEdge) for(let i=0;i<ring.length;i++){const [ax,ay]=ring[i],[bx,by]=ring[(i+1)%ring.length],L=Math.hypot(bx-ax,by-ay);if(L>=1.65&&(!frontEdge||L>frontEdge.L)){frontEdge={i,ax,ay,bx,by,L,nx:(ccw?by-ay:ay-by)/L,ny:(ccw?ax-bx:bx-ax)/L,score:0,estimated:true};}}
   return {id, ring, base, eave, rise, box, area, storeys, foundation, preserveHeight, weatherFeature, garage: !!garage, family: garage ? 'garage' : family, roof,
-    overhang: .35, siding, sidingKind: masonry ? wallMaterial : fam.siding, shutters: !!fam.shutters, roofColour: roofColour || ['#4a4a4c', '#5a4f46', '#41464b', '#665f55', '#34373b'][n % 5],
+    overhang: .35, siding, sidingKind: masonry ? wallMaterial : ['vinyl','clapboard','shingle'].includes(sourceSiding)?sourceSiding:fam.siding, shutters: !!fam.shutters, roofColour: roofColour || ['#4a4a4c', '#5a4f46', '#41464b', '#665f55', '#34373b'][n % 5],
     porch: frontEdge && fam.porch ? fam.porch : null, frontEdge,
     evidence: {footprint: 'OpenStreetMap', height: source, roof_colour: roofSource || (roofColour ? 'aerial photo sample' : 'estimated'),
-      style: 'estimated from block (storeys, footprint size)', siding: wallColour ? 'OSM building:colour' : 'estimated', material: masonry ? (wallMaterialSource || 'OSM building:material') : 'estimated', porch: 'estimated', windows: 'estimated'}};
+      style: 'estimated from block (storeys, footprint size)', siding: wallColour ? 'OSM building:colour' : 'estimated', material: masonry ? (wallMaterialSource || 'OSM building:material') : sourceSiding?'Exterior record; representative material':'estimated', porch: 'estimated', windows: 'estimated'}};
 }
 
 // ---------------------------------------------------------------------------

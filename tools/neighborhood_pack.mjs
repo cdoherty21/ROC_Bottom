@@ -16,3 +16,16 @@ export function packNeighborhoodEvidence(map){
  }
  return stats;
 }
+
+import {ROSSMAN_SURFACES,applyRossmanSurfaces} from '../rossman_evidence.mjs';
+export function packRossmanEvidence(map){
+ const stats={tiles:0,driveways:0,removedWalkM2:0};
+ for(const [id,p] of Object.entries(ROSSMAN_SURFACES)){
+   const cp=path.join(map,'chunks',id.replaceAll(':','_')+'.json.gz');
+   if(!fs.existsSync(cp))continue;
+   const c=read(cp),next=applyRossmanSurfaces(id,c.streets,c.features);
+   if(next===c.streets)continue;
+   c.streets=next;write(cp,c);stats.tiles++;stats.driveways+=p.driveways.length;stats.removedWalkM2+=p.removedM2;
+ }
+ return stats;
+}
