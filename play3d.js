@@ -2799,6 +2799,7 @@ function placeFailureCamera(){
   SIGHT.value.copy(center);
 }
 window.rocUISound=uiSound;
+addEventListener('keydown',e=>{if(e.key==='Escape'&&cancelMissionTravel()){e.preventDefault();e.stopImmediatePropagation();}},true);
 const gps=new window.GPS(()=>me.ready?{...me,driving:!!OW?.driving}:null,()=>world,()=>{keys.clear();if(document.pointerLockElement)document.exitPointerLock?.();},false,(point,name)=>fastTravelWaypoint(point,name,{fromMap:true}),mapTravelUnavailable);
 // Curated game destinations are only existing public street approach anchors;
 // fictional base names do not expose any private address, structure or entrance.
@@ -3260,6 +3261,18 @@ function fastTravelWaypoint(point,name,{fromMap=false}={}) {
   if(!world?.chunks?.some(c=>c.id===stream.id(x,y)))return false;
   const accepted=respawnAt({x,y,name:name||'Waypoint'},[name||'Waypoint','Fast travel complete'],()=>writeSave(),{strict:true});if(accepted)globalThis.rocUISound?.('travel');return accepted;
 }
+// Story trips reuse the strict fade/stream pipeline; the single live
+// vehicle stays seated and unchanged until a validated arrival commits.
+function storyTransit(offer){
+  if(!offer||storyInterior.active||FLIGHT?.active||subway.active||!me.ready||!stream||controlsLocked()||REVIEW||SHELL?.paused||!OW?.driving||OW.carAction||OW?.police?.wanted?.stars||!Number.isFinite(offer.x)||!Number.isFinite(offer.y)||regionMap&&!regionMap.contains(offer.x,offer.y)||!world?.chunks?.some(c=>c.id===stream.id(offer.x,offer.y)))return false;
+  const accepted=respawnAt({x:offer.x,y:offer.y,name:offer.name},[offer.name,'Arrived · continue the mission'],()=>writeSave(),{strict:true,mission:offer});
+  if(accepted)globalThis.rocUISound?.('travel');return accepted;
+}
+function cancelMissionTravel(){
+  const T=TRAVEL;if(!T?.mission||T.returning)return false;
+  Object.assign(T,{x:T.origin.x,y:T.origin.y,t:0,returning:true,name:'Travel cancelled',lines:['Travel cancelled','Returning to your parked vehicle and current objective.'],done:null});
+  travelEl.querySelector('#cancel-story-travel')?.remove();return true;
+}
 function safeWaypointSpawn(tx,ty) {
   let best=null;
   for(const chunk of stream.cache.values())for(const f of chunk.features){
@@ -3286,9 +3299,9 @@ function respawnAt(site, lines = [], done = null, options = {}) {
   if(storyInterior.active){storyInterior.exit({force:true,saveNow:false,silent:true});storyInterior.clearPending();}
   finishImpact();
   if(regionMap&&!regionMap.contains(site.x,site.y)){if(options.strict)return false;site={x:spawnPoint[0],y:spawnPoint[1],name:'Liberty Pole'};lines=['Liberty Pole','Destination outside the story region; returned to the city.'];}
-  OW?.cancelInteraction?.();
+  if(!options.mission)OW?.cancelInteraction?.();
   const door=!options.strict&&Number.isFinite(site.door?.x)&&Number.isFinite(site.door?.y)?site.door:null; // the jail lets you out at its own door
-  TRAVEL = {x: door?.x??site.x, y: door?.y??site.y, name: site.name, lines, done, t: 0,serial:++travelSerial,strict:!!options.strict,spot:options.spot||null,door,origin:options.strict?{x:me.x,y:me.y,z:me.z,heading:me.heading}:null};
+  TRAVEL = {x: door?.x??site.x, y: door?.y??site.y, name: site.name, lines, done, t: 0,serial:++travelSerial,strict:!!options.strict,spot:options.spot||null,mission:options.mission||null,door,origin:options.strict?{x:me.x,y:me.y,z:me.z,heading:me.heading}:null};
   me.ready = false; me.action = null; me.vz = 0; me.speed = 0; keys.clear();
   // Every streamed travel uses the shared seven-second art/tip rotation.
   window.rocLoading?.stop?.(travelEl);
@@ -3297,6 +3310,8 @@ function respawnAt(site, lines = [], done = null, options = {}) {
   travelEl.style.opacity = 1; travelEl.style.pointerEvents = 'auto';
   if(failure.active)travelEl.style.transition='none';
   window.rocLoading?.start?.(travelEl);
+  if(options.mission){const cancel=document.createElement('button');cancel.id='cancel-story-travel';cancel.textContent='Cancel fast travel · Esc';cancel.style.cssText='position:absolute;z-index:25;bottom:24px;right:24px;background:#18232d;color:#fff;border:1px solid #acb9c4;border-radius:8px;padding:12px 18px;cursor:pointer;font:600 15px system-ui';cancel.addEventListener('click',cancelMissionTravel);travelEl.append(cancel);}
+
   if(failure.active)document.getElementById('roc-failure').style.visibility='hidden';
   return true;
 }
@@ -3307,7 +3322,7 @@ function travelTick(dt) {
   if (!(built && T.t > 1.5) && T.t < 25) return; // after 25 s go with whatever has loaded
   let p;
   if(T.strict){
-    p=T.returning?(built?T.origin:null):T.spot?(built?{...T.spot,z:walkGroundAt(T.x,T.y)}:null):safeWaypointSpawn(T.x,T.y);
+    p=T.returning?(built?T.origin:null):T.mission?(built?OW?.missionLanding?.(T.mission):null):T.spot?(built?{...T.spot,z:walkGroundAt(T.x,T.y)}:null):safeWaypointSpawn(T.x,T.y);
     if(!p){
       if(T.t<25)return;
       if(!T.returning){Object.assign(T,{x:T.origin.x,y:T.origin.y,t:0,returning:true,name:'Travel cancelled',lines:['Travel cancelled','No safe street landing was available. Returning you to your previous location.'],done:null});return;}
@@ -3319,8 +3334,13 @@ function travelTick(dt) {
     const s=free?null:findSpawn([T.x,T.y]);if(!free&&!s&&T.t<25)return;
     p=free?{x:T.x,y:T.y,heading:T.door.heading}:s&&s.d<250?s:{x:T.x,y:T.y};if(!free)T.door=null;
   }
+  if(T.mission&&!T.returning){
+    if(!OW?.commitMissionLanding?.(p,T.mission)){cancelMissionTravel();return;}
+    me.ready=true;
+  }else{
   me.x=p.x;me.y=p.y;me.z=T.strict?p.z+(T.returning?0:.12):(p.z??walkGroundAt(p.x,p.y)+.5);me.vz=0;if(T.strict){me.vx=me.vy=0;me.drawZ=null;me.speed=0;me.grounded=true;}me.heading=T.strict||T.door?p.heading:Math.atan2(T.y-p.y,T.x-p.x)+Math.PI;me.ready=true;
-  if(typeof OW!=='undefined'&&OW?.driving&&!T.returning)OW.releaseAt?.({x:me.x,y:me.y,z:me.z,heading:me.heading});
+  if(typeof OW!=='undefined'&&OW?.driving&&!T.returning&&!T.mission)OW.releaseAt?.({x:me.x,y:me.y,z:me.z,heading:me.heading});
+  }
   TRAVEL = null;
   window.rocLoading?.stop?.(travelEl);travelEl.classList.remove('roc-loading-view');
   travelEl.style.transition='opacity .6s';
@@ -3686,7 +3706,7 @@ async function start() {
   try {
     const data = gameplayData;
     if (data && qs.get('openworld') !== '0') OW = createOpenWorld({scene, camera, renderer, physics, physicsDrive:new RapierDriveAdapter(physics,preparePhysics), me, cam, keys, input, colliderHit, characterSolid, vehicleHullHit, walkGroundAt, vehicleGroundAt, groundAt, loaded, Water, hero, gps, toast, shake: a => rig.shake(a), cinematic: () => { rig.cinematic = !rig.cinematic; toast(rig.cinematic ? 'Cinematic camera' : 'Chase camera'); },
-      saveNow:writeSave, storyInterior, gregNear:()=>gregDoorNear(me.x,me.y), gregEntry:()=>gregDoorNear(me.x,me.y)&&storyInterior.enter({layout:STORY_INTERIORS.greg},{x:me.x,y:me.y,z:me.z,heading:me.heading}), wardrobeReady:()=>actorWardrobeSettled, stream: () => stream, serviceFixtures:(x,y,r)=>[...chunks.values()].flatMap(c=>c.group?.userData?.surveyObjects||[]).filter(f=>['mailbox_home','post_box','bin'].includes(f.k)&&Math.hypot(f.x-x,f.y-y)<r).sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y)).slice(0,48), sidewalkAt:(x,y)=>groundSurfaceAt(x,y,true), audioSurfaceAt:(x,y,z)=>surfaceAt(x,y,z), data, demoCar:driveDemo, low: LOW, firstPerson: () => rig.first, review:!!REVIEW, reviewFlying:()=>reviewControls?.flying, storage:reviewStorage, storyPreview, busy: () => controlsLocked()||!!impactBody||inspector.open||!!SHELL?.paused||!!FLIGHT?.active, playing:()=>!!SHELL?.playing&&!SHELL?.paused&&!controlsLocked(), failureActive:()=>failure.active, failure:(kind,reset)=>kind==='flatlined'?failure.TriggerFlatlined(reset):failure.TriggerCuffed(reset), storyStart:site=>{if(!site?.walk)return false;return respawnAt({x:site.walk[0],y:site.walk[1],name:site.label},['DAY ONE','Morning Shift & Commercial Freight'],()=>{storyInterior.requestWake();OW?.story?.route();writeSave();},{strict:true});}, storyTime:(day,hour)=>{if(CLOCK&&Number.isFinite(hour)){CLOCK.hour=hour;CLOCK.day=Math.max(CLOCK.day,day-1);WEATHER?.setSky(skyAt(hour));skyT=2;}}, storyWeather:winter=>{if(WEATHER&&SHELL){const settings=SHELL.settings;WEATHER.set(winter?{...settings,season:'winter',weather:'snow'}:settings);}}, anim: () => heroAnim, respawn, respawnAt, knock:physicalKnock,
+      saveNow:writeSave, storyInterior, gregNear:()=>gregDoorNear(me.x,me.y), gregEntry:()=>gregDoorNear(me.x,me.y)&&storyInterior.enter({layout:STORY_INTERIORS.greg},{x:me.x,y:me.y,z:me.z,heading:me.heading}), wardrobeReady:()=>actorWardrobeSettled, stream: () => stream, serviceFixtures:(x,y,r)=>[...chunks.values()].flatMap(c=>c.group?.userData?.surveyObjects||[]).filter(f=>['mailbox_home','post_box','bin'].includes(f.k)&&Math.hypot(f.x-x,f.y-y)<r).sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y)).slice(0,48), sidewalkAt:(x,y)=>groundSurfaceAt(x,y,true), audioSurfaceAt:(x,y,z)=>surfaceAt(x,y,z), data, demoCar:driveDemo, low: LOW, firstPerson: () => rig.first, review:!!REVIEW, reviewFlying:()=>reviewControls?.flying, storage:reviewStorage, storyPreview, busy: () => controlsLocked()||!!impactBody||inspector.open||!!SHELL?.paused||!!FLIGHT?.active, playing:()=>!!SHELL?.playing&&!SHELL?.paused&&!controlsLocked(), failureActive:()=>failure.active, failure:(kind,reset)=>kind==='flatlined'?failure.TriggerFlatlined(reset):failure.TriggerCuffed(reset), storyTransit,storyStart:site=>{if(!site?.walk)return false;return respawnAt({x:site.walk[0],y:site.walk[1],name:site.label},['DAY ONE','Morning Shift & Commercial Freight'],()=>{storyInterior.requestWake();OW?.story?.route();writeSave();},{strict:true});}, storyTime:(day,hour)=>{if(CLOCK&&Number.isFinite(hour)){CLOCK.hour=hour;CLOCK.day=Math.max(CLOCK.day,day-1);WEATHER?.setSky(skyAt(hour));skyT=2;}}, storyWeather:winter=>{if(WEATHER&&SHELL){const settings=SHELL.settings;WEATHER.set(winter?{...settings,season:'winter',weather:'snow'}:settings);}}, anim: () => heroAnim, respawn, respawnAt, knock:physicalKnock,
       world: () => ({day: CLOCK?.day ?? 0, hour: CLOCK?.hour ?? 19, rain: WEATHER?.kind === 'rain', weather: WEATHER?.kind, season: WEATHER?.season, night: NIGHT.value, density: density(CLOCK?.hour ?? 19)})});
   } catch (e) { console.warn('Open-world layer unavailable', e); }
   try {

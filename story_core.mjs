@@ -32,6 +32,15 @@ export const stageTarget=(stage,work=0,sites=STORY_SITES)=>{
 export function canReach(ctx,target,radius=3.6){
   return !!target&&ctx.ready===true&&Number.isFinite(ctx.x)&&Number.isFinite(ctx.y)&&Math.hypot(ctx.x-target.x,ctx.y-target.y)<=radius&&(!Number.isFinite(ctx.z)||!Number.isFinite(target.z)||Math.abs(ctx.z-target.z)<2.3);
 }
+// Authored opt-in. Transit is never inferred from distance alone.
+export function storyTransitOffer(story,ctx,target,{pendingCues=false,blocked=false}={}) {
+ const q=story?.stage,s=story?.state;
+ if(!story?.mission?.canonical||q?.type!=='drive'||q.transit!==true||q.limit||q.minHealth||s?.failed||!ctx?.ready||!ctx.driving||ctx.busy||blocked||pendingCues||!target?.site?.road||target.inside||target.interiorEntrance)return null;
+ if(!s.active||(s.vehicle&&ctx.kind!==s.vehicle)||(s.vehicleToken&&ctx.vehicleToken!==s.vehicleToken)||!(ctx.health>0))return null;
+ const distance=Math.hypot(ctx.x-target.x,ctx.y-target.y);
+ if(!Number.isFinite(distance)||distance<1000)return null;
+ return {x:target.x,y:target.y,heading:target.site.heading,name:target.site.label,site:q.site,mission:story.mission.id,step:s.step,distance};
+}
 export class Story {
   constructor(store,missions=CAMPAIGN,{key=STORY_KEY,sites=STORY_SITES}={}){this.store=store;this.missions=missions;this.key=key;this.sites=sites;let raw;try{raw=store?.getItem(key)}catch{}this.state=readStory(raw,missions);}
   get mission(){return this.missions[this.state.index]||null;}

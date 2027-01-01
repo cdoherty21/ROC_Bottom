@@ -1,7 +1,7 @@
 // Campaign runtime: phone, GPS, mission actors and cargo props. Only one
 // mission scene is active, preserving the game's normal streaming/performance.
 import * as THREE from '/vendor/three.module.min.js';
-import {Story,canReach} from '/story_core.mjs';
+import {Story,canReach,storyTransitOffer} from '/story_core.mjs';
 import {CAST,STORY_SITES} from '/story_campaign.mjs';
 import {ACT_ONE,ACT_ONE_KEY,ACT_ONE_SITES,ACT_ONE_CINEMATICS,actOneBalance} from '/story_act_one.mjs';
 import {interiorPlan} from '/story_interior_core.mjs';
@@ -366,6 +366,11 @@ export function createStory(api){
     visuals(dt);updateEncounter(dt);
   }
   function enable(value,quiet=false){enabled=!!value;announced=quiet;if(!enabled){drivingDialogue.stop();workAction=null;close();clearRoute();group.visible=false;mood(false);hideEncounter();}else if(!quiet&&player().ready&&!story.stage&&!story.finished){announced=true;open('mission');}else if(story.stage)route();}
+  function transitOffer(){
+    if(!enabled||!canonical||!isPlaying()||!phone.hidden||cinematic.active||workAction||indoor())return null;
+    const voicePending=story.mission?.id===3&&story.state.step===7&&((story.state.voiceProgress?.drive??0)<driveCues().length||drivingDialogue.active);
+    return storyTransitOffer(story,player(),target(),{pendingCues:voicePending});
+  }
   function hud(){
     if(indoor()&&(!enabled||!plan()||plan()?.id!==api.interior.id))return 'Return to the entrance · <kbd>E</kbd> exit';
     if(!enabled)return social.hud();
@@ -378,5 +383,5 @@ export function createStory(api){
     return '<b>'+esc(story.mission.title)+'</b> · '+(t?.interiorEntrance?'Enter '+esc(plan()?.layout.label||'mission room'):esc(q.text))+(q.type==='work'?' ('+story.state.work+'/'+q.count+')':'')+(q.limit?' · '+clock(q.limit-story.state.elapsed):'')+(q.type==='fight'?' · '+story.state.work+'/'+q.count+' cleared · Unarmed attack (J)':near&&q.type!=='drive'?' · <kbd>E</kbd> '+(t?.interiorEntrance?'enter':'interact'):'')+(q.type==='drive'&&!ctx.driving?' · Drive to marker (vehicle shown cyan on map)':q.type==='drive'&&story.state.vehicle&&ctx.kind!==story.state.vehicle?' · Required: '+esc(story.state.vehicle):'');
   }
   function drawMap(g,toScreen){social.drawMap(g,toScreen);if(!enabled||story.state.failed||story.finished||indoor())return;const t=story.stage?target():nextTarget();if(!t)return;const [x,y]=toScreen([t.x,t.y]);g.save();g.beginPath();g.moveTo(x,y-7);g.lineTo(x+7,y);g.lineTo(x,y+7);g.lineTo(x-7,y);g.closePath();g.fillStyle='#f2c46d';g.strokeStyle='#322710';g.lineWidth=2;g.fill();g.stroke();g.restore();}
-  return {story,cinematic,get inlineVoice(){return drivingDialogue.debug;},enable,tick,interact,hud,drawMap,open,close,route,target,advanceWork,workPose,attack,holdForRingo,stunRival,get companionTarget(){return companionTarget();},setInteriorRoot,get interiorPlan(){return plan();}, get fighting(){return activeFight();}, get companion(){const m=story.mission,s=story.state;return enabled&&canonical&&s.active&&m?.id>=2&&!(m.id===2&&s.step<1)?'nico':null;}, get encounter(){return enemy?{x:enemy.x,y:enemy.y,z:enemy.z}:null;},get working(){return !!workAction;},get enabled(){return enabled;},get phoneOpen(){return !phone.hidden;},get phone(){return phone;},save:()=>{if(enabled)story.save();}};
+  return {story,cinematic,get inlineVoice(){return drivingDialogue.debug;},enable,tick,interact,hud,transitOffer,drawMap,open,close,route,target,advanceWork,workPose,attack,holdForRingo,stunRival,get companionTarget(){return companionTarget();},setInteriorRoot,get interiorPlan(){return plan();}, get fighting(){return activeFight();}, get companion(){const m=story.mission,s=story.state;return enabled&&canonical&&s.active&&m?.id>=2&&!(m.id===2&&s.step<1)?'nico':null;}, get encounter(){return enemy?{x:enemy.x,y:enemy.y,z:enemy.z}:null;},get working(){return !!workAction;},get enabled(){return enabled;},get phoneOpen(){return !phone.hidden;},get phone(){return phone;},save:()=>{if(enabled)story.save();}};
 }
