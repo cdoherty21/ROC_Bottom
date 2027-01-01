@@ -27,7 +27,12 @@ def heading_delta(a,b):return abs(math.atan2(math.sin(b['h']-a['h']),math.cos(b[
 def enter(page,touch=False):
     page.goto(url+'?quality=low&fresh=1'+('&touch=1' if touch else ''),wait_until='domcontentloaded',timeout=120000)
     page.wait_for_selector('#gs-start:not(.gs-hide)',timeout=240000);page.locator('#gs-free-roam').click()
-    page.wait_for_function('roc3d?.flight?.airport&&roc3d.me.ready&&!roc3d.shell().opaqueMenu',timeout=240000)
+    try:
+        page.wait_for_function('window.roc3d?.flight?.airport&&roc3d.me.ready&&!roc3d.shell().opaqueMenu',timeout=240000)
+    except Exception:
+        print('STARTUP DIAGNOSTIC',page.evaluate("""()=>({ready:window.roc3d?.me?.ready,hasAirport:!!window.roc3d?.flight?.airport,opaque:window.roc3d?.shell()?.opaqueMenu,playing:window.roc3d?.shell()?.playing,menu:document.querySelector('#gs-start')?.className,text:document.body.innerText.slice(0,500)})"""),flush=True)
+        page.screenshot(path=str(out/'startup-timeout.png'))
+        raise
     page.keyboard.press('Escape');page.locator('[data-go="airport"]').click()
     page.wait_for_function('roc3d.me.ready&&!roc3d.travel()&&roc3d.flight.airport.built&&Math.hypot(roc3d.me.x+5609,roc3d.me.y+3818)<30',timeout=240000)
     page.evaluate("""()=>{const r=roc3d;r.clock().running=false;r.weather().set({...r.shell().settings,time:'day',weather:'sun',season:'fall',clock:'frozen'});

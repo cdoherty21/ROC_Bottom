@@ -18,7 +18,7 @@ jobs:
           fetch-depth: 20
       - uses: actions/checkout@v4
         with:
-          ref: 6ae2398bce00eeb4af13617e5fdfac0f6969f0f2
+          ref: 83164c70a1bbdc1f573d38be81dbc2e96c127600
           path: work/live
       - uses: actions/setup-python@v5
         with:
@@ -27,7 +27,7 @@ jobs:
         with:
           node-version: '20'
       - run: |
-          git fetch origin 7a0a9840cfc1f67024733935c5a027f8516352d8 --depth=1
+          git fetch origin 4a55ebf8c62632065a3b8a0a6e7950c49ad19af4 --depth=1
           python qa/stage_published_runtime.py
           python -m pip install playwright
           if ! command -v google-chrome && ! command -v chromium; then python -m playwright install chromium; fi
