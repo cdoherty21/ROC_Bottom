@@ -1,3 +1,4 @@
+import {INDIVIDUAL_CAR_ART} from './car_art_profiles.mjs';
 // Modern car bodies, built from numbers (pure geometry, no three.js, runs in node: tests/test_cars.mjs).
 //
 // What is measured and what is estimated:
@@ -322,14 +323,14 @@ const C = {black: [.012, .012, .013], plastic: [.022, .023, .024], seam: [.006, 
   well: [.007, .007, .007], silver: [.5, .51, .52], chrome: [.72, .73, .75], dark: [.045, .047, .05], disc: [.26, .26, .27], bedliner: [.018, .018, .018], lens: [.02, .022, .025], white: [.72, .73, .74], redLens: [.16, .006, .008]};
 
 // Half plan outline, front centre -> corner -> side -> corner -> rear centre. `sides`: fractions along the side.
-function outline({F, B, W, wF, wR, bowF, bowR, rF, rR}, nEnd, nCorner, sides) {
+function outline({F, B, W, wF, wR, bowF, bowR, rF, rR, flank}, nEnd, nCorner, sides) {
   const pts = [], xa = wF - rF, xb = wR - rR, bez = (a, c, b, t) => [0, 1].map(i => (1 - t) ** 2 * a[i] + 2 * t * (1 - t) * c[i] + t * t * b[i]);
   const end = (Z, s, bow, x0, w, r) => { // s = +1 front, -1 rear
     const za = Z - s * bow, c = [w, za - s * 2 * bow / x0 * r], e = [w, c[1] - s * r * 1.15];
     return {face: range(0, 1, nEnd).map(t => [x0 * t, Z - s * bow * t * t]), corner: range(0, 1, nCorner).slice(1).map(t => bez([x0, za], c, e, t)), e};
   };
   const f = end(F, 1, bowF, xa, wF, rF), r = end(B, -1, bowR, xb, wR, rR), side = [];
-  for (const t of sides) { const z = lerp(f.e[1], r.e[1], t), x = t < .5 ? W - (W - wF) * (1 - 2 * t) ** 2 : W - (W - wR) * (2 * t - 1) ** 2; side.push([x, z]); }
+  for (const t of sides) { const z = lerp(f.e[1], r.e[1], t), x = t < .5 ? W - (W - wF) * (1 - 2 * t) ** 2 : W - (W - wR) * (2 * t - 1) ** 2; side.push([x-(flank?flank(z)*Math.sin(Math.PI*t)**.4:0), z]); }
   const inner = side.filter((_, i) => sides[i] > 1e-6 && sides[i] < 1 - 1e-6);
   for (const p of [...f.face, ...f.corner, ...inner, ...r.corner.slice().reverse(), ...r.face.slice().reverse()]) pts.push(p);
   const n = pts.length, front = nEnd + nCorner, rear = n - 1 - front;
@@ -351,10 +352,116 @@ const SECTION = {
 };
 const LEVELS = [0, .05, .1, .15, .2, .25, .32, .4, .47, .55, .63, .69, .72, .755, .79, .84, .9, .94, .97, .985, 1], LEVELS_LO = [0, .1, .2, .42, .72, .79, .97, 1];
 
+// Original hand-directed vehicle surfaces, not scans or copies. The first
+// four bodies have independent section/plan/hood/cockpit designs. All lengths,
+// axles, driver placement and door pivots remain those of the registered car.
+// Values: front/rear corner radii in metres; bow; corner-width reductions;
+// vertical tumble adjustment, side scallop and hood crown; fascia authoring.
+export const HAND_CAR_ART = Object.freeze({
+  sedanM:{plan:[.335,.275,.170,.097,.082,.061],tumble:.026,waist:.040,shoulder:.016,hood:.038,crease:.022,roof:.031,
+    face:{hx:.545,out:.56,mid:[.76,.875],h:.151,sq:.28,grille:[.43,.31,.73,.15,5],intake:[.59,.08,.25,.10]}, trim:'executive', wheels:5, upholstery:[.105,.076,.050]},
+  crossover:{plan:[.29,.22,.126,.077,.052,.038],tumble:-.012,waist:.029,shoulder:.017,hood:.032,crease:.016,roof:.029,
+    face:{hx:.48,out:.64,mid:[.75,.88],h:.176,sq:.31,grille:[.46,.43,.79,.073,5],intake:[.64,.11,.32,.16]}, trim:'outdoor', wheels:6, upholstery:[.049,.056,.062]},
+  pickup:{plan:[.175,.115,.068,.041,.032,.018],tumble:-.008,waist:.024,shoulder:.013,hood:.057,crease:.023,roof:.026,
+    face:{hx:.60,out:.29,mid:[.73,.78],h:.27,sq:.88,grille:[.56,.39,.88,.027,4],intake:[.45,.15,.25,-.02]},trim:'utility',wheels:6,upholstery:[.073,.064,.049]},
+  hatch:{plan:[.27,.23,.143,.095,.068,.043],tumble:.011,waist:.035,shoulder:.010,hood:.026,crease:.014,roof:.031,
+    face:{hx:.47,out:.54,mid:[.77,.87],h:.162,sq:.20,grille:[.43,.65,.81,.05,2],intake:[.65,.13,.49,.11]},trim:'sport',wheels:5,upholstery:[.038,.045,.050]}
+});
+export const VEHICLE_ART=Object.freeze({...INDIVIDUAL_CAR_ART,...HAND_CAR_ART});
+function artFor(name) { return VEHICLE_ART[name] || null; }
+
+// Interior is a closed and curved, cross-sectioned dash with layered switches,
+// inset vents, instrument binnacle, centre stack and seat cushions. Existing
+// door skin still owns its animation; every fixed instrument remains fixed.
+function authoredCockpit(m,S,A,topAt,Z,fy,xi,roofAt,z0,z1,clamp,hi) {
+  if(!A||!hi)return;
+  const compact=!!A.catalog, luxury=['luxury','executive'].includes(A.trim), electric=A.trim==='electric',dashY=topAt(Z(S.cowl))-.035,dz=Z(S.cowl+.59),
+    leather=A.upholstery, plastic=[.031,.036,.041], satin=[.18,.19,.20],
+    dark=[.006,.009,.012],lit=[.36,.43,.48],stripe=luxury?[.24,.128,.057]:satin;
+  const dashX=xi-.08;
+  // Each lateral station has a crowned stitched dash with rounded passenger
+  // fascia, slightly lower passenger knee pad and a sculpted instrument brow.
+  const xs=[-dashX,-dashX*.86,-dashX*.54,-dashX*.2,0,dashX*.21,dashX*.47,dashX*.79,dashX];
+  const section=x=>{const edge=Math.abs(x)/dashX,k=Math.max(0,1-Math.abs(x-.37)/.29);
+    return [[x,dashY+.07+.035*k-.028*edge,dz+.25],[x,dashY+.086+.075*k-.02*edge,dz+.09],
+      [x,dashY+.04+.044*k-.005*edge,dz-.14],[x,dashY-.055,dz-.20],[x,dashY-.135,dz-.12],[x,dashY-.165,dz+.18],[x,dashY+.07+.035*k-.028*edge,dz+.25]];};
+  m.set++;const grid=xs.map(section);for(let j=0;j<grid.length-1;j++)for(let k=0;k<6;k++)
+    m.quad(grid[j][k],grid[j+1][k],grid[j+1][k+1],grid[j][k+1],[0,k<2?1:k===4?-1:0,k>=2&&k<=4?-1:1],'interior',k===3?plastic:[.052,.056,.061]);
+  // Bright fascia trim, defroster slit, four readable rectangular vents.
+  m.box(0,dashY-.042,dz-.207,dashX*1.85,.014,.012,luxury?'interior':'metal',stripe);
+  for(const x of [-dashX*.78,-.13,.13,dashX*.78]){
+    m.box(x,dashY+.006,dz-.201,.16,.055,.022,'interior',dark);
+    for(let j=-1;j<=1;j++)m.box(x,dashY+.006+j*.014,dz-.216,.139,.004,.009,'metal',satin);
+  }
+  const bx=.37,by=dashY+.06,bz=dz-.225;
+  m.blob(bx,by+.022,bz,.39,.145,.13,'interior',plastic,8,.42);
+  m.box(bx,by+.006,bz-.061,.30,.095,.012,'interior',dark);
+  // Two analogue instrument faces, tick marks and needles (all original).
+  if(electric){m.box(bx,by+.012,bz-.072,.276,.065,.01,'gloss',[.012,.042,.062]);
+      for(let j=-1;j<=1;j++)m.box(bx+j*.083,by+.012,bz-.079,.058,.006,.004,'interior',lit);
+    }else for(const sx of [-1,1]){
+    const cx=bx+sx*.079, cy=by+.012,r=.034;
+    m.set++;for(let j=0;j<12;j++){
+      const a=j*Math.PI/6,b=(j+1)*Math.PI/6, P=(t,v)=>[cx+v*Math.cos(t),cy+v*Math.sin(t),bz-.071];
+      m.quad(P(a,r),P(b,r),P(b,r-.004),P(a,r-.004),[0,0,-1],'metal',satin);
+      const u=a+.07;m.tri(P(u,r-.007),P(u+.03,r-.007),P(u,r-.011),[0,0,-1],'interior',lit);
+    }
+    m.set++;m.tri([cx-.001,cy-.002,bz-.072],[cx+.002,cy+.001,bz-.072],[cx+.013,cy+.018,bz-.072],[0,0,-1],'interior',[.52,.035,.016]);
+  }
+  // Oblique, rounded leather wheel and complete hub with sculpted spokes.
+  const sy=topAt(Z(S.cowl))+.04,sz=Z(S.cowl+.86),cx=.37;
+  const path=(theta,r,tube=0)=>[cx+r*Math.cos(theta),sy+r*Math.sin(theta)*.92,sz+r*Math.sin(theta)*.38+tube];
+  m.set++;const A0=range(0,Math.PI*2,compact?20:28),B0=range(0,Math.PI*2,compact?5:6);
+  const tor=(a,b)=>path(a,.174+.015*Math.cos(b),.017*Math.sin(b));
+  for(let i=0;i<A0.length-1;i++)for(let j=0;j<B0.length-1;j++){
+    const aa=A0[i],ab=A0[i+1],ba=B0[j],bb=B0[j+1];
+    m.quad(tor(aa,ba),tor(ab,ba),tor(ab,bb),tor(aa,bb),[Math.cos(aa)*Math.cos(ba),Math.sin(aa)*Math.cos(ba),Math.sin(ba)],'interior',[.022,.025,.028]);
+  }
+  m.blob(cx,sy,sz,.150,.105,.076,'interior',plastic,10,.53);
+  for(const theta of [.17,Math.PI-.17,Math.PI*1.5]){
+    const P=(r,o,z)=>{const p=path(theta,r,z);return [p[0]-Math.sin(theta)*o,p[1]+.92*Math.cos(theta)*o,p[2]+.38*Math.cos(theta)*o]};
+    m.set++;m.quad(P(.055,-.032,-.024),P(.055,.032,-.024),P(.165,.018,-.011),P(.165,-.018,-.011),[0,.4,-1],'interior',plastic);
+    m.quad(P(.069,-.022,-.026),P(.069,.022,-.026),P(.15,.010,-.012),P(.15,-.010,-.012),[0,.4,-1],'metal',satin);
+  }
+  // Original centre console screen and shallow bin, gear selector and cup wells.
+  const conZ=Z(S.cowl+1.06), conY=fy+.23;
+  m.box(0,dashY-.06,dz-.23,.235,.155,.047,'interior',plastic,{taper:.07});
+  m.box(0,dashY-.021,dz-.258,.184,.087,.011,'gloss',[.011,.042,.062]);
+  for(let i=0;i<3;i++)m.box(-.049+i*.049,dashY-.105,dz-.257,.029,.012,.012,'metal',satin);
+  m.box(0,conY-.04,conZ,.20,.155,.79,'interior',plastic,{taper:.1});
+  m.box(0,conY+.042,conZ+.16,.115,.025,.16,'metal',satin);
+  if(!electric)m.blob(0,conY+.085,conZ+.175,.052,.085,.052,'interior',dark,compact?6:8,.6);
+  for(const z of [conZ-.1,conZ-.25]){
+    m.set++;for(let i=0,n=compact?10:12;i<n;i++){const theta=i*Math.PI*2/n,phi=(i+1)*Math.PI*2/n,P=(a,r)=>[r*Math.cos(a),conY+.039,z+r*Math.sin(a)];
+      m.quad(P(theta,.042),P(phi,.042),P(phi,.032),P(theta,.032),[0,1,0],'metal',satin);}
+    m.box(0,conY+.035,z,.062,.01,.062,'interior',dark);
+  }
+  // Door cards, armrests, silver pull and window switch cluster remain part
+  // of the animated door shell rather than floating on the fixed cockpit.
+  const zA=Z(S.seams[0]+.1),zB=Z(S.seams[1]-.1),doorZ=(zA+zB)/2,doorY=topAt(doorZ)-.14;
+  m.door=1;
+  for(const side of [-1,1]){
+    const x=side*(xi-.025);
+    m.blob(x,doorY-.085,doorZ,.05,.27,Math.max(.24,zA-zB-.06),'interior',leather,compact?6:8,.48);
+    m.blob(x-side*.027,doorY+.005,doorZ-.04,.085,.055,.47,'interior',plastic,compact?6:8,.45);
+    m.box(x-side*.064,doorY+.058,doorZ+.11,.012,.053,.18,luxury?'interior':'metal',stripe,{taper:.12});
+    m.box(x-side*.071,doorY+.056,doorZ+.11,.008,.023,.105,'interior',dark);
+    for(let j=0;j<3;j++)m.box(x-side*.058,doorY+.035,doorZ-.18+j*.05,.047,.01,.026,'interior',dark);
+  }
+  m.door=0;
+  // Overhead rear-view mirror and two folded visors; no extra object/material.
+  const mirrorZ=Z(S.cowl+.29), mirrorY=Math.min(S.height-.16,roofAt(clamp(mirrorZ,z1,z0))-.13);
+  m.box(0,mirrorY+.035,mirrorZ,.025,.078,.030,'interior',plastic);
+  m.box(0,mirrorY,mirrorZ-.018,.22,.064,.024,'interior',plastic);
+  m.box(0,mirrorY,mirrorZ-.032,.20,.047,.004,'gloss',[.095,.132,.155]);
+}
+
 // Build one car body. detail 1 = near, 0 = far/Low. Returns {groups, wheel, wheels, dims, lamps, plates, bar, name}.
 export function buildCar(name, {detail = 1} = {}) {
   if (name === 'bus') return buildBus(detail);
-  const S = SPECS[name]; if (!S) throw new Error('no car body ' + name);
+  const A=artFor(name),spec=SPECS[name];if(!spec)throw Error('no car body '+name);
+  // Tail roof/glass changes stay strictly behind the front seating/hinges.
+  const S=A?.roofShift?{...spec,tail:Math.min(spec.glassEnd-.10,Math.max(spec.header+.48,spec.tail+A.roofShift[0])),glassEnd:Math.min(spec.len-.04,Math.max(spec.tail+.10,spec.glassEnd+A.roofShift[1]))}:spec;
   const m = new Mesh(), hi = detail > 0, N = S.len / 2, Z = d => N - d, half = S.width / 2, R = S.wheelR, arch = R + (S.boxy ? .06 : .042);
   const axles = [Z(S.over), Z(S.over + S.wb)], topAt = curve(S.top.map(([d, y]) => [Z(d), y])), boxy = !!S.boxy;
   const sec = {side: boxy ? SECTION.sideBoxy : SECTION.side, front: boxy ? SECTION.frontBoxy : SECTION.front, rear: S.rear === 'deck' ? SECTION.rearDeck : SECTION.rear};
@@ -365,6 +472,7 @@ export function buildCar(name, {detail = 1} = {}) {
   if(wedge)sec.front=SECTION.wedge;
   if(wedge)Object.assign(body,{rF:.175,rR:.118,bowF:.202,bowR:.037,wR:half-.016});
   if(sport)Object.assign(body,{rF:.23,rR:.164,bowF:.116,bowR:.056});
+  if(A){const [rF,rR,bowF,bowR,f,r]=A.plan;Object.assign(body,{rF,rR,bowF,bowR,wF:half-f,wR:half-r});}
   const nEnd = hi ? 8 : 3, nCorner = hi ? 7 : S.code ? 2 : 3;
   // side columns: dense round the wheel arches, sparse along the doors
   const probe = outline(body, 2, 2, [0, 1]).zSide, frac = z => (z - probe[0]) / (probe[1] - probe[0]), cols = new Set([0, 1]);
@@ -372,11 +480,21 @@ export function buildCar(name, {detail = 1} = {}) {
   for (const t of range(0, 1, hi ? 14 : 4)) cols.add(t);
   const raw = [...cols].filter(t => t >= 0 && t <= 1).sort((a, b) => a - b), exact = new Set(axles.flatMap(a => range(0, Math.PI, hi ? 20 : 8).map(t => frac(a + arch * Math.cos(t)))));
   const sides = raw.filter((t, i) => exact.has(t) || t === 0 || t === 1 || !raw.some((u, j) => j !== i && exact.has(u) && Math.abs(u - t) < .012));
+  // Pinch the door panels between the two fender crowns; not a wider collision box.
+  if(A)body.flank=(z)=>{const d=Math.min(Math.abs(z-axles[0]),Math.abs(z-axles[1]));
+    return Math.max(0, A.waist*.60*smooth(arch*.42,arch*1.6,d));};
   const O = outline(body, nEnd, nCorner, sides), bottom = (p) => S.sill + (p.nz > 0 ? -.02 : .05) * p.nz * p.nz;
   // Section insets, straight between the mesh's own levels, so trim laid on the wall never sinks into it.
   const L = hi ? LEVELS : LEVELS_LO, flatL = f => { const e = L.map(f); return v => { let k = 0; while (k < L.length - 2 && v > L[k + 1]) k++; return lerp(e[k], e[k + 1], (v - L[k]) / (L[k + 1] - L[k])); }; };
   for (const k of Object.keys(sec)) sec[k] = flatL(sec[k]);
-  const inset = (p, v) => p.nx * p.nx * sec.side(v) + p.nz * p.nz * (p.nz > 0 ? sec.front(v) : sec.rear(v));
+  const sculpt=(p,v)=>{if(!A)return 0;
+    const longitudinal=smooth(.18,.36,(N-p.z)/S.len)*(1-smooth(.69,.88,(N-p.z)/S.len));
+    const flank=A.waist*longitudinal*(smooth(.27,.43,v)-smooth(.61,.8,v));
+    const shoulder=A.shoulder*(smooth(.74,.81,v)-smooth(.88,.975,v));
+    return (flank+shoulder)*p.nx*p.nx;
+  };
+  const sculptAt=(p,v)=>{let k=0;while(k<L.length-2&&v>L[k+1])k++;return lerp(sculpt(p,L[k]),sculpt(p,L[k+1]),(v-L[k])/(L[k+1]-L[k]));};
+  const inset = (p, v) => p.nx * p.nx * sec.side(v) + p.nz * p.nz * (p.nz > 0 ? sec.front(v) : sec.rear(v)) + (A?sculptAt(p,v):0);
   // Surface point of the lower body at outline point p and height y (NaN-free above and below the wall).
   const wall = (p, y, off = 0) => {
     const topIn = inset(p, 1), T = topAt(p.z - p.nz * topIn), b = bottom(p), v = clamp((y - b) / (T - b)), d = inset(p, v) - off;
@@ -395,7 +513,7 @@ export function buildCar(name, {detail = 1} = {}) {
 
   m.door=0;
   // cabin outlines (base at the belt, top at the roof), matching point for point
-  const baseW = half - (boxy ? .055 : .085), tumble = fastback ? .255 : wedge ? .239 : S.slab ? .10 : boxy ? .13 : S.height < 1.5 ? .20 : .17, roofW = half - (boxy ? .055 : .085) - tumble;
+  const baseW = half - (boxy ? .055 : .085), tumble = fastback ? .255 : wedge ? .239 : S.slab ? .10 : boxy ? .13 : S.height < 1.5 ? .20 : .17, roofW = half - (boxy ? .055 : .085) - tumble - (A?.tumble||0);
   const wins = S.windows, cabCols = [...new Set([0, 1, ...wins.flat(), ...range(0, 1, hi ? 16 : 4).filter(t => !wins.flat().some(w => Math.abs(w - t) < .025))])].sort((a, b) => a - b);
   const deck = S.rear === 'deck', bed = S.rear === 'bed';
   const base = outline({F: Z(S.cowl), B: Z(S.glassEnd), W: baseW, wF: baseW - .03, wR: baseW - (deck ? .13 : boxy ? .0 : .045), bowF: S.boxy && !S.slab ? .16 : .24, bowR: bed || S.slab ? .02 : deck ? .16 : .07, rF: .075, rR: bed || S.slab ? .07 : .12}, nEnd, nCorner, cabCols);
@@ -413,7 +531,17 @@ export function buildCar(name, {detail = 1} = {}) {
   const cabMat = i => { // material of the cabin column between points i and i + 1: [glass?, material]
     if (i < base.nEnd) return 'glass';
     if (i >= last - base.nEnd) return bed ? 'privacy' : S.slab ? 'paint' : S.privacy < 9 ? 'privacy' : 'glass';
-    if (i < base.front || i >= base.rear) return 'paint';
+    if(i<base.front) {
+      // The old painted corner occupied the entire wrap and looked like a
+      // 20 cm-wide A-pillar. A real windshield wraps around the cowl into the
+      // near corner; leave only the narrow structural outer pillar.
+      return A&&i<base.front-1?'glass':'paint';
+    }
+    if(i>=base.rear){
+      // Preserve the broad rear quarter pillar of a sedan, but fit a narrower
+      // rear quarter/glass transition for hatch and tailgate bodies.
+      return A&&!bed&&!S.slab&&!deck&&i>base.rear?(S.privacy<9?'privacy':'glass'):'paint';
+    }
     const t = (cabT[i - base.front] + cabT[i - base.front + 1]) / 2, k = wins.findIndex(([a, b]) => t > a && t < b);
     if (k >= 0) return k >= S.privacy ? 'privacy' : 'glass';
     return !S.slab && t > wins[0][1] - .001 && t < wins.at(-1)[0] + .001 ? 'pillar' : 'paint';
@@ -453,15 +581,19 @@ export function buildCar(name, {detail = 1} = {}) {
     if (lines) lines(grid);
     for (let r = 0; r < rows; r++) for (let k = 0; k < M; k++) { const q = [grid[r][k], grid[r][k + 1], grid[r + 1][k + 1], grid[r + 1][k]]; if (keep && !keep(q)) continue; m.quad2(...q, [0, 1, 0], mat); both?.(q); }
   };
-  const crown = z => .035 * smooth(0, .3, N - z) * smooth(0, .25, z + N), zc = Z(S.cowl) - .10, ze = Z(S.glassEnd) + .1;
-  const crease = u => .010 * (smooth(.5, .62, u) - smooth(.84, .98, u)); // raised hood edges
-  cap(ring.map(r => r[r.length - 1]), O, (z, u) => topAt(z) + crown(z) * (1 - u * u) + (z > zc ? crease(u) * smooth(0, .25, N - z) : 0),
+  const crown = z => (.035+(A?.hood||0)*.5) * smooth(0, .3, N - z) * smooth(0, .25, z + N), zc = Z(S.cowl) - .10, ze = Z(S.glassEnd) + .1;
+  const crease = u => (A?.crease||.010) * (smooth(.42,.65,u)-smooth(.80,.99,u));
+  // Pressed hood panels: raised centre, two rounded shoulder creases, taper
+  // into nose and cowl. The edge remains exactly on the fitted shut line.
+  const hoodPress=(z,u)=>!A?0:A.hood*smooth(0,.22,N-z)*smooth(0,.28,z-zc)*
+    ((1-u*u)**2*.50 + (.43*(smooth(.42,.61,u)-smooth(.69,.93,u)))); // raised hood edges
+  cap(ring.map(r => r[r.length - 1]), O, (z, u) => topAt(z) + crown(z) * (1 - u * u) + (z > zc ? crease(u)*smooth(0,.25,N-z)+hoodPress(z,u):0),
     q => { const z = q.reduce((s, p) => s + p[2], 0) / 4, x = q.reduce((s, p) => s + p[0], 0) / 4;
       if (bed && z < Z(S.bed[0]) && z > Z(S.bed[1]) && x < half - .13) return false;
       return !(q.every(p => p[2] < zc - .2 && p[2] > ze) && x < baseW - .12); }, 'paint', bodySet, null, hi && (grid => { // bonnet shut lines
-      const keep = m.set, k = nEnd - 1; m.set = -1; for (let r = 1; r < grid.length - 1; r++) { const a = grid[r][k], b = grid[r + 1][k]; if (b[2] < zc - .02) break; const l = (p, d) => [p[0] + d, p[1] + .003, p[2]]; m.quad2(l(a, -.004), l(a, .004), l(b, .004), l(b, -.004), [0, 1, 0], 'trim', C.seam); } m.set = keep; }));
+      const keep = m.set, k = nEnd - 1; m.set = -1; for (let r = 1; r < grid.length - 1; r++) { const a = grid[r][k], b = grid[r + 1][k]; if (b[2] < zc - .02) break; const l = (p, d) => [p[0] + d, p[1] + (A?.006:.003), p[2]]; m.quad2(l(a, -.004), l(a, .004), l(b, .004), l(b, -.004), [0, 1, 0], 'trim', C.seam); } m.set = keep; }));
   const roofQuads = [];
-  cap(railRing.map(r => r[r.length - 1]), roof, (z, u) => roofAt(z) + .028 * (1 - u * u), null, 'paint', cabinSet, q => roofQuads.push(q));
+  cap(railRing.map(r => r[r.length - 1]), roof, (z, u) => roofAt(z) + (A?.roof||.028) * (1 - u * u), null, 'paint', cabinSet, q => roofQuads.push(q));
 
   // Evaluate the wall anywhere: q = distance along the half outline from the nose; negative q = the other side.
   const fine = O.pts, arc = [0]; for (let i = 1; i < fine.length; i++) arc.push(arc[i - 1] + Math.hypot(fine[i].x - fine[i - 1].x, fine[i].z - fine[i - 1].z));
@@ -530,7 +662,7 @@ export function buildCar(name, {detail = 1} = {}) {
   // light and the amber side marker US cars carry. Shapes follow the classes seen on Rochester street photos.
   const disc = (q, y, r, mat, col, off, n = 16) => { m.set++; const past = q => Math.abs(q) > total ? -Math.sign(q) * (2 * total - Math.abs(q)) : q, c0 = at(q, y, off), e = range(0, Math.PI * 2, hi ? n : 6).map(t => at(past(q + Math.sign(q || 1) * r * Math.cos(t)), y + r * Math.sin(t), off).p); for (let i = 0; i < e.length - 1; i++) m.tri(c0.p, e[i], e[i + 1], c0.n, mat, col); };
   const discs = (q, ...a) => { disc(q, ...a); disc(-q, ...a); };
-  const yF = f => lerp(sill, frontH, f), F = {
+  const yF = f => lerp(sill, frontH, f), baseFace = A?.face || {
     //        lamp inner x, wrap, mid height in/out, height, squareness, grille [x, lo, hi, taper, bars], intake [x, lo, hi, taper]
     crest: {hx:.515,out:.50,mid:[.73,.89],h:.215,sq:.36,grille:[.50,.32,.82,.1,3],intake:[.64,.06,.23,.04]},
     blade: {hx:.54,out:.57,mid:[.79,.88],h:.13,sq:.36,grille:[.50,.26,.84,.09,0],intake:[.69,.04,.23,-.04]},
@@ -549,6 +681,8 @@ export function buildCar(name, {detail = 1} = {}) {
     truckB: {hx: .62, out: .24, mid: [.74, .74], h: .32, sq: 1, grille: [.60, .40, .90, .03, 6], intake: [.46, .13, .27, 0]},
     round:  {hx: .50, out: .16, mid: [.72, .72], h: .26, sq: 1, grille: [.40, .54, .88, 0, 0], intake: null},
   }[S.face];
+  const F=A?.catalog?{...baseFace,mid:[baseFace.mid[0],Math.min(.94,baseFace.mid[1]+A.sweep)],
+    out:Math.max(.16,baseFace.out+A.sweep*.8),h:baseFace.h}:baseFace;
   const HX = F.hx * half / .93, lampOut = qS(N - F.out), H0 = frontH - sill, amber = [.55, .17, .012], silver = C.silver.map(v => v * .62);
   const lampH = t => F.h * H0 * lerp(smooth(-.45, .5, t) * (1 - .5 * smooth(.62, 1, t)), 1, F.sq), mid = t => yF(lerp(F.mid[0], F.mid[1], t));
   const lampLo = t => mid(t) - lampH(t) * .5, lampHi = t => mid(t) + lampH(t) * .5;
@@ -672,7 +806,7 @@ export function buildCar(name, {detail = 1} = {}) {
     }
   }
   // --- tail: lamps, plate recess, badge bar, exhaust-side reflectors
-  const yR = f => lerp(sill, rearH, f), TS = S.tailStyle, tl = {corner: [.58, .64, .93], bar: [.60, .76, .92], slim: [.44, .73, .90], post: [.80, .50, .93], box: [.80, .56, .80]}[TS], post = TS === 'post' || TS === 'box';
+  const yR = f => lerp(sill, rearH, clamp(f+(A?.tailLift||0)*smooth(.45,.75,f))), TS = S.tailStyle, tl = {corner: [.58, .64, .93], bar: [.60, .76, .92], slim: [.44, .73, .90], post: [.80, .50, .93], box: [.80, .56, .80]}[TS], post = TS === 'post' || TS === 'box';
   const qOut = qS(-N + (post ? .10 : TS === 'corner' ? .46 : .36)), qIn = qR(half * tl[0]), tall = (tl[2] - tl[1]) * (rearH - sill);
   // outer edge t = 0 (on the wing) to inner t = 1: corner lamps are wedges, slim ones thin out towards the middle
   const tLo = t => yR(tl[1]) + tall * (post ? 0 : TS === 'corner' ? .30 * (1 - smooth(0, .4, t)) + .52 * smooth(.42, 1, t) : .32 * (1 - smooth(0, .3, t)) + .30 * smooth(.5, 1, t)), tHi = t => yR(tl[2]) - (TS === 'corner' ? .10 * tall * t : 0);
@@ -737,8 +871,33 @@ export function buildCar(name, {detail = 1} = {}) {
 
   // mirrors, wipers, aerial fin, roof rails, spoiler
   const mz = Z(S.cowl + (S.boxy ? .58 : .62)), my = topAt(mz) + (boxy ? .15 : .105), mh = boxy ? .24 : .15;
-  for (const s of [-1, 1]) { m.blob(s * (half + .075), my, mz, .22, mh, .13, 'paint', undefined, hi ? 14 : 6); m.box(s * (half - .03), my - .055, mz + .005, .13, .035, .07, 'trim', C.black);
-    m.set++; const x = s * (half + .075); m.quad([x - .09, my - mh * .36, mz - .0665], [x + .09, my - mh * .36, mz - .0665], [x + .09, my + mh * .36, mz - .0665], [x - .09, my + mh * .36, mz - .0665], [0, 0, -1], 'metal', C.chrome); }
+  for (const s of [-1, 1]) {
+    const x=s*(half+.075);
+    if(A){
+      // Original oval-trapezoidal rear lens recessed inside a curved shell.
+      m.set++;const T=range(0,Math.PI*2,hi?(A.catalog?12:16):8),pow=(v)=>Math.sign(v)*Math.abs(v)**.72;
+      const P=(t,k,d)=>[x+.108*pow(Math.cos(t))*k,my+mh*.47*pow(Math.sin(t))*k+s*.014*Math.cos(t)*k,mz+d];
+      const rings=hi?[[-.066,.83],[-.052,.98],[-.012,1],[.030,.90],[.059,.65],[.067,.03]]:[[-.066,.83],[-.025,1],[.055,.62],[.067,.02]];
+      for(let j=0;j<rings.length-1;j++)for(let i=0;i<T.length-1;i++){
+        const a=T[i],b=T[i+1],q=(a,[d,k])=>P(a,k,d);
+        m.quad(q(a,rings[j]),q(b,rings[j]),q(b,rings[j+1]),q(a,rings[j+1]),[Math.cos(a),Math.sin(a),j>=rings.length-2?1:0],'paint');
+      }
+      m.set++;for(let i=0;i<T.length-1;i++){const a=T[i],b=T[i+1];m.quad(P(a,.83,-.0665),P(b,.83,-.0665),P(b,.70,-.064),P(a,.70,-.064),[0,0,-1],'gloss',C.black);
+        m.tri(P(a,.70,-.064),P(b,.70,-.064),[x,my,mz-.066],[0,0,-1],'metal',[.44,.48,.52]);}
+    }else{
+      m.blob(x,my,mz,.22,mh,.13,'paint',undefined,hi?14:6);
+      m.set++;m.quad([x-.09,my-mh*.36,mz-.0665],[x+.09,my-mh*.36,mz-.0665],[x+.09,my+mh*.36,mz-.0665],[x-.09,my+mh*.36,mz-.0665],[0,0,-1],'metal',C.chrome);
+    }
+    m.box(s*(half-.03),my-.055,mz+.005,.13,.035,.07,'trim',C.black);
+  }
+  if(A&&hi){ // two narrow true windscreen-mounted wiper strips, surface evaluated
+    m.set++;
+    for(let i=1;i<base.nEnd;i++){
+      const v0=.068+.012*i,v1=.068+.012*(i+1),p=cabin(i,v0,.009),q=cabin(i+1,v1,.009);
+      const p1=cabin(i,v0+.014,.010),q1=cabin(i+1,v1+.014,.010);
+      m.quad2(p,q,q1,p1,[.08,.5,1],'trim',C.black);
+    }
+  }
   if (!bed && !S.slab) m.box(0, roofAt(z1 + .22) + .055, z1 + .22, .035, .055, .13, 'paint', undefined, {taper: .5, lean: -.03});
   if (S.rails) for (const s of [-1, 1]) { const x = s * (roofW - .09), a = z0 - .28, b = z1 + .22, k = hi ? 8 : 4, zs = range(a, b, k); m.set++;
     for (let i = 0; i < k; i++) { const Q = z => { const e = Math.min(1, Math.min(a - z, z - b) / .1); return roofAt(z) + .012 + .042 * e; }, w = .017, [u, v] = [zs[i], zs[i + 1]];
@@ -768,25 +927,68 @@ export function buildCar(name, {detail = 1} = {}) {
     for (const s of [-1, 1]) m.quad([s * x, f, a], [s * x, f, b], [s * x, y(b), b], [s * x, y(a), a], [-s, 0, 0], 'trim', col);
     m.quad([-x, f, a], [x, f, a], [x, y(a) + .03, a], [-x, y(a) + .03, a], [0, 0, -1], 'trim', col); m.quad([-x, f, b], [x, f, b], [x, y(b) + .03, b], [-x, y(b) + .03, b], [0, 0, 1], 'trim', col);
     for (const s of [-1, 1]) m.box(s * (x + .035), y((a + b) / 2) + .004, (a + b) / 2, .085, .022, a - b, 'trim', C.plastic);
-    for (const s of [-1, 1]) m.box(s * (x - .1), f + .1, axles[1], .2, .2, .9, 'trim', col, {taper: .05}); }
+    for (const s of [-1, 1]) m.box(s * (x - .1), f + .1, axles[1], .2, .2, .9, 'trim', col, {taper: .05});
+    if(A&&hi){
+      // Original pressed longitudinal bed ribs, tailgate inset handle and
+      // small load tie-down pockets, all in the existing trim batch.
+      for(let k=A.catalog?2:3,j=-k;j<=k;j++)m.box(j*x*.22,f+.007,(a+b)/2,.019,.014,a-b-.075,'trim',[.029,.030,.031],{taper:.15});
+      const q0=qR(.105),yy=yR(.78);patch(q0,total,yy-.03,yy+.025,'gloss',C.black,{n:3,rows:1,off:.012});
+      patch(qR(.074),total,yy-.004,yy+.013,'metal',C.dark,{n:2,off:.021});
+    }
+  }
 
   // interior: seen through the glass (seats, dash, headliner)
-  m.set++; const fy = topAt(Z(S.cowl + .9)) - .22, zf = Z(S.cowl + .1), zb = Z(S.glassEnd - .08), xi = baseW - .03;
-  m.quad([-xi, fy, zf], [xi, fy, zf], [xi, fy, zb], [-xi, fy, zb], [0, 1, 0], 'trim', C.cabin);
+  m.set++; const fy = A&&hi?Math.max(sill+.13,topAt(Z(S.cowl+.9))-.46):topAt(Z(S.cowl+.9))-.22, zf = Z(S.cowl + .1), zb = Z(S.glassEnd - .08), xi = baseW - .03;
+  m.quad([-xi, fy, zf], [xi, fy, zf], [xi, fy, zb], [-xi, fy, zb], [0, 1, 0], A&&hi?'interior':'trim', C.cabin);
+  if(A&&hi){
+    // Fixed carpeted threshold closes the gap from the cabin floor to the
+    // outer rocker. The animated door may move; the floor cannot move with it.
+    m.door=0;const za=Z(S.seams[0]-.02),zb=Z(S.seams[1]+.02),parts=range(za,zb,3);
+    const section=z=>{const outer=Math.min(half-.04,at(qS(z),fy,.0).p[0]-.025),inner=Math.min(xi,outer-.015);
+      return [[inner,fy+.005,z],[outer,fy+.005,z],[outer,sill+.035,z]];};
+    for(let i=0;i<parts.length-1;i++){const a=section(parts[i]),b=section(parts[i+1]);
+      m.quad2(a[0],b[0],b[1],a[1],[0,1,0],'interior',[.032,.036,.038]);
+      m.quad2(a[1],b[1],b[2],a[2],[1,0,0],'interior',[.025,.028,.03]);}
+  }
   m.door=1;
   for (const s of [-1, 1]) m.quad([s * xi, fy, zf - .1], [s * xi, fy, zb], [s * xi, topAt(zb) - .01, zb], [s * xi, topAt(zf) - .01, zf - .1], [-s, 0, 0], 'trim', C.cabin);
   m.door=0;
-  m.box(0, topAt(Z(S.cowl)) - .06, Z(S.cowl + .52), 2 * xi - .1, .16, .55, 'trim', C.cabin, {taper: .02, lean: -.02});
-  const row = (d, xs, w, drop=0) => { const y = topAt(Z(d)) - .06 - drop, roomy = roofAt(clamp(Z(d), z1, z0)) - y - drop; for (const x of xs) { m.box(x, y + .02, Z(d), w, .5, .13, 'trim', C.seat, {taper: .12, lean: -.1}); m.blob(x, y + Math.min(.40, roomy - .16), Z(d) - .1, .25, .17, .1, 'trim', C.seat, hi ? 8 : 4); } };
+  if(!A||!hi)m.box(0, topAt(Z(S.cowl)) - .06, Z(S.cowl + .52), 2 * xi - .1, .16, .55, 'trim', C.cabin, {taper: .02, lean: -.02});
+  const row = (d,xs,w,drop=0)=>{const z=Z(d),y=topAt(z)-.06-drop,roomy=roofAt(clamp(z,z1,z0))-y-drop;
+    for(const x of xs){
+      if(A&&hi){
+        const c=A.upholstery,edge=c.map(v=>v*.75),cushion=fy+.105,hh=Math.min(.44,Math.max(.25,roomy+.13));
+        m.blob(x,cushion,z+.23,w*.87,.15,.48,'interior',c,A.catalog?8:10,.46);
+        for(const side of [-1,1]){
+          m.blob(x+side*w*.34,cushion+.035,z+.23,w*.22,.13,.44,'interior',edge,A.catalog?6:8,.57);
+          m.blob(x+side*w*.34,y-.025,z+.025,w*.24,hh,.20,'interior',edge,A.catalog?6:8,.57);
+        }
+        m.blob(x,y-.025,z,w*.74,hh,.14,'interior',c,A.catalog?8:10,.48);
+        m.blob(x,y+Math.min(.36,roomy-.155),z-.075,w*.46,.14,.105,'interior',edge,A.catalog?8:10,.50);
+      } else{
+        m.box(x,y+.02,z,w,.5,.13,'trim',C.seat,{taper:.12,lean:-.1});
+        m.blob(x,y+Math.min(.40,roomy-.16),z-.1,.25,.17,.1,'trim',C.seat,hi?8:4);
+      }
+    }};
+
   // Keep head restraints under the roof before the backlight slopes down.
   row(fastback ? S.tail-.24 : S.cowl+1.42, [-.37,.37], .5);
   if (!S.slab && S.seams.length>2) row(S.tune ? S.tail-.21 : S.cowl+2.32, [-.36,.36], .56, S.tune ? .055 : 0);
   if (['suv3', 'police', 'minivan'].includes(name)) row(S.cowl + 3.05, [-.32, .32], .5);
-  if (hi) { m.set++; const sx = .37, sy = topAt(Z(S.cowl)) + .04, sz = Z(S.cowl + .86), T = range(0, Math.PI * 2, 32), P = (t, r, k) => [sx + r * Math.cos(t), sy + r * Math.sin(t) * .92, sz + r * Math.sin(t) * .38 + k];
+  if (hi&&!A) { m.set++; const sx = .37, sy = topAt(Z(S.cowl)) + .04, sz = Z(S.cowl + .86), T = range(0, Math.PI * 2, 32), P = (t, r, k) => [sx + r * Math.cos(t), sy + r * Math.sin(t) * .92, sz + r * Math.sin(t) * .38 + k];
     for (let i = 0; i < 32; i++) { m.quad(P(T[i], .165, 0), P(T[i + 1], .165, 0), P(T[i + 1], .19, 0), P(T[i], .19, 0), [0, .4, -1], 'trim', C.black); m.quad(P(T[i], .165, 0), P(T[i + 1], .165, 0), P(T[i + 1], .19, 0), P(T[i], .19, 0), [0, -.4, 1], 'trim', C.black); } }
-  m.set++; for (const [q, h,zone] of inner) { m.door=zone||0;const k = q.map(p => [p[0] * .985, p[1], p[2]]); m.quad2(...k, h.map(v => -v), 'trim', C.liner); }
+  authoredCockpit(m,S,A,topAt,Z,fy,xi,roofAt,z0,z1,clamp,hi);
+  m.set++; for (const [q, h,zone] of inner) { m.door=zone||0;const k = q.map(p => [p[0] * .985, p[1], p[2]]); m.quad2(...k,h.map(v=>-v),A&&hi?'interior':'trim',C.liner); }
   m.door=0;
-  for (const q of roofQuads) m.quad2(...q.map(p => [p[0], p[1] - .02, p[2]]), [0, -1, 0], 'trim', C.liner);
+  // In far/Low vehicles only, the ceiling is never a playable camera (the
+  // driven vehicle always uses detail 1). Retain the full external roof and
+  // a curved low-poly inner ceiling instead of duplicating every cap face.
+  if(A?.catalog&&!hi&&['suv3','suvXL','offroad'].includes(name)){
+    const rr=roofW-.02,midZ=(z0+z1)/2;
+    for(const [a,b] of [[z0,z0*.5+midZ*.5],[z0*.5+midZ*.5,midZ],[midZ,z1*.5+midZ*.5],[z1*.5+midZ*.5,z1]]){
+      m.quad2([0,roofAt(a)-.022,a],[rr,roofAt(a)-.047,a],[rr,roofAt(b)-.047,b],[0,roofAt(b)-.022,b],[0,-1,0],'trim',C.liner);
+    }
+  }else for(const q of roofQuads)m.quad2(...q.map(p=>[p[0],p[1]-.02,p[2]]),[0,-1,0],A&&hi?'interior':'trim',C.liner);
 
   const wheels = []; for (const z of axles) for (const s of [1, -1]) wheels.push({x: s * (half - S.tyre / 2 - .022), y: R, z, s});
   const on = (q, y, off = .016) => { const e = at(q, y, off); return e.p; };
@@ -878,10 +1080,10 @@ export function buildWheel(name, {detail = 1, style = 0} = {}) {
       const at = (o, d) => [x - d, q * c - o * s, q * s + o * c]; return [at(-hw, .006), at(-hw * .55, 0), at(hw * .55, 0), at(hw, .006), at(-hw, .04), at(hw, .04)]; });
     for (let i = 0; i < seg; i++) { const A = g[i], B = g[i + 1], s = [Math.sin(a), Math.cos(a)]; if (!hi) { m.quad(A[0], A[3], B[3], B[0], [1, 0, 0], 'metal', col); continue; } for (let k = 0; k < 3; k++) m.quad(A[k], A[k + 1], B[k + 1], B[k], [1, 0, 0], 'metal', col);
       if (hi) m.quad(A[0], A[4], B[4], B[0], [0, s[0], -s[1]], 'metal', C.dark); if (hi) m.quad(A[3], A[5], B[5], B[3], [0, -s[0], s[1]], 'metal', C.dark); } };
-  const k = S.steel ? 0 : style % 3, tau = Math.PI * 2;
+  const A=artFor(name);const k = S.steel ? 0 : A ? (A.wheels===6||A.wheels===7||A.wheels===8?1:A.wheels===10?2:0):style % 3, tau = Math.PI * 2;
   if (S.steel) lathe(hi ? [[face - .035, .0001], [face - .03, r * .34], [face - .045, r * .5], [face - .03, r * .72], [face - .012, r - .012]] : [[face - .035, .0001], [face - .045, r * .5], [face - .012, r - .012]], 'metal', S.bright ? col : C.dark);
   else if (k === 0) for (let i = 0; i < 5; i++) for (const d of [-.16, .16]) spoke(i * tau / 5 + d, .017, .021, d * .25);
-  else if (k === 1) for (let i = 0; i < 5; i++) spoke(i * tau / 5, .032, .046);
+  else if (k === 1) for (let i = 0,n=A?.wheels||5;i<n;i++) spoke(i*tau/n,.032,.046);
   else for (let i = 0; i < 10; i++) spoke(i * tau / 10, .015, .022, .12);
   lathe([[face - .02, .062], [face - .008, .052], [face - .002, .034], [face, .0001]].reverse(), 'metal', col);
   if (hi) for (let i = 0; i < 5; i++) { const t = i * tau / 5 + .3; m.box(face - .02, .048 * Math.cos(t), .048 * Math.sin(t), .012, .016, .016, 'metal', C.dark); }

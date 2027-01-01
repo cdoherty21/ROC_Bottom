@@ -1,0 +1,132 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2026-12-31",
+  "use": "Corner grocery",
+  "address": "759 North Clinton Avenue",
+  "built": "",
+  "about": "A neighborhood grocery and kitchen under a red canopy, with a brick building behind it.",
+  "tenants": [
+   {
+    "name": "Big Momma Rose Groceries",
+    "kind": "Grocery",
+    "where": "ground floor",
+    "status": "open"
+   }
+  ],
+  "evidence": "Front and south side from a photograph; wall paintings and portrait left out. North and west sides are estimates.",
+  "sources": [
+   "https://www.mapquest.com/us/new-york/big-momma-rose-groceries-481017600"
+  ],
+  "signs": {
+   "name": {
+    "text": "BIG MOMMA ROSE GROCERIES",
+    "style": "letters",
+    "fg": "#eee9dc",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "open": {
+    "text": "OPEN",
+    "style": "letters",
+    "fg": "#1d1d1f",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "h1": {
+    "text": "BIG MOMMA",
+    "style": "letters",
+    "fg": "#1d1d1f",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "h2": {
+    "text": "Rose",
+    "style": "letters",
+    "fg": "#a8231c",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
+   },
+   "h3": {
+    "text": "GROCERIES",
+    "style": "letters",
+    "fg": "#1d1d1f",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   }
+  }
+ },
+ "photos": [
+  {
+   "credit": "Sent by the owner of this game, December 31, 2026 (looked at only)",
+   "shows": "Both street sides"
+  },
+  {
+   "url": "https://orthos.its.ny.gov/arcgis/rest/services/wms/Latest/MapServer",
+   "credit": "NYS ITS Geospatial Services (looked at only)",
+   "shows": "Roofs from the air"
+  }
+ ],
+ "evidence": "One photograph, mapped outline, State aerial.",
+ "views": {
+  "bigmomma-corner": {
+   "note": "As in the photograph",
+   "x": -1275,
+   "y": 2165,
+   "h": 1.7,
+   "yaw": 45,
+   "pitch": 9,
+   "fov": 76,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "bigmomma-front": {
+   "note": "From across North Clinton Avenue",
+   "x": -1271,
+   "y": 2180,
+   "h": 1.7,
+   "yaw": 90,
+   "pitch": 10,
+   "fov": 80,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "bigmomma-air": {
+   "note": "From the air",
+   "x": -1268,
+   "y": 2160,
+   "h": 22,
+   "yaw": 48,
+   "pitch": -28,
+   "fov": 66,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

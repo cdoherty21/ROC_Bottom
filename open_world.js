@@ -6,7 +6,7 @@ import * as THREE from '/vendor/three.module.min.js';
 import {ringoModel,animateRingo} from './ringo3d.js';
 import {makeHuman, Animator, CIVILIANS, STORY_LOOKS, streetLook} from '/connor.js';
 import {humanoidReady, makeSkinned, ClipAnimator} from '/humanoid.js';
-import {vehicleModel, trafficModel, serviceVehicleModel, TRAFFIC_MIX, KINDS, bodyDims} from '/vehicles.js';
+import {vehicleModel, trafficModel, serviceTrafficModel, TRAFFIC_MIX, KINDS, bodyDims} from '/vehicles.js';
 import {PAINTS, BODIES, fleetVariant} from '/car_core.mjs';
 import {PlayerVehicleController,chassisSpeed,chasePitch} from '/driving_core.mjs';
 import {TireFX} from '/tire_fx3d.js';
@@ -1819,10 +1819,10 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       junctions3d.update(dt, graph, traffic.t, me);
       const live = new Set();let closeContactBudget=3;
       for (const c of traffic.cars) {
-        live.add(c.id); const m = meshFor(carPool, c.id, () => c.gregJob?gregWorkerModel(c):c.service?serviceVehicleModel(c.service,c.kind,fleetVariant(c.kind,idNum(c.id))):trafficModel(c.kind || TRAFFIC_MIX[idNum(c.id) % TRAFFIC_MIX.length], carColors[c.color], fleetVariant(c.kind || TRAFFIC_MIX[idNum(c.id) % TRAFFIC_MIX.length],idNum(c.id)), LOW));
+        live.add(c.id); const m = meshFor(carPool, c.id, () => c.gregJob?gregWorkerModel(c):c.service?serviceTrafficModel(c.service,c.kind,fleetVariant(c.kind,idNum(c.id)),LOW):trafficModel(c.kind || TRAFFIC_MIX[idNum(c.id) % TRAFFIC_MIX.length], carColors[c.color], fleetVariant(c.kind || TRAFFIC_MIX[idNum(c.id) % TRAFFIC_MIX.length],idNum(c.id)), LOW));
         m.position.copy(V3(c.x, c.y, rideZ(c))); m.rotation.y = c.heading + Math.PI / 2; m.visible = true;m.userData.servicePose?.(c,dt,traffic.t);
         const d2=m.position.distanceToSquared(camera.position);
-        const close=m.userData.updateRange ? m.userData.updateRange(d2) : m;
+        const close=m.userData.updateRange ? m.userData.updateRange(c.service?Math.min(d2,camera.position.distanceToSquared(m.position)):d2) : m;
         if (close && d2<3600) {
           close.rotation.x=c.pitch||0;close.rotation.z=c.roll||0;
           for(const w of close.userData.wheels){w.rotation.x+=c.speed*dt/(close.userData.dims?.wheelR||.34);if(w.position.z>0)w.rotation.y=c.wheelAngle||0;}

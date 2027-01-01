@@ -1,5 +1,6 @@
 import * as THREE from '/vendor/three.module.min.js';
 import {NIGHT,SNOW,SEASON} from '/weather.js';
+import {SEEN,loadSeenFar,seenFar} from '/ground_far.js';
 import {CELL,TILE,cellId,tileKey,streetHorizonProfile,streetHorizonPlan,decodeStreetFar,horizonHeight,horizonMeshHeight,stitchHorizonCell,chooseHorizonBuildings} from '/street_horizon_core.mjs';
 
 // Separate visual-only street horizon. The flight far landscape, streamed
@@ -17,7 +18,7 @@ export function createStreetHorizon({scene,world,low,workstation=false,grass,nea
   let enabled=true,asked=false,index=null,failed=false,loading=0,revision=0,signature='',lastWanted=0,counters={cells:0,small:0,tall:0,triangles:0,draws:0,textureBytes:0};
   const get=f=>fetch('/api/far?file='+f).then(r=>{if(!r.ok)throw Error('far '+f);return r;});
   async function begin(){
-    asked=true;
+    asked=true;loadSeenFar();
     try{
       index=await (await get('index.json')).json();
       if(index.schema!=='roc-far/1'||index.tile!==TILE)throw Error('version');
@@ -28,16 +29,17 @@ export function createStreetHorizon({scene,world,low,workstation=false,grass,nea
   const makeGroundMaterial=texture=>{
     const m=new THREE.MeshStandardMaterial({roughness:.96,metalness:0});m.userData.clean=true;
     m.onBeforeCompile=s=>{
-      Object.assign(s.uniforms,{rocStreetCover:{value:texture},rocStreetGrass:{value:grass},rocStreetNight:NIGHT,rocStreetSnow:SNOW,rocStreetFall:SEASON.fall});
-      s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 rocStreetUV;').replace('#include <begin_vertex>','#include <begin_vertex>\nrocStreetUV=uv;');
+      Object.assign(s.uniforms,{rocStreetCover:{value:texture},rocStreetGrass:{value:grass},rocStreetNight:NIGHT,rocStreetSnow:SNOW,rocStreetFall:SEASON.fall,...seenFar});
+      s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 rocStreetUV,rocStreetAt;').replace('#include <begin_vertex>','#include <begin_vertex>\nrocStreetUV=uv;rocStreetAt=(modelMatrix*vec4(position,1.)).xz*vec2(1.,-1.);');
       s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>
-      varying vec2 rocStreetUV;uniform sampler2D rocStreetCover;uniform vec3 rocStreetGrass;uniform float rocStreetNight,rocStreetSnow,rocStreetFall;float rocStreetPave=0.,rocStreetWet=0.;`)
+      varying vec2 rocStreetUV,rocStreetAt;uniform sampler2D rocStreetCover;uniform vec3 rocStreetGrass;uniform float rocStreetNight,rocStreetSnow,rocStreetFall;float rocStreetPave=0.,rocStreetWet=0.;${SEEN}`)
         .replace('#include <color_fragment>',`#include <color_fragment>
         vec4 cover=texture2D(rocStreetCover,rocStreetUV);
         rocStreetPave=smoothstep(.05,.80,cover.r);rocStreetWet=smoothstep(.18,.75,cover.b);
         vec3 grass=mix(rocStreetGrass,vec3(.09,.09,.045),rocStreetFall*.22);
         vec3 wood=mix(vec3(.042,.072,.028),vec3(.145,.088,.035),rocStreetFall);
         vec3 field=mix(vec3(.09,.135,.05),vec3(.16,.115,.045),smoothstep(.53,.97,cover.a));grass=mix(grass,field,smoothstep(.12,.56,cover.a));
+        grass=seenGround(grass,seenAt(rocStreetAt),rocStreetSnow);
         vec3 c=mix(grass,wood,smoothstep(.12,.74,cover.g));
         c=mix(c,vec3(.13,.127,.123),rocStreetPave);
         c=mix(c,vec3(.82,.85,.88),rocStreetSnow*(.75-.58*rocStreetPave));
@@ -45,7 +47,7 @@ export function createStreetHorizon({scene,world,low,workstation=false,grass,nea
         `).replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
         totalEmissiveRadiance+=vec3(1.,.68,.38)*rocStreetNight*rocStreetPave*(1.-rocStreetWet)*.012;`);
     };
-    m.customProgramCacheKey=()=> 'roc-street-horizon-ground-v1';return m;
+    m.customProgramCacheKey=()=> 'roc-street-horizon-ground-v2';return m;
   };
   async function load(key){
     const [i,j]=key.split('_').map(Number),t={key,loading:true,last:lastWanted,group:new THREE.Group()};tiles.set(key,t);loading++;
