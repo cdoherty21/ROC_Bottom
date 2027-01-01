@@ -24,8 +24,10 @@ function furColor(x,y,z,kind='body'){
   white=Math.max(smooth(.035,.074,z)*(1-smooth(-.019,.012,y)),.88*smooth(.006,.026,z)*(1-smooth(-.063,-.040,y)));
   const flank=smooth(.035,.062,ax)*smooth(-.02,.035,y);stripe=smooth(.62,.94,.5+.5*Math.sin(y*125+z*37+ax*23))*flank;
   const forehead=smooth(.024,.067,y)*smooth(.00,.050,z);stripe=Math.max(stripe,smooth(.68,.94,.5+.5*Math.cos(x*112+2.6*Math.abs(z)))*forehead);
+ } else if(kind==='upper'){
+  stripe=smooth(.55,.94,.5+.5*Math.sin(y*18+z*14))*.72;
  } else if(kind==='leg'){
-  white=1-smooth(-.48,-.12,y);stripe=smooth(.55,.94,.5+.5*Math.sin(y*18+z*14))*0.8;
+  white=1-smooth(-.26,.03,y);stripe=smooth(.55,.94,.5+.5*Math.sin(y*18+z*14))*.65;
  } else if(kind==='tail'){stripe=smooth(.5,.93,.5+.5*Math.cos(z*80));}
  const shade=.97+.055*Math.sin(87*x+32*y+67*z)+.027*Math.sin(197*x-133*y+93*z);
  return color.copy(GINGER).lerp(GOLD,.30+.27*Math.sin(y*13)).lerp(TABBY,clamp(stripe*.70,0,.75)).lerp(WHITE,clamp(white,0,1)).multiplyScalar(shade).clone();
@@ -93,31 +95,31 @@ function tailPose(tail,t,mode,speed){
 export function ringoModel(){
  const furMap=rgbaNoise(),fur=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.87,bumpMap:furMap,bumpScale:.0007,side:THREE.DoubleSide});
  const skin=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.65,side:THREE.DoubleSide});
- const eyeRim=new THREE.MeshStandardMaterial({color:0x342d22,roughness:.42}),iris=new THREE.MeshStandardMaterial({color:0xa6ae49,roughness:.24,metalness:0});
+ const eyeRim=new THREE.MeshStandardMaterial({color:0x493b2b,roughness:.42}),iris=new THREE.MeshStandardMaterial({color:0xa6ae49,roughness:.24,metalness:0});
  const pupil=new THREE.MeshStandardMaterial({color:0x13120d,roughness:.16});const root=new THREE.Group(),body=new THREE.Group();root.name='ringo-cat';root.add(body);
  const profile=[[-.276,.258,.003,.004],[-.247,.255,.070,.093],[-.18,.26,.103,.107],[-.06,.267,.091,.095],[.06,.272,.095,.111],[.16,.279,.106,.117],[.22,.304,.073,.091],[.285,.335,.05,.065],[.33,.335,.008,.012]];
  mkMesh(body,loft(profile,28,22,(x,y,z)=>furColor(x,y,z,'body')),fur);
  const head=new THREE.Group();head.position.set(0,.363,.275);body.add(head);
  const headProfile=[[-.083,.002,.002,.003],[-.07,.005,.050,.052],[-.025,.005,.085,.076],[.027,.001,.083,.072],[.062,-.009,.065,.049],[.085,-.025,.037,.027],[.103,-.022,.017,.013],[.108,-.025,.002,.002]];
  const headGeo=loft(headProfile,24,22,(x,y,z)=>furColor(x,y,z,'head'));
- const pads=[ellipsoid(-.028,-.030,.078,.042,.027,.036,0xf2ebdb),ellipsoid(.028,-.030,.078,.042,.027,.036,0xf2ebdb),ellipsoid(0,-.051,.061,.044,.024,.043,0xece7da)];
+ const pads=[ellipsoid(-.025,-.029,.076,.035,.022,.032,0xf2ebdb),ellipsoid(.025,-.029,.076,.035,.022,.032,0xf2ebdb),ellipsoid(0,-.048,.061,.041,.022,.039,0xece7da)];
  mkMesh(head,mergeGeometries([headGeo,...pads]),fur);
  mkMesh(head,noseGeo(),skin,false);
  const ears=[],eyes=[];
  for(const s of [-1,1]){
   const ear=new THREE.Group();ear.position.set(s*.052,.046,-.027);ear.rotation.z=-s*.10;ear.rotation.y=s*.22;head.add(ear);mkMesh(ear,earGeo(s),skin);ears.push(ear);
-  const e=new THREE.Group();e.position.set(s*.047,.020,.062);e.rotation.y=s*.48;e.rotation.z=-s*.19;head.add(e);
-  const ball=new THREE.SphereGeometry(1,14,9);let o=mkMesh(e,ball,eyeRim,false);o.scale.set(.026,.020,.012);
-  o=mkMesh(e,ball,iris,false);o.position.z=.005;o.scale.set(.021,.016,.009);
-  o=mkMesh(e,ball,pupil,false);o.position.z=.012;o.scale.set(.004,.014,.002);eyes.push(e);
+  const e=new THREE.Group();e.position.set(s*.048,.020,.057);e.rotation.y=s*.52;e.rotation.z=-s*.13;head.add(e);
+  const ball=new THREE.SphereGeometry(1,14,9);let o=mkMesh(e,ball,eyeRim,false);o.scale.set(.022,.016,.009);
+  o=mkMesh(e,ball,iris,false);o.position.z=.003;o.scale.set(.018,.013,.006);
+  o=mkMesh(e,ball,pupil,false);o.position.z=.008;o.scale.set(.0035,.012,.0018);eyes.push(e);
  }
- const wh=[];for(const s of [-1,1])for(let k=0;k<6;k++){
-  const a=V(s*(.046+.002*(k%2)),-.020-.008*k,.103-.003*k),b=V(s*(.105+.006*(k%2)),-.015-.010*k,.124-.004*k),c=V(s*.155,-.016-.012*k,.101-.006*k);
+ const wh=[];for(const s of [-1,1])for(let k=0;k<5;k++){
+  const a=V(s*(.041+.002*(k%2)),-.024-.0045*k,.099-.003*k),b=V(s*(.084+.005*(k%2)),-.021-.006*k,.116-.004*k),c=V(s*.125,-.019-.008*k,.100-.006*k);
   wh.push(...a.toArray(),...b.toArray(),...b.toArray(),...c.toArray());
  }
- const wg=new THREE.BufferGeometry();wg.setAttribute('position',new THREE.Float32BufferAttribute(wh,3));head.add(new THREE.LineSegments(wg,new THREE.LineBasicMaterial({color:0xe3dcc8,transparent:true,opacity:.77})));
+ const wg=new THREE.BufferGeometry();wg.setAttribute('position',new THREE.Float32BufferAttribute(wh,3));head.add(new THREE.LineSegments(wg,new THREE.LineBasicMaterial({color:0xe3dcc8,transparent:true,opacity:.59})));
  // Each joint has a separate tapered anatomy mesh and a true planted paw.
- const legGeo=loft([[-.5,0,.019,.019],[-.40,0,.027,.027],[0,0,.034,.035],[.48,0,.028,.028],[.5,0,.009,.009]],10,12,(x,y,z)=>furColor(x,-z,y,'body'));legGeo.rotateX(-Math.PI/2);
+ const legGeo=loft([[-.5,0,.019,.019],[-.40,0,.027,.027],[0,0,.034,.035],[.48,0,.028,.028],[.5,0,.009,.009]],10,12,(x,y,z)=>furColor(x,-z,y,'upper'));legGeo.rotateX(-Math.PI/2);
  const lowerGeo=loft([[-.5,0,.022,.022],[-.22,0,.026,.023],[.25,0,.018,.017],[.5,0,.013,.013]],10,12,(x,y,z)=>furColor(x,-z,y,'leg'));lowerGeo.rotateX(-Math.PI/2);
  const pawGeo=mergeGeometries([ellipsoid(0,.003,.011,.031,.025,.044,0xede6d8),ellipsoid(-.018,-.001,.031,.016,.018,.022,0xf5eee0),ellipsoid(0,-.001,.033,.017,.018,.022,0xf5eee0),ellipsoid(.018,-.001,.031,.016,.018,.022,0xf5eee0)]);
  const legs=[];for(const [i,[x,z]]of [[-.067,.167],[.067,.167],[-.078,-.175],[.078,-.175]].entries()){

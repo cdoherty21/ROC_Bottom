@@ -20,7 +20,7 @@ def accept(mid):
  page.goto(url+'&actReplay='+str(mid)+'&start=0&story=1',wait_until='commit',timeout=120000);ready()
  mission_phone();page.get_by_role('button',name='Accept mission',exact=True).click();wait('roc3d.ow().story.story.state.active');wait('roc3d.me.ready&&!roc3d.travel()',180000)
 def approach_command():
- cat_cmd('come');wait('Math.hypot(roc3d.ow().ringo.x-roc3d.me.x,roc3d.ow().ringo.y-roc3d.me.y)<2.7',90000)
+ cat_cmd('come');wait('Math.hypot(roc3d.ow().ringo.x-roc3d.me.x,roc3d.ow().ringo.y-roc3d.me.y)<1.9',90000)
 try:
  with sync_playwright() as pw:
   chrome=os.environ.get('ROC_CHROME') or shutil.which('chromium') or shutil.which('google-chrome')
@@ -33,7 +33,9 @@ try:
    page.evaluate('roc3d.writeSave()');saved=state()['cat'];page.reload(wait_until='commit',timeout=120000);page.wait_for_selector('#gs-start:not(.gs-hide)',timeout=240000);page.locator('#gs-free-roam').click();ready();wait('roc3d.ow().ringo.mode==="stay"');restored=state()['cat'];assert math.hypot(restored['x']-saved['x'],restored['y']-saved['y'])<1;record('stayReload',restored)
    approach_command();cat_cmd('pet');wait('roc3d.ow().ringo.mode==="pet"');shot('actual-pet');record('pet',state()['cat'])
    wait('roc3d.ow().ringo.mode==="follow"');before=state()['cat'];page.keyboard.down('w');page.wait_for_timeout(2500);page.keyboard.up('w');approach_command();record('walkRecall',{'before':before,'after':state()['cat']});shot('actual-free-roam')
-   accept(1);wait('roc3d.storyInterior().stats()?.woke===true&&!roc3d.storyInterior().stats()?.waking',240000);before=info()['state'];assert page.evaluate('!!roc3d.storyInterior().stats().ringo');capture_cat('actual-home-cat',indoor=True);key('c');assert info()['state']==before;record('homeCat',page.evaluate('roc3d.storyInterior().stats()'));shot('actual-home')
+   # Fresh canonical mission, not a replay (replay intentionally skips waking).
+   page.close();page=browser.new_page(viewport={'width':1024,'height':700},device_scale_factor=1);page.set_default_timeout(65000);page.on('pageerror',lambda e:errors.append(str(e)))
+   page.goto(url,wait_until='commit',timeout=120000);wait('window.roc3d?.renderer',180000);page.wait_for_selector('#gs-start:not(.gs-hide)',timeout=240000);page.locator('#gs-play').click();page.locator('[data-mission="1"][data-state=current]').click();ready();mission_phone();page.get_by_role('button',name='Accept mission',exact=True).click();wait('roc3d.ow().story.story.state.active');wait('roc3d.storyInterior().stats()?.woke===true&&!roc3d.storyInterior().stats()?.waking',240000);before=info()['state'];assert page.evaluate('!!roc3d.storyInterior().stats().ringo');capture_cat('actual-home-cat',indoor=True);key('c');assert info()['state']==before;record('homeCat',page.evaluate('roc3d.storyInterior().stats()'));shot('actual-home')
   else:
    accept(2);clue=False
    while info()['stage']['type']!='fight':
@@ -56,9 +58,9 @@ try:
    assert clue
    old=info()['state'];t=at_target();wait('!!roc3d.ow().story.companionTarget',90000);e=page.evaluate('roc3d.ow().story.companionTarget');record('target',e);assert e['kind']=='scripted-rival' and e['adult']
    approach_command()
-   page.evaluate("""()=>{const r=roc3d;r.renderer.render=(s,c)=>{const cat=r.ow().ringo;if(cat.visualZ!==null&&cat.assist.action?.contacted&&!window.qaPounce){const e=r.ow().story.companionTarget;if(!e)return;const cm=r.camera.clone();cm.position.set(e.x+2.1,e.z+1.7,-e.y-2.1);cm.lookAt(e.x,e.z+1.15,-e.y);r.renderer.__qaDraw(r.scene,cm);window.qaPounce={data:r.renderer.domElement.toDataURL('image/png'),stun:e.stunned,catZ:cat.visualZ};}}}""")
+   page.evaluate("""()=>{const r=roc3d;r.renderer.render=(s,c)=>{const cat=r.ow().ringo;if(cat.visualZ!==null&&cat.assist.action?.contacted&&!window.qaPounce){const e=r.ow().story.companionTarget;if(!e)return;const cm=r.camera.clone();cm.position.set(e.x+2.1,e.z+1.7,-e.y-2.1);cm.lookAt(e.x,e.z+1.15,-e.y);r.renderer.__qaDraw(r.scene,cm);window.qaPounce={data:r.renderer.domElement.toDataURL('image/png'),stun:e.stunned,catZ:cat.visualZ,ground:r.walkGround(cat.x,cat.y),targetZ:e.z};}}}""")
    cat_cmd('pounce');wait('roc3d.ow().ringo.assist.lastResult?.landed===true&&roc3d.ow().ringo.assist.lastResult?.contacted===true',90000)
-   page.evaluate('roc3d.renderer.render=()=>{}');after=state();assert after['story']==old and after['cat']['last']['targetId']==e['id'] and after['cat']['cooldown']>0;record('landed',after);snap=page.evaluate('window.qaPounce');assert snap and snap['catZ']>1 and snap['stun']>0,snap;record('pounce',{'height':snap['catZ'],'stun':snap['stun']});(out/'actual-face-pounce.png').write_bytes(base64.b64decode(snap['data'].split(',')[1]));shot('actual-landed')
+   page.evaluate('roc3d.renderer.render=()=>{}');after=state();assert after['story']==old and after['cat']['last']['targetId']==e['id'] and after['cat']['cooldown']>0;record('landed',after);snap=page.evaluate('window.qaPounce');assert snap and snap['catZ']-snap['ground']>1 and snap['stun']>0, {k:v for k,v in (snap or {}).items() if k!='data'};record('pounce',{'relativeHeight':snap['catZ']-snap['ground'],'targetRelative':snap['catZ']-snap['targetZ'],'stun':snap['stun']});(out/'actual-face-pounce.png').write_bytes(base64.b64decode(snap['data'].split(',')[1]));shot('actual-landed')
    cat_cmd('pounce');assert not state()['cat']['action'];record('cooldownReject',True)
    fight(t,old);assert info()['state']['step']>old['step'];record('originalFightStillRequired',True)
   assert not errors,errors;record('result','PASS');browser.close()

@@ -924,7 +924,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     return {p,seat,side,forward,safe};
   }
   function startApproach() {
-    if(ringo.assist.airborne){toast('Wait for Ringo to land.');return;}ringo.assist.cancel(ringo);
+    if(ringo.assist?.airborne){toast('Wait for Ringo to land.');return;}ringo.assist?.cancel(ringo);
     const stand=carDoorStand();
     if(!stand){toast('There is not enough room to open this door.');return false;}
     const {p,side,forward}=stand,points=[];
