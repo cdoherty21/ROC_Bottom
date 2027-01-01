@@ -1,0 +1,57 @@
+name: Expanded Act One named voices and real campaign
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+concurrency:
+  group: expanded-named-voice-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  actual-browser:
+    if: github.head_ref == 'dot/expanded-act1-named-voices'
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [campaign, scene-1, scene-2, scene-3, scene-4, scene-5]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v4
+        with:
+          ref: e218546daf2d7876f176e8fbdeda9485aec2dcae
+          path: work/live
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: |
+          git fetch origin 0ebbb6b5cfdc8a80ccca0545a42e1440a22eca5e --depth=1
+          python qa/stage_published_runtime.py
+          python -m pip install playwright
+          if ! command -v google-chrome && ! command -v chromium; then python -m playwright install chromium; fi
+          node tests/test_expanded_named_voice.mjs
+          node tests/test_story.mjs
+      - name: Decode every original named clip and verify exact SHA
+        if: matrix.suite == 'campaign'
+        run: python tools/check_named_voice_audio.py
+      - name: Actual entire campaign, save/replay, automatic wake and optional return dialogue
+        if: matrix.suite == 'campaign'
+        run: ROC_QA_EXPANDED=1 python -u qa/check_act_one_browser.py work/main-fixture qa-expanded-output
+      - name: Every exact named cue naturally played through real production director
+        if: matrix.suite != 'campaign'
+        run: |
+          SUITE='${{ matrix.suite }}'
+          python -u qa/check_expanded_named_scene_browser.py work/main-fixture qa-expanded-output "${SUITE#scene-}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: expanded-named-${{ matrix.suite }}
+          path: qa-expanded-output
+          retention-days: 1
+          if-no-files-found: ignore

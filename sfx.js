@@ -1,3 +1,4 @@
+import {speechArbiter} from './speech_arbiter.mjs';
 import {tireEffect} from './tire_fx_core.mjs';
 // Sample-based game sound mixer. CC0 real field/foley recordings; see audio/field/sources.json.
 // One AudioContext for the game, started on the first click or key press (browsers require a gesture).
@@ -40,7 +41,7 @@ export const sfxOut=()=>{audio();return master;};
 export const ambienceOut=()=>{audio();return ambientBus;};
 export function setSfxVolume(v){settings.effects=clamp(v);refreshMix();}
 export function configureSound(s){settings={effects:clamp(s.effects??.8),ambience:clamp(s.ambience??.65),interface:clamp(s.interface??.55)};refreshMix();}
-export function quietWorld(quiet){if(worldQuiet===!!quiet)return;worldQuiet=!!quiet;refreshMix();}
+export function quietWorld(quiet){if(worldQuiet===!!quiet)return;worldQuiet=!!quiet;if(worldQuiet)speechArbiter.preemptBelow(100);refreshMix();}
 export function failureLowPass(enabled){failureFilter=!!enabled;refreshMix();}
 // The runtime uses recorded samples only: unsupported cues remain quiet rather
 // than producing arcade chirps. The source recordings are local browser assets.

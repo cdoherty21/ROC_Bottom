@@ -24,7 +24,9 @@ def shot(name):
 def key(k):page.keyboard.press(k)
 def voiced(mid,step,page_index=0):
  wait('roc3d.ow().story.cinematic.active&&roc3d.ow().story.cinematic.debug.voiceReadyState>=2&&roc3d.ow().story.cinematic.debug.voiceTime>.04',20000)
- v=page.evaluate('roc3d.ow().story.cinematic.debug');assert v['voicePlaying'],v;record('voices',report['voices']+[{**v,'mission':mid,'step':step,'page':page_index}])
+ v=page.evaluate('roc3d.ow().story.cinematic.debug');assert v['voicePlaying'],v;
+ if os.environ.get('ROC_QA_EXPANDED')=='1':assert v.get('cueId'),v
+ record('voices',report['voices']+[{**v,'mission':mid,'step':step,'page':page_index}])
  return v
 def ready():
  wait('window.roc3d?.renderer',180000);page.evaluate('()=>{const r=roc3d.renderer;if(!r.__qaDraw){r.__qaDraw=r.render.bind(r);r.render=()=>{}}}')
@@ -104,7 +106,7 @@ def at_target():
  page.wait_for_timeout(250);return t
 
 def advanced(before):
- wait('p=>{const s=roc3d.ow().story.story.state;return s.index>p.index||s.step>p.step||s.work>p.work}',90000,arg=before)
+ wait('p=>{const s=roc3d.ow().story.story.state;return s.index>p.index||s.step>p.step||s.work>p.work}',240000,arg=before)
 
 def reload_title(mission,accept=False):
  page.reload(wait_until='domcontentloaded',timeout=120000);page.wait_for_selector('#gs-start:not(.gs-hide)',timeout=240000);page.locator('#gs-play').click();page.wait_for_selector(f'[data-mission="{mission}"][data-state=current]');page.locator(f'[data-mission="{mission}"]').click();ready();wait('roc3d.ow().story.enabled');
@@ -128,6 +130,8 @@ def drive_target(t):
  page.wait_for_timeout(350);key('e');wait('roc3d.ow().driving&&roc3d.ow().car.engine',90000)
  assert info()['stage']['type']=='drive','entry must not complete the actual drive objective'
  before=info()['state'];
+ if os.environ.get('ROC_QA_EXPANDED')=='1' and before['index']==2 and before['step']==7:
+  wait('roc3d.ow().story.inlineVoice?.voiceTime>.04',45000);wait('roc3d.ow().story.story.state.voiceProgress?.drive===4',150000);record('canonicalReturnVoice',page.evaluate('roc3d.ow().story.story.state.voiceProgress'))
  if before['index']>=1 and not (before['index']==1 and before['step']==0):
   wait('roc3d.scene.getObjectByName("story-passenger-nico")?.visible===true',10000)
  start=page.evaluate('()=>({x:roc3d.ow().car.x,y:roc3d.ow().car.y})');
@@ -193,7 +197,7 @@ def isolated_replay(mid):
    elif q['type']=='scene':
     page.wait_for_selector('#story-phone.roc-cutscene-ui:not([hidden])');i=0
     while page.evaluate('roc3d.ow().story.cinematic.active'):
-     voiced(mid,old['step'],i);shot(f'replay-{mid}-scene-{i}');ck=page.evaluate('roc3d.ow().story.cinematic.debug.key');wait('k=>!roc3d.ow().story.cinematic.active||roc3d.ow().story.cinematic.debug.key!==k',90000,arg=ck);i+=1
+     voiced(mid,old['step'],i);shot(f'replay-{mid}-scene-{i}');ck=page.evaluate('roc3d.ow().story.cinematic.debug.key');wait('k=>!roc3d.ow().story.cinematic.active||roc3d.ow().story.cinematic.debug.key!==k',240000,arg=ck);i+=1
     assert i in (2,3)
    elif q['type']=='vehicle':
     for attempt in range(5):
@@ -221,7 +225,8 @@ try:
   mission_phone();page.get_by_role('button',name='Accept mission',exact=True).click();wait('roc3d.ow().story.story.state.active');wait('roc3d.me.ready&&!roc3d.travel()',180000)
   if first_mission==1:
    wait('roc3d.storyInterior().stats()?.waking===true||roc3d.storyInterior().stats()?.woke===true',240000)
-   shot('wake-in-bed');wait('roc3d.storyInterior().stats()?.woke===true&&!roc3d.storyInterior().stats()?.waking',45000)
+   shot('wake-in-bed');wait('roc3d.storyInterior().stats()?.woke===true&&!roc3d.storyInterior().stats()?.waking',120000)
+   if os.environ.get('ROC_QA_EXPANDED')=='1':assert page.evaluate('roc3d.ow().story.story.state.voiceProgress?.wake===4');record('canonicalWakeVoice',page.evaluate('roc3d.ow().story.story.state.voiceProgress'))
    assert info()['state']['step']==0 and indoor_active();shot('wakeup-handed-back');record('freshWake',page.evaluate('roc3d.storyInterior().stats()'));report['rooms'].append('home')
   for mid in range(first_mission,6):
    assert info()['mission']==mid,(mid,info());checkpoint_done=False
@@ -246,7 +251,7 @@ try:
      elif typ=='scene':page.wait_for_selector('#story-phone.roc-cutscene-ui:not([hidden])');i=0
      if typ=='scene':
       while page.evaluate('roc3d.ow().story.cinematic.active'):
-       voiced(mid,old['step'],i);shot(f'm{mid}-scene-{i}');ck=page.evaluate('roc3d.ow().story.cinematic.debug.key');wait('k=>!roc3d.ow().story.cinematic.active||roc3d.ow().story.cinematic.debug.key!==k',90000,arg=ck);i+=1
+       voiced(mid,old['step'],i);shot(f'm{mid}-scene-{i}');ck=page.evaluate('roc3d.ow().story.cinematic.debug.key');wait('k=>!roc3d.ow().story.cinematic.active||roc3d.ow().story.cinematic.debug.key!==k',240000,arg=ck);i+=1
       assert i in (2,3),f'Unexpected cinematic page count: {i}'
      if typ=='vehicle':
       # AssignStoryVehicle is the real gate; if it refuses, this is a real bug.
