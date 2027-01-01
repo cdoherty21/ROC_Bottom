@@ -1,6 +1,8 @@
 import {STORY_INTERIORS,interiorFloor,interiorBlocked,interiorCanStand,moveInterior,interiorMotionFrame,interiorNear,safeInteriorSave,homeWakePose,HOME_WAKE_DURATION} from './story_interior_core.mjs';
 import {createStoryInteriorArt} from './story_interior_art.mjs';
 import {Footsteps,soundCue} from './sfx.js';
+import {wakeCues} from './act_one_voice_runtime.mjs';
+import {createInlineDialogue} from './inline_dialogue.js';
 import {keyboardWalkIntent} from './locomotion.js';
 import {ringoModel,animateRingo} from './ringo3d.js';
 import {Nav,Companion} from './gameplay.js';
@@ -110,7 +112,7 @@ export function createStoryInteriorRuntime(T,api){
  }
  function exit({saveNow=true,force=false,silent=false}={}){
   if(!active)return false;if(!force&&!atExit())return false;
-  const a=active;
+  const a=active;a.waking?.voice?.stop();
   if(!force&&!api.restoreAnchor?.(a.anchor)){toast('The exit is momentarily blocked. Try again in a moment.');return false;}
   story()?.setInteriorRoot?.(null);const root=hero().root;a.room.remove(root);a.parent.add(root);if(a.cat){a.room.remove(a.cat.model);disposeArt(a.cat.model);a.cat=null;}
   active=null;delete canvas.dataset.interior;hint.hidden=header.hidden=true;if(a.hud.status)a.hud.status.style.display=a.hud.statusDisplay;if(a.hud.mini)a.hud.mini.setAttribute('aria-label',a.hud.miniLabel);if(a.art.userData.dispose)a.art.userData.dispose();else disposeArt(a.art);
@@ -121,7 +123,7 @@ export function createStoryInteriorRuntime(T,api){
  function interact(){
   if(!active)return false;
   if(story()?.phoneOpen||api.paused?.())return true;
-  if(active.waking){active.waking.elapsed=HOME_WAKE_DURATION;return true;}
+  if(active.waking){active.waking.skipped=true;active.waking.elapsed=HOME_WAKE_DURATION;return true;}
   if(story()?.working)return true;
   // Objective action takes priority when within reach; the exit has its own
   // separate clear foyer and never advances a mission.
@@ -167,8 +169,15 @@ export function createStoryInteriorRuntime(T,api){
   // Hold the resting pose until the title/streaming fade is actually gone.
   if(!paused&&api.wakeVisible?.()!==false)w.elapsed=Math.min(HOME_WAKE_DURATION,w.elapsed+Math.min(dt,.1));
   const padNow=(input?.value('walk','interact')||0)>.55;
-  if(!paused&&padNow&&!padHeld)w.elapsed=HOME_WAKE_DURATION;
+  if(!paused&&padNow&&!padHeld){w.skipped=true;w.elapsed=HOME_WAKE_DURATION;}
   padHeld=padNow;
+  const model=story()?.story;
+  if(!w.voiceTried&&!paused&&api.wakeVisible?.()!==false){
+   w.voiceTried=true;const progress=model?.state?.voiceProgress?.wake??0,cues=wakeCues().slice(progress);
+   if(cues.length){w.voice=createInlineDialogue({caption:cue=>{w.cue=cue;},complete:()=>{model.state.voiceProgress={...model.state.voiceProgress,wake:Math.min(4,(model.state.voiceProgress?.wake??0)+1)};model.save();}});w.voice.start(cues);}
+  }
+  if(w.skipped&&w.voice){w.voice.stop();if(model&&wakeCues().length){model.state.voiceProgress={...model.state.voiceProgress,wake:4};model.save();}}
+  const talking=w.voice?.tick(dt,paused)&&!w.skipped;
   const v=homeWakePose(a.layout,w.elapsed),root=hero().root;
   root.visible=true;root.position.set(v.x,v.y,v.z);root.rotation.set(v.pitch,v.yaw,0,'YXZ');
   anim()?.update?.(paused?0:Math.min(dt,.1),{speed:0,heading:Math.PI/2,grounded:true,vz:0,carAction:{seat:v.seat,bend:0,step:0}});
@@ -177,8 +186,8 @@ export function createStoryInteriorRuntime(T,api){
   camera.lookAt(v.x,v.y+.66-.26*Math.sin(v.pitch),v.z+.55*Math.sin(v.pitch));
   drawRoomCat(dt,paused);camera.aspect=canvas.clientWidth/Math.max(1,canvas.clientHeight);camera.updateProjectionMatrix();renderer.render(a.room,camera);
   header.hidden=!!api.paused?.();header.textContent='DAY ONE · FAIRPORT';
-  hint.hidden=!!paused;hint.innerHTML='<b>7:30 AM · Morning Shift</b><br><small>E / Use · Skip wake-up</small>';
-  if(w.elapsed>=HOME_WAKE_DURATION){
+  hint.hidden=!!paused;if(w.cue&&!w.skipped)hint.textContent=w.cue.line;else hint.innerHTML='<b>7:30 AM · Morning Shift</b><br><small>E / Use · Skip wake-up</small>';
+  if(w.elapsed>=HOME_WAKE_DURATION&&!talking){
    a.waking=null;a.woke=true;keys.clear();a.p.speed=0;if(a.cat)a.cat.cat.command('follow');
    root.rotation.set(0,a.p.heading-Math.PI/2,0,'XYZ');
    header.textContent=a.layout.label;api.saveNow?.();
@@ -254,5 +263,5 @@ export function createStoryInteriorRuntime(T,api){
  canvas.addEventListener('pointerdown',e=>{if(active&&e.pointerType!=='mouse'&&e.clientX>=innerWidth*.45)drag={id:e.pointerId,x:e.clientX,y:e.clientY};});
  canvas.addEventListener('pointermove',e=>{if(!active||drag?.id!==e.pointerId)return;active.p.yaw+=(e.clientX-drag.x)*.005;active.p.pitch=Math.max(-.55,Math.min(.65,(active.p.pitch||0)-(e.clientY-drag.y)*.004));drag.x=e.clientX;drag.y=e.clientY;});
  for(const k of ['pointercancel','pointerup'])canvas.addEventListener(k,e=>{if(drag?.id===e.pointerId)drag=null;});
- return{enter,exit,interact,roomCatCommand,context,loaded,ground,resolveWalk,faceWork,draw,save,restore,maybeRestore,atExit,requestWake,clearPending:()=>{pending=null;pendingWake=false;},get active(){return!!active;},get scene(){return active?.room??null;},get camera(){return camera;},get id(){return active?.layout.id??null;},get label(){return active?.layout.label??null;},get position(){return active?{...active.p}:null;},stats:()=>active?{id:active.layout.id,x:active.p.x,y:active.p.y,z:active.p.z,contacts:active.p.contacts||0,motion:active.motion,ringoOutside:!!active.catOutside,ringo:active.cat?{x:active.cat.cat.x,y:active.cat.cat.y,mode:active.cat.cat.mode,anim:active.cat.cat.anim,assist:active.cat.last??null}:null,waking:!!active.waking,wakeElapsed:active.waking?.elapsed??null,woke:active.woke,hidden:[...active.hidden],localMap:active.hud.mini?.getAttribute('aria-label')?.startsWith('Interior minimap:'),draws:renderer.info.render.calls,triangles:renderer.info.render.triangles}:null};
+ return{enter,exit,interact,roomCatCommand,context,loaded,ground,resolveWalk,faceWork,draw,save,restore,maybeRestore,atExit,requestWake,clearPending:()=>{pending=null;pendingWake=false;},get active(){return!!active;},get scene(){return active?.room??null;},get camera(){return camera;},get id(){return active?.layout.id??null;},get label(){return active?.layout.label??null;},get position(){return active?{...active.p}:null;},stats:()=>active?{id:active.layout.id,x:active.p.x,y:active.p.y,z:active.p.z,contacts:active.p.contacts||0,motion:active.motion,ringoOutside:!!active.catOutside,ringo:active.cat?{x:active.cat.cat.x,y:active.cat.cat.y,mode:active.cat.cat.mode,anim:active.cat.cat.anim,assist:active.cat.last??null}:null,waking:!!active.waking,wakeElapsed:active.waking?.elapsed??null,wakeVoice:active.waking?.voice?.debug??null,woke:active.woke,hidden:[...active.hidden],localMap:active.hud.mini?.getAttribute('aria-label')?.startsWith('Interior minimap:'),draws:renderer.info.render.calls,triangles:renderer.info.render.triangles}:null};
 }

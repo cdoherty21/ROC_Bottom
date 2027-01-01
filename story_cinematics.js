@@ -9,6 +9,8 @@ import {shrubMesh} from '/shrub3d.js';
 import {createStoryInteriorArt} from '/story_interior_art.mjs';
 import {interiorCanStand,interiorBlocked,interiorFloor} from '/story_interior_core.mjs';
 import {makeScenePlan,lineDuration,shotStyle} from '/story_cinematic_core.mjs';
+import {expandedHook,expandedVoiceFor} from './act_one_voice_runtime.mjs';
+import {speechArbiter} from './speech_arbiter.mjs';
 export const CUTSCENE_CSS=`
 body.roc-cutscene #roc-story-interior-hint,body.roc-cutscene #roc-story-interior-name,body.roc-cutscene #open-map,body.roc-cutscene #prompt,body.roc-cutscene #card,body.roc-cutscene #toast,body.roc-cutscene #target,body.roc-cutscene #hud,body.roc-cutscene #nav,body.roc-cutscene #help,body.roc-cutscene #minimap,body.roc-cutscene #sources,body.roc-cutscene #ow-status,body.roc-cutscene #ow-hud,body.roc-cutscene #ow-vitals,body.roc-cutscene #ow-drive,body.roc-cutscene #ow-prompt,body.roc-cutscene #ow-crosshair,body.roc-cutscene .roc-touch,body.roc-cutscene .tc,body.roc-cutscene #tc-ring,body.roc-cutscene #gs-loc{visibility:hidden!important}
 #story-phone.roc-cutscene-ui{display:block;padding:0;background:linear-gradient(180deg,#020305 0%,#020305 7%,transparent 23%,transparent 63%,#020407bc 83%,#020305 100%);backdrop-filter:none;align-items:stretch;justify-content:stretch}
@@ -278,7 +280,7 @@ export function createStoryCinematics({makeActor}){
     for(const [i,sel] of Object.entries(map))if(next[i]&&!old[i]){a.ui.querySelector(sel)?.click();break;}
   };
   function releaseAudio(a){if(a.audio){a.audio.pause();a.audio.removeAttribute('src');a.audio.load();a.audio=null;}}
-  function stop(){const a=active;if(!a)return;active=null;releaseAudio(a);disposeActors(a.list);
+  function stop(){const a=active;if(!a)return;active=null;speechArbiter.release(a);releaseAudio(a);disposeActors(a.list);
     for(const r of a.resources)r.dispose?.();a.scene.clear();document.body.classList.remove('roc-cutscene');}
   function updateCaption(){
     const a=active;if(!a)return;const line=a.plan.lines[a.index],speaker=a.ui.querySelector('[data-cut-speaker]'),text=a.ui.querySelector('[data-cut-line]'),status=a.ui.querySelector('[data-cut-status]'),button=a.ui.querySelector('[data-action=cut-pause]');
@@ -290,7 +292,7 @@ export function createStoryCinematics({makeActor}){
   function playLine(i){
     const a=active;if(!a)return;releaseAudio(a);a.index=i;a.age=0;a.waitAge=0;a.stallAge=0;a.lastVoiceTime=0;a.tail=0;a.voiceStarted=false;a.voiceFailed=false;a.done=i>=a.plan.lines.length;
     if(a.done){a.index=a.plan.lines.length-1;updateCaption();return;}
-    const line=a.plan.lines[i],clip=manifest?.voiceFor?.(line.raw);a.duration=lineDuration(line,clip);a.shot=shot(a.plan,a.list,i,a.room);
+    const line=a.plan.lines[i],clip=line.cueId?expandedVoiceFor(line.cueId):manifest?.voiceFor?.(line.raw);a.duration=lineDuration(line,clip);a.shot=shot(a.plan,a.list,i,a.room);
     if(clip?.url){
       const url=localFile('.'+clip.url),audio=new Audio(url);audio.volume=volume();audio.preload='auto';a.audio=audio;
       // HTMLAudio may be restricted without a trusted click; caption duration
@@ -300,14 +302,14 @@ export function createStoryCinematics({makeActor}){
     }
     updateCaption();
   }
-  function start({stage,page,mission,ui,key,interior,onComplete,onSkip}){
+  function start({stage,page,mission,ui,key,interior,voiceProgress,onComplete,onSkip}){
     if(active?.key===key){active.ui=ui;updateCaption();return true;}
-    const plan=makeScenePlan(stage,page);if(!plan)return false;stop();
+    const cues=mission.canonical===true?expandedHook(mission.id,key,voiceProgress):null,plan=makeScenePlan(stage,cues?{...(page??{}),lines:cues}:page);if(!plan)return false;stop();
     const scene=new THREE.Scene();scene.background=new THREE.Color(0x22252b);
     const room=sharedBackdrop(plan,interior);const set=buildSet(scene,plan,room),list=stageActors(scene,plan,makeActor,set.resources);
     const camera=new THREE.PerspectiveCamera(43,1,.08,45),a={key,plan,ui,onComplete,onSkip,tail:0,waitAge:0,stallAge:0,lastVoiceTime:0,scene,camera,...set,list,index:-1,age:0,total:0,paused:false,done:false,duration:1.1,shot:shot(plan,list,-1,room),audio:null,voicePending:!manifest,pad:gamepadButtons()};
     if(plan.kind==='call')a.phone=phoneProp(scene,list[0],a.resources);
-    active=a;document.body.classList.add('roc-cutscene');updateCaption();
+    active=a;speechArbiter.claim(a,100,stop);document.body.classList.add('roc-cutscene');updateCaption();
     getVoices().then(v=>{manifest=v;if(active===a)a.voicePending=false;});
     return true;
   }
@@ -324,7 +326,7 @@ export function createStoryCinematics({makeActor}){
   }
   document.addEventListener('visibilitychange',()=>{if(active)syncPlayback(active);});
   function draw(renderer,canvas,dt){
-    const a=active;if(!a)return false;gamepadTick(a);if(active!==a)return false;const d=Math.min(.08,Math.max(0,dt||0));if(!a.paused&&!document.hidden){
+    const a=active;if(!a)return false;if(a.audio)a.audio.volume=volume();gamepadTick(a);if(active!==a)return false;const d=Math.min(.08,Math.max(0,dt||0));if(!a.paused&&!document.hidden){
       a.total+=d;
       if(a.done){a.tail+=d;}
       else if(a.audio&&!a.voiceFailed){
@@ -364,5 +366,5 @@ export function createStoryCinematics({makeActor}){
     if(active===a&&a.done&&!a.paused&&!document.hidden&&a.tail>=.65&&!a.completionSent){a.completionSent=true;a.onComplete?.();}
     return true;
   }
-  return {start,stop,action,draw,get active(){return !!active;},get debug(){const a=active;return a?{key:a.key,index:a.index,style:shotStyle(a.plan,a.index),scene:a.plan.set,sharedRoom:a.room?.layout.id??null,art:a.plan.art,actors:a.list.map(p=>p.id),done:a.done,voice:!!a.audio,voicePlaying:!!a.audio&&!a.audio.paused&&a.voiceStarted&&!a.voiceFailed,voiceTime:a.audio?.currentTime??0,voiceDuration:a.audio?.duration??0,voiceVolume:a.audio?.volume??null,voiceFailed:a.voiceFailed,paused:a.paused,voiceReadyState:a.audio?.readyState??0}:null;}};
+  return {start,stop,action,draw,get active(){return !!active;},get debug(){const a=active;return a?{key:a.key,index:a.index,cueId:a.plan.lines[a.index]?.cueId??null,cueCount:a.plan.lines.length,style:shotStyle(a.plan,a.index),scene:a.plan.set,sharedRoom:a.room?.layout.id??null,art:a.plan.art,actors:a.list.map(p=>p.id),done:a.done,voice:!!a.audio,voicePlaying:!!a.audio&&!a.audio.paused&&a.voiceStarted&&!a.voiceFailed,voiceTime:a.audio?.currentTime??0,voiceDuration:a.audio?.duration??0,voiceVolume:a.audio?.volume??null,voiceFailed:a.voiceFailed,paused:a.paused,voiceReadyState:a.audio?.readyState??0}:null;}};
 }

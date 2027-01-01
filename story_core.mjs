@@ -9,6 +9,7 @@ export function readStory(text,missions=CAMPAIGN){
   out.index=n(s.index,missions.length);const mission=missions[out.index];
   out.earned=missions.slice(0,out.index).reduce((sum,m)=>sum+(m.reward||0),0);
   out.choices=Array.isArray(s.choices)?s.choices.filter(c=>Number.isInteger(c?.id)&&c.id>=1&&c.id<=out.index+1&&Number.isInteger(c.step)&&c.step>=0&&c.step<20&&[0,1].includes(c.choice)).slice(0,100):[];
+  if(s.voiceProgress&&[s.voiceProgress.wake,s.voiceProgress.drive].some(Number.isInteger))out.voiceProgress={wake:n(s.voiceProgress.wake,4),drive:n(s.voiceProgress.drive,4)};
   if(!mission)return out;
   out.active=s.active===true;out.step=out.active?n(s.step,mission.steps.length-1):0;
   const stage=mission.steps[out.step];
@@ -39,7 +40,7 @@ export class Story {
   get target(){return this.stage?stageTarget(this.stage,this.state.work,this.sites):null;}
   save(){try{this.store?.setItem(this.key,JSON.stringify(this.state));}catch{}}
   accept(){if(!this.mission||this.state.active)return null;Object.assign(this.state,{active:true,step:0,work:0,elapsed:0,startedDrive:false,vehicle:null,vehicleToken:null,fightHits:0,failed:null});this.save();return {kind:'accepted',mission:this.mission};}
-  restart(){if(!this.state.active||!this.mission)return null;const id=this.mission.id;this.state.choices=this.state.choices.filter(c=>c.id!==id);Object.assign(this.state,{step:0,work:0,elapsed:0,startedDrive:false,vehicle:null,vehicleToken:null,fightHits:0,failed:null});this.save();return {kind:'restarted',mission:this.mission};}
+  restart(){if(!this.state.active||!this.mission)return null;const id=this.mission.id;if(id===1)delete this.state.voiceProgress;else if(id===3&&this.state.voiceProgress)delete this.state.voiceProgress.drive;this.state.choices=this.state.choices.filter(c=>c.id!==id);Object.assign(this.state,{step:0,work:0,elapsed:0,startedDrive:false,vehicle:null,vehicleToken:null,fightHits:0,failed:null});this.save();return {kind:'restarted',mission:this.mission};}
   retry(){if(!this.state.failed)return null;this.state.failed=null;this.state.elapsed=0;this.state.startedDrive=false;this.save();return {kind:'retried',stage:this.stage};}
   fail(reason){if(this.state.failed)return null;this.state.failed=reason;this.save();return {kind:'failed',reason};}
   advance(){

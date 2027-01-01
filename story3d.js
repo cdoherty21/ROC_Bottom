@@ -8,6 +8,8 @@ import {interiorPlan} from '/story_interior_core.mjs';
 import {STORY_CATALOG,missionMenu,selectableMission} from '/story_menu.mjs';
 import {PhoneApps,PHONE_SHELL,PHONE_CSS,phoneTitle} from '/phone_ui.mjs';
 import {createSocialLayer} from '/social_world_ui.mjs';
+import {driveCues} from './act_one_voice_runtime.mjs';
+import {createInlineDialogue} from './inline_dialogue.js';
 import {createStoryCinematics,cinematicMarkup,CUTSCENE_CSS} from '/story_cinematics.js';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const V=(x,y,z)=>new THREE.Vector3(x,z,-y);
@@ -47,6 +49,8 @@ export function createStory(api){
   // Rewards are zeroed here so replays cannot inflate even the playtest ledger.
   const story=preview?new Story(null,[{...preview,reward:0}],{sites}):new Story(store,ACT_ONE,{key:ACT_ONE_KEY,sites}), actorCache=new Map(), apps=new PhoneApps(store,CAST);
   const cinematic=createStoryCinematics({makeActor});
+  let inlineCaption=null;
+  const drivingDialogue=createInlineDialogue({caption:cue=>{inlineCaption=cue?.line??null;},complete:()=>{story.state.voiceProgress={...story.state.voiceProgress,drive:Math.min(4,(story.state.voiceProgress?.drive??0)+1)};story.save();}});
   const css=document.createElement('style');css.textContent=PHONE_CSS+ACT_SCENE_CSS+CUTSCENE_CSS;document.head.append(css);
   const phone=Object.assign(document.createElement('div'),{id:'story-phone',hidden:true});
   phone.setAttribute('role','dialog');phone.setAttribute('aria-label','ROC Phone');phone.setAttribute('aria-modal','true');
@@ -204,7 +208,7 @@ export function createStory(api){
         if(skip&&pages)cinematicPage=pages.length-1;
         act(next);
       };
-      if(cinematic.start({stage,page,mission:m,ui:content,key,interior,onComplete:advance,onSkip:()=>advance(true)}))return;
+      if(cinematic.start({stage,page,mission:m,ui:content,key,interior,voiceProgress:s.voiceProgress,onComplete:advance,onSkip:()=>advance(true)}))return;
       phone.classList.remove('roc-cutscene-ui');
     }
     if(modal==='talk'&&stage?.type==='talk'){content.innerHTML=`<div class="story-card"><div class="story-kicker">${esc(m.title)}</div><h3>${esc(stage.text)}</h3><p class="story-dialogue">${stage.lines.map(esc).join('<br><br>')}</p>${action('talk-next','Continue',true)}</div>`;return;}
@@ -349,7 +353,11 @@ export function createStory(api){
   function tick(dt){
     if(!indoor())social.tick(dt);
     if(!preview)claimCompletedOnce();
-    if(!enabled||!isPlaying()){group.visible=false;hideEncounter();return;}
+    if(!enabled||!isPlaying()){drivingDialogue.stop();group.visible=false;hideEncounter();return;}
+    const inReturn=canonical&&story.mission?.id===3&&story.state.step===7&&story.state.active&&!story.state.failed&&player().driving&&phone.hidden;
+    if(!inReturn)drivingDialogue.stop();
+    else if(!drivingDialogue.active){const pending=driveCues().slice(story.state.voiceProgress?.drive??0);if(pending.length)drivingDialogue.start(pending);}
+    drivingDialogue.tick(dt,!inReturn);
     if(!announced&&player().ready){announced=true;mood(!canonical&&story.state.active&&story.mission?.id===10);toast(story.finished?'Act I complete · K opens the journal':story.stage?'Story resumed · K opens the phone':preview?'Isolated preview ready · K opens your phone':'Story invitation · K opens your phone',4000);if(story.stage)route();else if(!story.finished)open('mission');}
     if(story.stage&&!story.state.failed){
       const t=target();if(!t?.interiorEntrance){const ev=story.tick(player(),dt,t);changed(ev);}
@@ -357,10 +365,11 @@ export function createStory(api){
     }
     visuals(dt);updateEncounter(dt);
   }
-  function enable(value,quiet=false){enabled=!!value;announced=quiet;if(!enabled){workAction=null;close();clearRoute();group.visible=false;mood(false);hideEncounter();}else if(!quiet&&player().ready&&!story.stage&&!story.finished){announced=true;open('mission');}else if(story.stage)route();}
+  function enable(value,quiet=false){enabled=!!value;announced=quiet;if(!enabled){drivingDialogue.stop();workAction=null;close();clearRoute();group.visible=false;mood(false);hideEncounter();}else if(!quiet&&player().ready&&!story.stage&&!story.finished){announced=true;open('mission');}else if(story.stage)route();}
   function hud(){
     if(indoor()&&(!enabled||!plan()||plan()?.id!==api.interior.id))return 'Return to the entrance · <kbd>E</kbd> exit';
     if(!enabled)return social.hud();
+    if(inlineCaption)return esc(inlineCaption);
     if(story.finished)return preview?'Mission playtest complete · Return to title':'Act I complete · <kbd>K</kbd> Journal';
     if(workAction)return 'Handling item… '+Math.min(100,Math.round(workAction.t/1.15*100))+'%';
     if(!story.stage)return 'Next story mission available · <kbd>K</kbd> Phone (free roam open)';
@@ -369,5 +378,5 @@ export function createStory(api){
     return '<b>'+esc(story.mission.title)+'</b> · '+(t?.interiorEntrance?'Enter '+esc(plan()?.layout.label||'mission room'):esc(q.text))+(q.type==='work'?' ('+story.state.work+'/'+q.count+')':'')+(q.limit?' · '+clock(q.limit-story.state.elapsed):'')+(q.type==='fight'?' · '+story.state.work+'/'+q.count+' cleared · Unarmed attack (J)':near&&q.type!=='drive'?' · <kbd>E</kbd> '+(t?.interiorEntrance?'enter':'interact'):'')+(q.type==='drive'&&!ctx.driving?' · Drive to marker (vehicle shown cyan on map)':q.type==='drive'&&story.state.vehicle&&ctx.kind!==story.state.vehicle?' · Required: '+esc(story.state.vehicle):'');
   }
   function drawMap(g,toScreen){social.drawMap(g,toScreen);if(!enabled||story.state.failed||story.finished||indoor())return;const t=story.stage?target():nextTarget();if(!t)return;const [x,y]=toScreen([t.x,t.y]);g.save();g.beginPath();g.moveTo(x,y-7);g.lineTo(x+7,y);g.lineTo(x,y+7);g.lineTo(x-7,y);g.closePath();g.fillStyle='#f2c46d';g.strokeStyle='#322710';g.lineWidth=2;g.fill();g.stroke();g.restore();}
-  return {story,cinematic,enable,tick,interact,hud,drawMap,open,close,route,target,advanceWork,workPose,attack,holdForRingo,stunRival,get companionTarget(){return companionTarget();},setInteriorRoot,get interiorPlan(){return plan();}, get fighting(){return activeFight();}, get companion(){const m=story.mission,s=story.state;return enabled&&canonical&&s.active&&m?.id>=2&&!(m.id===2&&s.step<1)?'nico':null;}, get encounter(){return enemy?{x:enemy.x,y:enemy.y,z:enemy.z}:null;},get working(){return !!workAction;},get enabled(){return enabled;},get phoneOpen(){return !phone.hidden;},get phone(){return phone;},save:()=>{if(enabled)story.save();}};
+  return {story,cinematic,get inlineVoice(){return drivingDialogue.debug;},enable,tick,interact,hud,drawMap,open,close,route,target,advanceWork,workPose,attack,holdForRingo,stunRival,get companionTarget(){return companionTarget();},setInteriorRoot,get interiorPlan(){return plan();}, get fighting(){return activeFight();}, get companion(){const m=story.mission,s=story.state;return enabled&&canonical&&s.active&&m?.id>=2&&!(m.id===2&&s.step<1)?'nico':null;}, get encounter(){return enemy?{x:enemy.x,y:enemy.y,z:enemy.z}:null;},get working(){return !!workAction;},get enabled(){return enabled;},get phoneOpen(){return !phone.hidden;},get phone(){return phone;},save:()=>{if(enabled)story.save();}};
 }
