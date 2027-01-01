@@ -32,7 +32,14 @@ try:
    before=state();cat_cmd('pounce');after=state();assert not after['cat']['action'] and after['story']==before['story'] and after['cash']==before['cash'];record('noOrdinaryTarget',after)
    page.evaluate('roc3d.writeSave()');saved=state()['cat'];page.reload(wait_until='commit',timeout=120000);page.wait_for_selector('#gs-start:not(.gs-hide)',timeout=240000);page.locator('#gs-free-roam').click();ready();wait('roc3d.ow().ringo.mode==="stay"');restored=state()['cat'];assert math.hypot(restored['x']-saved['x'],restored['y']-saved['y'])<1;record('stayReload',restored)
    approach_command();cat_cmd('pet');wait('roc3d.ow().ringo.mode==="pet"');shot('actual-pet');record('pet',state()['cat'])
-   wait('roc3d.ow().ringo.mode==="follow"');before=state()['cat'];page.keyboard.down('w');page.wait_for_timeout(2500);page.keyboard.up('w');approach_command();record('walkRecall',{'before':before,'after':state()['cat']});shot('actual-free-roam')
+   wait('roc3d.ow().ringo.mode==="follow"')
+   # Short landscape viewport: all entries remain reachable and native buttons
+   # are keyboard/touch accessible; no offscreen pounce/pet controls.
+   page.set_viewport_size({'width':640,'height':360});key('c');page.wait_for_selector('#ow-menu:not([hidden])')
+   compact=page.evaluate("""()=>{const m=document.querySelector('#ow-menu'),p=document.querySelector('[data-cmd="pet"]'),b=m.getBoundingClientRect();p.scrollIntoView({block:'nearest'});const q=p.getBoundingClientRect();return {top:b.top,bottom:b.bottom,visible:q.top>=b.top&&q.bottom<=b.bottom,buttons:m.querySelectorAll('button[data-cmd]').length,expanded:document.querySelector('#ow-ringo-btn').getAttribute('aria-expanded')};}""")
+   assert 0<=compact['top']<compact['bottom']<=360 and compact['visible'] and compact['buttons']==9 and compact['expanded']=='true',compact
+   record('compactMenu',compact);shot('actual-compact-ringo-menu');page.locator('[data-cmd="pet"]').click();wait('roc3d.ow().ringo.mode==="pet"');wait('roc3d.ow().ringo.mode==="follow"')
+   page.set_viewport_size({'width':1024,'height':700});before=state()['cat'];page.keyboard.down('w');page.wait_for_timeout(2500);page.keyboard.up('w');approach_command();record('walkRecall',{'before':before,'after':state()['cat']});shot('actual-free-roam')
    # Fresh canonical mission, not a replay (replay intentionally skips waking).
    page.close();page=browser.new_page(viewport={'width':1024,'height':700},device_scale_factor=1);page.set_default_timeout(65000);page.on('pageerror',lambda e:errors.append(str(e)))
    page.goto(url,wait_until='commit',timeout=120000);wait('window.roc3d?.renderer',180000);page.wait_for_selector('#gs-start:not(.gs-hide)',timeout=240000);page.locator('#gs-play').click();page.locator('[data-mission="1"][data-state=current]').click();ready();mission_phone();page.get_by_role('button',name='Accept mission',exact=True).click();wait('roc3d.ow().story.story.state.active');wait('roc3d.storyInterior().stats()?.woke===true&&!roc3d.storyInterior().stats()?.waking',240000);before=info()['state'];record('homeBefore',page.evaluate('roc3d.storyInterior().stats()'));assert page.evaluate('!!roc3d.storyInterior().stats().ringo');capture_cat('actual-home-cat',indoor=True);key('c');assert info()['state']==before;record('homeCat',page.evaluate('roc3d.storyInterior().stats()'));shot('actual-home')
@@ -44,6 +51,12 @@ try:
     print('begin',old['step'],old['work'],q['type'],flush=True)
     if q['type']=='drive':drive_target(a['target'])
     else:
+     if q['type']=='work' and a['target'] and a['target'].get('interiorEntrance') and not clue:
+      t=a['target'];travel(t['x'],t['y']);wait('()=>{const t=roc3d.ow().story.target();return t&&Number.isFinite(t.z)}',90000);t=info()['target'];place(t['x'],t['y'],t['site']['heading'],1.3)
+      approach_command();cat_cmd('stay');wait('roc3d.ow().ringo.mode==="stay"');key('e');wait('roc3d.storyInterior().active',15000)
+      assert page.evaluate('roc3d.storyInterior().stats().ringoOutside&&!roc3d.storyInterior().stats().ringo');assert info()['state']==old;key('c');assert info()['state']==old
+      record('stayedOutside',page.evaluate('roc3d.storyInterior().stats()'));shot('actual-cat-stays-outside')
+      exit_room();approach_command()
      at_target()
      if q['type']=='work' and indoor_active() and not clue:
       key('c');wait('roc3d.storyInterior().stats()?.ringo?.assist==="scouted"',30000);assert info()['state']==old;record('missionClue',page.evaluate('roc3d.storyInterior().stats()'));shot('actual-mission-clue');clue=True
@@ -58,9 +71,9 @@ try:
    assert clue
    old=info()['state'];t=at_target();wait('!!roc3d.ow().story.companionTarget',90000);e=page.evaluate('roc3d.ow().story.companionTarget');record('target',e);assert e['kind']=='scripted-rival' and e['adult']
    approach_command()
-   page.evaluate("""()=>{const r=roc3d;r.renderer.render=(s,c)=>{const cat=r.ow().ringo;if(cat.visualZ!==null&&cat.assist.action?.contacted&&!window.qaPounce){const e=r.ow().story.companionTarget;if(!e)return;const cm=r.camera.clone();cm.position.set(e.x+2.1,e.z+1.7,-e.y-2.1);cm.lookAt(e.x,e.z+1.15,-e.y);r.renderer.__qaDraw(r.scene,cm);window.qaPounce={data:r.renderer.domElement.toDataURL('image/png'),stun:e.stunned,catZ:cat.visualZ,ground:r.walkGround(cat.x,cat.y),targetZ:e.z};}}}""")
+   page.evaluate("""()=>{const r=roc3d;r.renderer.render=(s,c)=>{const cat=r.ow().ringo;if(cat.visualZ!==null&&cat.assist.action?.contacted&&!window.qaPounce){const e=r.ow().story.companionTarget;if(!e)return;const cm=r.camera.clone();cm.position.set(e.x+2.1,e.z+1.7,-e.y-2.1);cm.lookAt(e.x,e.z+1.15,-e.y);r.renderer.__qaDraw(r.scene,cm);const reaction=[];r.scene.traverse(o=>{const a=o.userData?.anim,k=a?.shot?.getClip?.()?.name;if(!k||!o.visible)return;const p=o.getWorldPosition(cm.position.clone());if(Math.hypot(p.x-e.x,p.z+e.y)<.55&&Math.abs(p.y-e.z)<.45)reaction.push({clip:k,skinned:!!a.rig?.skinned});});window.qaPounce={data:r.renderer.domElement.toDataURL('image/png'),stun:e.stunned,catZ:cat.visualZ,ground:r.walkGround(cat.x,cat.y),targetZ:e.z,reaction};}}}""")
    cat_cmd('pounce');wait('roc3d.ow().ringo.assist.lastResult?.landed===true&&roc3d.ow().ringo.assist.lastResult?.contacted===true',90000)
-   page.evaluate('roc3d.renderer.render=()=>{}');after=state();assert after['story']==old and after['cat']['last']['targetId']==e['id'] and after['cat']['cooldown']>0;record('landed',after);snap=page.evaluate('window.qaPounce');assert snap and snap['catZ']-snap['ground']>1 and snap['stun']>0, {k:v for k,v in (snap or {}).items() if k!='data'};record('pounce',{'relativeHeight':snap['catZ']-snap['ground'],'targetRelative':snap['catZ']-snap['targetZ'],'stun':snap['stun']});(out/'actual-face-pounce.png').write_bytes(base64.b64decode(snap['data'].split(',')[1]));shot('actual-landed')
+   page.evaluate('roc3d.renderer.render=()=>{}');after=state();assert after['story']==old and after['cat']['last']['targetId']==e['id'] and after['cat']['cooldown']>0;record('landed',after);snap=page.evaluate('window.qaPounce');assert snap and snap['catZ']-snap['ground']>1 and snap['stun']>0, {k:v for k,v in (snap or {}).items() if k!='data'};assert any(v['clip']=='Hit_Head' and v['skinned'] for v in snap['reaction']),snap['reaction'];record('pounce',{'relativeHeight':snap['catZ']-snap['ground'],'targetRelative':snap['catZ']-snap['targetZ'],'stun':snap['stun'],'reaction':snap['reaction']});(out/'actual-face-pounce.png').write_bytes(base64.b64decode(snap['data'].split(',')[1]));shot('actual-landed')
    cat_cmd('pounce');assert not state()['cat']['action'];record('cooldownReject',True)
    fight(t,old);assert info()['state']['step']>old['step'];record('originalFightStillRequired',True)
   assert not errors,errors;record('result','PASS');browser.close()

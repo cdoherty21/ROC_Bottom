@@ -486,10 +486,10 @@ export function createOpenWorld(api) {
   const css = document.createElement('style');
   css.textContent = `#ow-status{position:fixed;right:14px;bottom:64px;max-width:330px;background:#111a20d9;color:#e8eef0;border:1px solid #34474f;border-radius:9px;padding:9px 12px;font:13px/1.45 system-ui;z-index:5}
 #ow-status b{color:#f2c46d}#ow-heat{height:6px;background:#333;border-radius:3px;margin-top:5px;overflow:hidden}#ow-heat i{display:block;height:100%;background:linear-gradient(90deg,#3a86ff,#ffbe0b,#fb5607)}
-#ow-ringo-btn{position:fixed;right:14px;top:350px;z-index:5;background:#e08a3c;color:#1b130b;border:0;border-radius:8px;padding:8px 12px;font:600 13px system-ui;cursor:pointer}
+#ow-ringo-btn{position:fixed;right:14px;top:350px;top:min(350px,calc(100dvh - 100px));z-index:5;background:#e08a3c;color:#1b130b;border:0;border-radius:8px;padding:8px 12px;font:600 13px system-ui;cursor:pointer}
 #ow-menu,#ow-wheel,#ow-talk{position:fixed;z-index:9;color:#eef3f5;font:14px/1.5 system-ui}
-#ow-menu{right:14px;top:390px;background:#111a20f0;border:1px solid #e08a3c;border-radius:10px;padding:10px 14px;min-width:240px}
-#ow-menu li{list-style:none;margin:3px 0;cursor:pointer}#ow-menu ul{padding:0;margin:6px 0}#ow-menu kbd,#ow-status kbd{background:#2b3a42;border-radius:4px;padding:0 5px}
+#ow-menu{right:14px;top:390px;top:clamp(42px,calc(100dvh - 354px),390px);background:#111a20f0;border:1px solid #e08a3c;border-radius:10px;padding:10px 14px;box-sizing:border-box;min-width:min(240px,calc(100vw - 28px));max-width:calc(100vw - 28px);max-height:calc(100vh - 54px);max-height:calc(100dvh - 54px);overflow-y:auto;overscroll-behavior:contain}
+#ow-menu li{list-style:none;margin:2px 0}#ow-menu li button{display:block;width:100%;border:0;background:transparent;color:inherit;text-align:left;padding:5px 7px;min-height:36px;border-radius:5px;font:inherit;cursor:pointer}#ow-menu li button:hover,#ow-menu li button:focus-visible{background:#31404b;outline:1px solid #e08a3c}#ow-menu ul{padding:0;margin:6px 0}#ow-menu kbd,#ow-status kbd{background:#2b3a42;border-radius:4px;padding:0 5px}
 #ow-wheel,body.game #ow-wheel{--size:min(94vmin,720px);left:50%;top:50%;width:var(--size);height:var(--size);margin:0;transform:translate(-50%,-50%);border-radius:50%;font-size:calc(var(--size)*.021);background:conic-gradient(from var(--angle),#ffce78 45deg,transparent 45deg),repeating-conic-gradient(from -22.5deg,#617482 0 .2deg,transparent .2deg 45deg),#081520ee;border:2px solid #b3c2cb88;box-shadow:0 0 0 100vmax #020a135c,0 15px 70px #0009;pointer-events:auto;touch-action:none}
 #ow-wheel[hidden]{display:none!important}
 #ow-wheel section,#ow-wheel article{position:absolute;transform:translate(-50%,-50%);text-align:center;display:grid;justify-items:center;align-content:center;line-height:1.2}
@@ -555,10 +555,12 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     });
   }
   menu.hidden = wheel.hidden = talk.hidden = cross.hidden = shopEl.hidden = true;
-  const COMMANDS = [['follow', 'Follow'], ['stay', 'Stay'], ['come', 'Come here'], ['scout', 'Scout'], ['fetch', 'Fetch'], ['distract', 'Distract'], ['cancel', 'Cancel / recall'], ['pounce','Pounce · scripted rival'], ['pet','Pet Ringo']];
-  menu.innerHTML = '<b>Ringo</b> <span id="ow-ringo-state"></span><ul>' + COMMANDS.map(([id, label], i) => `<li data-cmd="${id}"><kbd>${i + 1}</kbd> ${label}</li>`).join('') + '</ul><small>C or Esc closes</small>';
-  menu.onclick = e => { const li = e.target.closest('li'); if (li) { command(li.dataset.cmd); menu.hidden = true; } };
-  btn.onclick = () => { menu.hidden = !menu.hidden; };
+  const COMMANDS = [['follow', 'Follow'], ['stay', 'Stay'], ['come', 'Come here'], ['scout', 'Scout'], ['fetch', 'Fetch'], ['distract', 'Distract'], ['cancel', 'Cancel / recall'], ['pounce','Pounce at rival'], ['pet','Pet Ringo']];
+  menu.innerHTML = '<b>Ringo</b> <span id="ow-ringo-state"></span><ul>' + COMMANDS.map(([id, label], i) => `<li><button type="button" data-cmd="${id}"><kbd>${i + 1}</kbd> ${label}</button></li>`).join('') + '</ul><small>C or Esc closes</small>';
+  menu.setAttribute('aria-label','Ringo commands');btn.setAttribute('aria-controls','ow-menu');btn.setAttribute('aria-expanded','false');
+  const setRingoMenu=open=>{menu.hidden=!open;btn.setAttribute('aria-expanded',String(open));};
+  menu.onclick = e => { const item = e.target.closest('[data-cmd]'); if (item) { command(item.dataset.cmd); setRingoMenu(false); } };
+  btn.onclick = () => setRingoMenu(menu.hidden);
   let talkTimer = 0;
   function say(lines, seconds = 9) { if (!lines?.length) return; soundCue('talk',{gain:.48,cooldown:.35}); talk.innerHTML = lines.map(l => `<p style="margin:3px 0">${esc(l)}</p>`).join(''); talk.hidden = false; clearTimeout(talkTimer); talkTimer = setTimeout(() => { talk.hidden = true; }, seconds * 1000); }
   const shopCtx = () => ({cash: police.cash, health: police.health, armor: police.armor, hour: api.world?.().hour ?? 12, done: missions.state.rewards});
@@ -727,8 +729,8 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       if (k === 'escape' || k === 'e') { closeShop(); e.stopImmediatePropagation(); e.preventDefault(); return; }
     }
     if (!menu.hidden) {
-      const i = Number(k) - 1; if (i >= 0 && i < COMMANDS.length) { command(COMMANDS[i][0]); menu.hidden = true; e.stopImmediatePropagation(); e.preventDefault(); return; }
-      if (k === 'escape' || k === 'c') { menu.hidden = true; e.stopImmediatePropagation(); return; }
+      const i = Number(k) - 1; if (i >= 0 && i < COMMANDS.length) { command(COMMANDS[i][0]); setRingoMenu(false); e.stopImmediatePropagation(); e.preventDefault(); return; }
+      if (k === 'escape' || k === 'c') { setRingoMenu(false); e.stopImmediatePropagation(); return; }
     }
     if(wheelOpen){
       e.preventDefault();e.stopImmediatePropagation();
@@ -741,7 +743,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       return;
     }
     if (k === 'tab') { if(!driving && !boarding&&!entering&&!shopOpen&&menu.hidden){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)openWheel('key');} return; }
-    if (k === 'c' && !e.repeat && !driving) { menu.hidden = false; e.stopImmediatePropagation(); return; }
+    if (k === 'c' && !e.repeat && !driving) { setRingoMenu(true); e.stopImmediatePropagation(); return; }
     if(k==='j'&&!e.repeat&&storyLayer?.fighting&&!driving){if(arsenal.current!=='unarmed')arsenal.equip('unarmed');punch();e.preventDefault();e.stopImmediatePropagation();return;}
     if (k === 'q' && !e.repeat && arsenal.reload()) {if(!pistol.models.has(arsenal.current))soundCue('cloth');toast('Reloading…');}
     if (k === 'e' && !e.repeat && interact()) { e.stopImmediatePropagation(); e.preventDefault(); }
@@ -1518,7 +1520,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
 
   const ow = {
     beginFailure(){
-      closeWheel(true);closeShop();menu.hidden=true;talk.hidden=true;storyLayer.close();sideLayer.cancel();
+      closeWheel(true);closeShop();setRingoMenu(false);talk.hidden=true;storyLayer.close();sideLayer.cancel();
       held=false;lbDown=0;sights=0;scopeOverlay.hidden=true;bat.visible=false;
       if(pistol.model) pistol.model.group.visible=false;
       if(pistol.puff)pistol.puff.visible=false;
