@@ -73,8 +73,9 @@ export function activeAmbientVenues(venues,player,day,hour){
   return venues.filter(v=>Math.hypot(v.x-player.x,v.y-player.y)<75&&weeklyOpen(v.hours,day,hour)).sort((a,b)=>distance(a,player)-distance(b,player)).slice(0,4);
 }
 
-export function visitDwell(shop,p,rain=false){
-  return rain?3:shop.routine==='park'?(p.persona==='stroller'?12:7):shop.routine==='frontage'?(p.persona==='commuter'?4:8):8;
+export function visitDwell(shop,p,rain=false,hour=12){
+  const evening=hour>=17.5&&hour<21;
+  return rain?3:shop.routine==='park'?(p.persona==='stroller'?12:7):shop.routine==='frontage'?(p.persona==='commuter'?4:evening?12:8):8;
 }
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 export function pavementClear(a,b,ctx) {
@@ -95,9 +96,9 @@ export function shopStop(shop,p,ctx,others=[]) {
     const a=i*Math.PI/4,x=shop.x+Math.cos(a)*r,y=shop.y+Math.sin(a)*r,q={x,y};
     if(distance(q,ctx.player)<1.5||others.some(o=>o!==p&&distance(o,q)<1.3))continue;
     if(ctx.sidewalk?.(x,y)!==true||ctx.blocked?.(x,y))continue;
-    options.push(q);
+    q.visible=!!ctx.hidden&&!ctx.hidden(x,y);options.push(q);
   }
-  options.sort((a,b)=>distance(a,p)-distance(b,p));
+  options.sort((a,b)=>distance(a,p)-distance(b,p)+(shop.routine?((b.visible?4.5:0)-(a.visible?4.5:0)):0));
   return (shop.routine?options.slice(0,6):options).find(q=>distance(q,p)<MAX_RANGE&&pavementClear(p,q,ctx))||null;
 }
 export class AmbientStops {
@@ -116,7 +117,7 @@ export class AmbientStops {
         .sort((a,b)=>distance(a,s)-distance(b,s)).slice(0,3);
       for(const p of pedestrians){
         const q=shopStop(s,p,ctx,peds);if(!q)continue;
-        p.visit={shop:s.id,...q,phase:'approach',routine:s.routine,left:visitDwell(s,p,ctx.rain),timeout:distance(p,q)/.8+6};
+        p.visit={shop:s.id,...q,phase:'approach',routine:s.routine,left:visitDwell(s,p,ctx.rain,ctx.hour),timeout:distance(p,q)/.8+6};
         p.visitBack=t+MIN_COOLDOWN;return;
       }
     }

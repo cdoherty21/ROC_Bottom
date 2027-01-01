@@ -55,10 +55,12 @@ jobs:
       - run: node tests/test_gps_waypoints.js
       - run: node --test tests/test_subway.mjs
       - run: node tests/test_play3d_syntax.js
+      - run: node tests/test_air_water_art.mjs
       - run: node tests/test_ringo_assist.mjs
       - run: node tests/test_ringo_art.mjs
       - run: node tests/test_gameplay.mjs
       - run: node tests/test_character_rig.mjs
+      - run: node tests/test_human_motion_flow.mjs
       - run: node tests/test_cast_face.mjs
       - run: node tests/test_human_cast.mjs
       - run: node tests/test_reference_wardrobe.mjs

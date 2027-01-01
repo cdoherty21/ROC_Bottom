@@ -64,6 +64,8 @@ import {mergedPoints, observedAt, candidates as signalCandidates} from '/street_
 import {regionalPoleCandidates, ordinaryRoadType} from '/regional_poles.mjs';
 import {groundCover,groundSquare} from '/groundcover3d.js';
 import {registerTurf,tickGrass,setGrassScan,groundGrass} from '/foliage3d.js';
+import {addRoadVerges} from '/road_verge3d.js';
+import {vergeContains} from '/road_verge_core.mjs';
 import {registerCrops,unregisterCrops,tickCrops,cropGroundMaterial,cropStats,setCropsEnabled} from '/crop3d.js';
 import {turfNeedsConform} from '/vegetation_core.mjs';
 import {plantTrees, leafLitter, litterTexture, leafTexture, tickTrees, settleHeights, treePits, tipTree} from '/tree3d.js';
@@ -609,7 +611,7 @@ function paintedWall(style) {
 const GROUND_PLAIN = new THREE.MeshStandardMaterial({color: 0x6f7d5d, roughness: 1});
 // A small per-chunk map shades the grass under canopies and at wall bases.
 // These are diffuse contact shadows, independent of time and sun direction.
-function lawnMaterial(features, trees, x0, y0, size, disposables, landcover) {
+function lawnMaterial(features, trees, x0, y0, size, disposables, landcover,legacyCrop=false) {
   const canvas = document.createElement('canvas'), n = 512;
   canvas.width = canvas.height = n;
   const g = canvas.getContext('2d'), random = rng(713);
@@ -668,7 +670,7 @@ function lawnMaterial(features, trees, x0, y0, size, disposables, landcover) {
   material.color = GROUND_PLAIN.color; // share seasonal snow tint
   material.map = map;
   // Clones do not inherit onBeforeCompile; give each tile the shared scan and snow hook.
-  delete material.userData.snowy; groundGrass(material); snowify(material,.9);
+  delete material.userData.snowy; groundGrass(material,{legacyCrop}); snowify(material,.9);
   coat(material,"grass",LOW);
   disposables.push(material, map);
   return material;
@@ -1065,7 +1067,7 @@ async function loadPhotographicMaterials() {
   await Promise.all([
     loader.loadAsync('/vendor/grass-scan.jpg').then(t=>{
       t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=anisotropy;
-      const old=GRASS.map;GRASS.map=t;GRASS.needsUpdate=true;old?.dispose();setGrassScan(t);groundGrass(GROUND_PLAIN);groundGrass(PARK);
+      const old=GRASS.map;GRASS.map=t;GRASS.needsUpdate=true;old?.dispose();setGrassScan(t);groundGrass(GROUND_PLAIN);groundGrass(PARK);groundGrass(GRASS,{mapped:true});
     }).catch(()=>{}),
     !LOW&&loader.loadAsync('/vendor/grass-normal.jpg').then(t=>{
       t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=anisotropy;GRASS.normalMap=t;GRASS.normalScale.set(.55,.55);GRASS.needsUpdate=true;
@@ -1238,7 +1240,7 @@ function buildChunk(id, features, d, streets) {
     if (!LOW) addPuddles(photo, .5);
     disposables.push(photo, d.texture);
   }
-  const surface = photo || (terrain ? lawnMaterial(features, d.data?.trees || [], x0, y0, size, disposables, d.data?.landcover) : GROUND_PLAIN);
+  const surface = photo || (terrain ? lawnMaterial(features, d.data?.trees || [], x0, y0, size, disposables, d.data?.landcover,!!d.data?.crops) : GROUND_PLAIN);
   // What the ground is made of comes from public-domain aerial photographs (groundcover3d.js): lawn, lots and streets of this square.
   const seen = !photo && d.ground, made = (m, kind) => { if (!seen) return m; const c = m.clone(); c.color = m.color; c.map = m.map; c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; c.userData = {...m.userData}; disposables.push(c); return groundCover(c, seen, kind); };
   // Weather and late textures change the shared material; its copies follow.
@@ -1361,7 +1363,7 @@ function buildChunk(id, features, d, streets) {
       fronts.push({a:outline[e.i],b:outline[(e.i+1)%outline.length],seed:hash(key),door:style==='atrium' ? .157 : .5});
     }
   }
-  let grassAreas=[],bikePaint=null;
+  let grassAreas=[],bikePaint=null,vergeShoulders=[];
   if (streets) {
     const parking = new Builder(), bike = new Builder(), grass = new Builder();
     const plaza = new Builder();
@@ -1531,7 +1533,7 @@ function buildChunk(id, features, d, streets) {
       // Shoulders share the actual road support/physics layer and existing asphalt
       // material; never float above a terrain triangle or widen routing centre lines.
       for(const poly of highwayVisuals.plan.shoulders){
-        const p=poly.map(v=>v.slice(0,2));
+        const p=poly.map(v=>v.slice(0,2));vergeShoulders.push(p);
         for(let i=1;i<p.length-1;i++){
           let tri=[p[0],p[i],p[i+1]];
           if((tri[1][0]-tri[0][0])*(tri[2][1]-tri[0][1])-(tri[1][1]-tri[0][1])*(tri[2][0]-tri[0][0])<0)tri=[tri[0],tri[2],tri[1]];
@@ -1723,7 +1725,7 @@ function buildChunk(id, features, d, streets) {
   // Decorative, photo-sourced surface art clipped onto the actual paved
   // triangles. No new collisions, underground records or artificial slopes.
   const paintCells=spatialCells((streets||[]).filter(s=>['white','yellow','bike','crosswalk'].includes(s.kind)),s=>bbox(s.rings[0]));
-  const pavementSampler=(bikePaint||yellow.p.length||white.p.length)?pavedReceiver(roadDetailLayers):null;
+  const pavementSampler=(bikePaint||yellow.p.length||white.p.length||terrain&&streets&&!field&&roadDetailLayers.some(l=>l.kind==='road'&&l.mesh))?pavedReceiver(roadDetailLayers):null;
   const surfaceDetail=addRoadSurfaceDetails(group,{layers:roadDetailLayers,sampler:pavementSampler,mapped:furniture,features,bounds:[x0,y0,x1,y1],low:LOW,
     blocked:(x,y)=>nearBlocks(x,y)||Water.waterAt(x,y)||Water.nearDeck(x,y,.5)!==null||photorealCovers(x,y),
     paint:(x,y)=>cellItems(paintCells,x-x0,y-y0).some(s=>insideSurface(x-x0,y-y0,s.rings)),
@@ -2422,7 +2424,37 @@ function buildChunk(id, features, d, streets) {
     const k=(Math.floor((y-y0)/4)*64+Math.floor((x-x0)/4))*2,q=woodSources[k+1];
     return !woodSources[k]&&q>=128+50&&q!==255;
   };
-  if(QUALITY.trees&&(grassAreas.length||woodSources)){
+  buildGregDepot(THREE,{bounds:[x0,y0,x1,y1],ground:meshHeight,group,addSupport:support,disposables,colliders,roadMaterial:ROAD,snowify,low:LOW,makePlow:(paint,i)=>carModel('plow',paint,i,{low:LOW,parked:true,far:LOW}),makeYardMaterial:map=>{const m=new THREE.MeshStandardMaterial({map,color:0x8e8d87,roughness:.97});pave(m,'asphalt',LOW);snowify(m,.48);return m;}});
+  let vergePlan=[],vergeNatural=null,vergeGround=null,vergeRoad=null,supportIndex=null;
+  if(terrain&&streets&&!field&&pavementSampler?.count){
+    // Use the final actual support triangles, including curbs and garden walks.
+    // The same index is retained for collision/sole queries; no decorative grade.
+    supportIndex=new RenderedGround(supportLayers);
+    // The final mesh uses Float32 positions; sample at the same precision so a
+    // sub-millimetre rounding near crossing geometry cannot put a film on the lower face.
+    const hAt=(x,y)=>supportIndex.height(Math.fround(x),Math.fround(y));
+    vergeRoad=(x,y)=>{const h=hAt(x,y);return h&&!['terrain','grass'].includes(h.kind)?h:null;};
+    const turfMasks=grassAreas.map(a=>({rings:a.rings,box:bbox(a.rings[0]),lift:a.lift??.07})),turfBins=spatialCells(turfMasks,a=>a.box);
+    const turfAt=(x,y)=>cellItems(turfBins,x-x0,y-y0).find(v=>insideSurface(x-x0,y-y0,v.rings));
+    const hard=streets.filter(v=>['parking','sidewalk','plaza','bike','crosswalk'].includes(v.kind)),hardBins=spatialCells(hard,v=>bbox(v.rings[0]));
+    const rawLand=[1,2].includes(d.data?.landcover?.schema)&&d.data.landcover.n===64?Uint8Array.from(atob(d.data.landcover.cells),c=>c.charCodeAt(0)):null;
+    const landIndex=(x,y)=>2*(Math.floor((y-y0)/4)*64+Math.floor((x-x0)/4));
+    nearBlocks(x0,y0); // reuse the existing feature records, but spatially index the verge's repeated probes
+    const vergeBuildingBins=spatialCells(regionPoleBlock||[],c=>c.box);
+    const sourceBlocked=(x,y)=>depotCleared(x,y)||cellItems(vergeBuildingBins,x,y).some(c=>insideSurface(x,y,c.rs))||Water.waterAt(x,y)||Water.nearDeck(x,y,7)!==null||FLIGHT?.near(x,y,7)||(x>-855&&x<-716&&y>505&&y<615)||photorealCovers(x,y);
+    vergeNatural=(x,y)=>{
+      if(x<=x0||x>=x1||y<=y0||y>=y1||seen&&seen.paved(x,y)>.45||!hAt(x,y)||vergeRoad(x,y)||sourceBlocked(x,y)||cellItems(hardBins,x-x0,y-y0).some(v=>insideSurface(x-x0,y-y0,v.rings)))return false;
+      const i=landIndex(x,y);if(cropTile?.raw[i]||rawLand?.[i])return false;
+      // Preserve detailed aerial terrain unless the source explicitly maps a lawn.
+      // On procedural terrain, only existing unpaved verge bands are eligible.
+      return !photo||!!turfAt(x,y);
+    };
+    vergeGround=(x,y)=>{const h=hAt(x,y);return h&&['terrain','grass'].includes(h.kind)?h.z:NaN;};
+    const vrings=[...streets.filter(s=>s.kind==='road').map(s=>s.rings[0].map(([x,y])=>[x+x0,y+y0])),...vergeShoulders];
+    const verges=addRoadVerges(group,{rings:vrings,features,bounds:[x0,y0,x1,y1],low:LOW,roadAt:vergeRoad,groundAt:vergeGround,naturalAt:vergeNatural,blocked:sourceBlocked});
+    vergePlan=verges.plan;if(verges.mesh){disposables.push(verges.mesh.geometry);lampReceivers.push(verges.mesh);}
+  }
+  if(QUALITY.trees&&(grassAreas.length||woodSources||vergePlan.length)){
     const masks=grassAreas.map(a=>({rings:a.rings,box:bbox(a.rings[0]),lift:a.lift??.07}));
     const blocked=(streets||[]).filter(s=>['road','sidewalk','parking','plaza','bike'].includes(s.kind));
     const blockCells=spatialCells(blocked,s=>bbox(s.rings[0]));
@@ -2435,6 +2467,16 @@ function buildChunk(id, features, d, streets) {
       // Keep every blade's root on the same mapped terrain as the grass surface.
       return meshHeight(x,y)+m.lift;
     });
+    // Existing streamed terrain next to a verified natural verge gets the
+    // same globally capped local blades. Never duplicate a mapped lawn,
+    // building, crop, water, road or parking surface.
+    if(vergePlan.length&&vergeNatural){
+      const bins=spatialCells(vergePlan,v=>v.box,8);
+      registerTurf(group,[x0,y0,x1,y1],vergePlan.map(v=>v.box),(x,y)=>{
+        if(!vergeNatural(x,y)||vergeRoad(x,y)||cellItems(buildCells,x,y).some(c=>insideSurface(x,y,c.rings))||masks.some(m=>x-x0>=m.box[0]&&x-x0<=m.box[2]&&y-y0>=m.box[1]&&y-y0<=m.box[3]&&insideSurface(x-x0,y-y0,m.rings)))return null;
+        return cellItems(bins,x,y,8).some(v=>vergeContains(v,x,y))?vergeGround(x,y):null;
+      },{verge:true});
+    }
     // Reuse the existing globally capped nature pool in source-confirmed
     // woodland. No extra dense lawn blades, no per-tree draw or collider.
     if(woodSources&&woodSources.some((v,i)=>i%2&&v>=178&&v!==255))registerTurf(group,[x0,y0,x1,y1],[[x0,y0,x1,y1]],(x,y)=>{
@@ -2444,13 +2486,12 @@ function buildChunk(id, features, d, streets) {
       return meshHeight(x,y)+.025;
     },{natureOnly:true});
   }
-  buildGregDepot(THREE,{bounds:[x0,y0,x1,y1],ground:meshHeight,group,addSupport:support,disposables,colliders,roadMaterial:ROAD,snowify,low:LOW,makePlow:(paint,i)=>carModel('plow',paint,i,{low:LOW,parked:true,far:LOW}),makeYardMaterial:map=>{const m=new THREE.MeshStandardMaterial({map,color:0x8e8d87,roughness:.97});pave(m,'asphalt',LOW);snowify(m,.48);return m;}});
   scene.add(group);
   renderer.shadowMap.needsUpdate = true;
   coatScene(group,LOW,true);
   const collisionCells=spatialCells(colliders,b=>b.box,16,.4);
   const surfaceCells=streets?spatialCells(streets.filter(s=>['sidewalk','road','parking'].includes(s.kind)),s=>bbox(s.rings[0])):null;
-  return {group, colliders, collisionCells, surfaceCells, supportLayers, disposables,lampReceivers, detail: !!d.data && !d.data.coarseTerrain, coarseTerrain: !!d.data?.coarseTerrain, photo: !!d.texture, exported: exportedIds.size, scans:d.game?.scans?.length||0, reviewed:(d.reviewed||[]).filter(Boolean).length, handMatched};
+  return {group, colliders, collisionCells, surfaceCells, supportLayers, supportIndex, disposables,lampReceivers, detail: !!d.data && !d.data.coarseTerrain, coarseTerrain: !!d.data?.coarseTerrain, photo: !!d.texture, exported: exportedIds.size, scans:d.game?.scans?.length||0, reviewed:(d.reviewed||[]).filter(Boolean).length, handMatched};
 }
 
 function fillPolygon(builder, rs, h, uvOf, color) {
@@ -2969,7 +3010,7 @@ function update(dt) {
     if(OW.carAction || !OW.driving){
       hero.root.position.set(me.x,me.z,-me.y);hero.root.rotation.y=me.heading-Math.PI/2;
       heroAnim.update(dt,{speed:0,heading:me.heading,grounded:true,vz:0,carAction:OW.carAction,look:OW.carAction?.handle});
-      if(OW.occupiedOnFoot){hero.root.updateMatrixWorld(true);heroAnim.plant?.(dt,(x,z)=>walkGroundAt(x,-z,me.z+.5),{moving:0});}
+      if(OW.occupiedOnFoot||Number.isFinite(OW.carAction?.workProgress)){hero.root.updateMatrixWorld(true);heroAnim.plant?.(dt,(x,z)=>walkGroundAt(x,-z,me.z+.5),{moving:0});}
       OW.weaponPose?.(dt);
     }
     return;

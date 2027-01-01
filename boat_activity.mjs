@@ -1,5 +1,6 @@
 import * as THREE from './vendor/three.module.min.js';
 import {BoatPractice,supportedBoatActivities} from './boat_practice.mjs';
+import {buildRunabout} from './watercraft_art.mjs';
 export {supportedBoatActivities};
 const css=`
 .roc-boat{position:fixed;inset:0;display:grid;place-items:center;padding:12px;background:#08141aef;color:#f0f5f2;z-index:2147481500;font:14px/1.4 system-ui,sans-serif;overflow:auto}
@@ -37,20 +38,7 @@ function createView(host){
   mesh(scene,new THREE.CylinderGeometry(8+(i%3)*3,15,2+(i%4),7),land,x,.4,z);
   mesh(scene,new THREE.CylinderGeometry(2.5,7,1,6),rock,x+(x<0?10:-10),.1,z+3);
  }
- const boat=new THREE.Group();scene.add(boat);
- // Tapered lengthwise hull profile with a recognizable bow, open cockpit and seats.
- const hullShape=new THREE.Shape();hullShape.moveTo(-.95,-2.05);hullShape.lineTo(.95,-2.05);hullShape.lineTo(1.0,.5);hullShape.lineTo(.67,1.7);hullShape.lineTo(0,2.6);hullShape.lineTo(-.67,1.7);hullShape.lineTo(-1,.5);hullShape.closePath();
- const hull=new THREE.ExtrudeGeometry(hullShape,{depth:.36,bevelEnabled:true,bevelSegments:1,steps:1,bevelSize:.12,bevelThickness:.08});
- hull.rotateX(-Math.PI/2);
- mesh(boat,hull,blue,0,-.14,0);
- mesh(boat,hull.clone(),white,0,.16,0).scale.set(.94,.68,.94);
- mesh(boat,new THREE.BoxGeometry(1.5,.09,2.7),tan,0,.44,.22);
- mesh(boat,new THREE.BoxGeometry(1.4,.48,.24),dark,0,.68,1.38);
- for(const x of [-.42,.42])mesh(boat,new THREE.BoxGeometry(.64,.44,.67),dark,x,.61,.33);
- mesh(boat,new THREE.BoxGeometry(1.62,.17,.70),white,0,.52,-1.37);
- mesh(boat,new THREE.BoxGeometry(.58,.64,.48),dark,0,.29,2.16);
- const windMat=new THREE.MeshStandardMaterial({color:0x82b7c4,transparent:true,opacity:.38,roughness:.16,side:THREE.DoubleSide});
- const screen=mesh(boat,new THREE.BoxGeometry(1.55,.46,.045),windMat,0,.94,-.7);screen.rotation.x=-.28;
+ const boat=buildRunabout();scene.add(boat); // visual-only: same pose and buoyant simulation
  const gateMeshes=[],course=new BoatPractice().course;
  for(const g of course.gates){
   const pair=[];

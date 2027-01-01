@@ -1,0 +1,107 @@
+name: Human motion continuity and native transitions
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+concurrency:
+  group: roc-human-motion-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+jobs:
+  select:
+    if: github.head_ref == 'dot/human-motion-flow'
+    runs-on: ubuntu-latest
+    outputs:
+      suites: ${{ steps.suites.outputs.suites }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+      - id: suites
+        shell: bash
+        run: |
+          # Keep the complete original guard for new runtime changes. For a
+          # non-force merge of the exact fully verified candidate, repeat
+          # shared regional gait, boarding and Ringo only when these known
+          # cast/gesture/cinematic source and asset paths are unchanged.
+          read -ra parents <<< "$(git rev-list --parents -n 1 HEAD)"
+          previous=34f87c73802e833b3b47c6900e1dd5fa14d8af78
+          suites='["gait","boarding","cinema","matched-motion"]'
+          if [[ ${#parents[@]} -ge 3 && "${parents[1]}" == "$previous" ]] && git diff --quiet "$previous" HEAD -- humanoid.js character_rig.mjs cast_face.mjs cast_face_profiles.mjs human_cast.mjs story_cinematics.js story_act_one.mjs audio/act1 models/cast qa/check_human_motion_flow_browser.py qa/check_act_one_cinematic.py; then
+            suites='["gait","boarding"]'
+          fi
+          if [[ -f qa/check_ringo_browser.py ]]; then
+            suites="${suites%]},\"rival-integration\"]"
+          fi
+          echo "suites=$suites" >> "$GITHUB_OUTPUT"
+  browser:
+    if: github.head_ref == 'dot/human-motion-flow'
+    needs: select
+    runs-on: ubuntu-latest
+    timeout-minutes: 38
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: ${{ fromJSON(needs.select.outputs.suites) }}
+    env:
+      ROC_NO_LOGON_RESUME: '1'
+      ROC_QA_CAST_V7: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/checkout@v4
+        with:
+          ref: 566ffa484138edbf174a5183c1ed1ce5dc649ded
+          path: work/live
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Stage exact candidate over real regional assets
+        run: |
+          python -m pip install playwright
+          if ! command -v google-chrome && ! command -v chromium; then python -m playwright install chromium; fi
+          python qa/stage_published_runtime.py
+          python - <<'PY'
+          import json,pathlib,subprocess,re
+          p=pathlib.Path('work/main-fixture');q=json.loads((p/'qa-candidate.json').read_text())
+          assert q['candidate']==subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip()
+          assert '/humanoid.js' in q['text']
+          old=subprocess.check_output(['git','show','478cc01101715b398fe33150fa4db0dbc68aab70:humanoid.js'],text=True)
+          old=re.sub(r"""(['"])/([\w./-]+\.(?:js|mjs))\1""",lambda m:m[1]+'./'+m[2].replace('.mjs','.js')+'?v='+q['version']+m[1],old)
+          (p/'humanoid-before.js').write_text(old)
+          PY
+      - name: Actual keyboard locomotion on mapped street
+        if: matrix.suite == 'gait'
+        run: |
+          python -u qa/check_character_motion.py work/main-fixture qa-human-flow
+          python qa/compare_character_motion.py qa-human-flow/trace.json qa-human-flow/trace.json --assert | tee qa-human-flow/gait-measurements.json
+      - name: Actual native keyboard and controller boarding
+        if: matrix.suite == 'boarding'
+        run: |
+          python qa/check_boarding_camera.py --native --site work/main-fixture
+          mv qa-boarding-output qa-human-flow
+      - name: Actual pre-existing story and named cast cinema
+        if: matrix.suite == 'cinema'
+        run: python qa/check_act_one_cinematic.py work/main-fixture qa-human-flow
+      - name: Matched actual native cast animation poses, contacts and weights
+        if: matrix.suite == 'matched-motion'
+        run: python -u qa/check_human_motion_flow_browser.py work/main-fixture qa-human-flow
+      - name: Actual combined Ringo rival reaction and normal mission completion
+        if: matrix.suite == 'rival-integration'
+        run: python -u qa/check_ringo_browser.py work/main-fixture qa-human-flow rival
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: human-flow-${{ matrix.suite }}
+          path: |
+            qa-human-flow
+            qa-boarding-output
+            work/main-fixture/qa-candidate.json
+          retention-days: 1
+          if-no-files-found: ignore
