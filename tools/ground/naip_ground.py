@@ -92,7 +92,7 @@ def main():
     x0, y0, x1, y1 = box or (t['west'], t['south'], t['east'], 1e9); ids = {q for q in ids if (q[0]+1)*256 > x0 and q[0]*256 < x1 and (q[1]+1)*256 > y0 and q[1]*256 < y1}; by = {}
     for q in sorted(ids): by.setdefault((q[0]//7, q[1]//7), []).append(q)
     print(len(ids), 'squares,', len(by), 'photographs', flush=True); index, parts, cur, size, notes, seen = {}, 0, open(O/'ground-0.bin', 'wb'), 0, {}, {}
-    with cf.ProcessPoolExecutor(4) as ex:
+    with cf.ProcessPoolExecutor(8) as ex:
         jobs = [(a*B, b*B, v, M, X) for (a, b), v in by.items()]; todo, late = {ex.submit(block, j): j for j in jobs}, []; k = 0; again = False
         while todo:
             f = next(cf.as_completed(todo)); j = todo.pop(f); r = f.result()

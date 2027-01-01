@@ -5,13 +5,13 @@ on:
     inputs:
       box: {description: 'x0 y0 x1 y1 in game metres (empty: the whole map)', required: false, default: ''}
   push:
-    branches: [ground-cover-run]
+    branches: [ground-cover-run, ground-cover-all]
 permissions: {contents: write}
 concurrency: {group: ground}
 jobs:
   read:
     runs-on: ubuntu-latest
-    timeout-minutes: 300
+    timeout-minutes: 350
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
