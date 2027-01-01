@@ -163,6 +163,7 @@
   "/ui_kit.css": "ui_kit.css",
   "/vehicle_physics.js": "vehicle_physics.js",
   "/vehicles.js": "vehicles.js",
+  "/civic_fleet_art.js": "civic_fleet_art.js",
   "/vendor/weapon-uzi.jpg": "vendor/weapon-uzi.jpg",
   "/vendor/weapon-mp5.jpg": "vendor/weapon-mp5.jpg",
   "/vendor/weapon-ak.png": "vendor/weapon-ak.png",
