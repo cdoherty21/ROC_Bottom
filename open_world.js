@@ -9,7 +9,7 @@ import {humanoidReady, makeSkinned, ClipAnimator} from '/humanoid.js';
 import {vehicleModel, trafficModel, serviceTrafficModel, TRAFFIC_MIX, KINDS, bodyDims} from '/vehicles.js';
 import {PAINTS, BODIES, fleetVariant} from '/car_core.mjs';
 import {PlayerVehicleController,chassisSpeed,chasePitch} from '/driving_core.mjs';
-import {TireFX} from '/tire_fx3d.js';
+import {TireFX,FootprintFX} from '/tire_fx3d.js';
 import {createSpeedometer} from '/drive_hud.mjs';
 import {HighwayTraffic} from '/highway_traffic.mjs';
 import {initialFuel,normalizedFuel,initializeFuel,mappedFuelStation,fuelStop,refillAtStation,fuelCapacity} from '/vehicle_fuel.mjs';
@@ -230,6 +230,7 @@ export function createOpenWorld(api) {
   const car = Object.assign(createVehicle('hatch', S.car.x, S.car.y, 0), {placed: false, lights: false, signal: 0, signalAt: 0});
   const tireFX = new TireFX(root,{low:LOW,ground:vehicleGroundAt,loaded,surface:(x,y,z)=>api.audioSurfaceAt?.(x,y,z),blocked:colliderHit,viewer:()=>me});
   const playerDrive = api.physicsDrive||new PlayerVehicleController(), speedHud=createSpeedometer(document,undefined,()=>refuelCar());
+  const footprintFX = new FootprintFX(root,{low:LOW,ground:walkGroundAt,loaded,surface:(x,y,z)=>api.audioSurfaceAt?.(x,y,z),blocked:colliderHit,viewer:()=>me});
   const carAudio = new VehicleAudio(), thump = new Footsteps();
   let signalClock=0,signalOn=false,lastGear=0;
   let carDims = {len: 4, width: 1.78}, carLights = null, entering = null, boarding = null, ignition = 0, wreckSaid = false, hornHeld = false, recoveryHint = false;
@@ -1605,6 +1606,8 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       if(carBody.userData.driver)carBody.userData.driver.visible=false;
     },
     get tireFX(){return tireFX.stats();},
+    get footprints(){return footprintFX.stats();},
+    footprint(x,y,z,heading){if(!driving&&!boarding&&!api.storyInterior?.active)footprintFX.emit(x,y,z,heading);},
     get occupiedOnFoot(){return !!(boarding?.occupied||boarding?.reactionLeft>0);}, get occupiedEntry(){return {seated:!!occupant,active:!!boarding?.occupied,progress:boarding?.occupied?boarding.preT/OCCUPIED_ACTION_SECONDS:0};}, get driving() { return driving; }, get carLinearSpeed(){return chassisSpeed(car);}, get carCenterZ(){return (car.chassisZ??car.z??me.z)+(carDims.tune?.h??CLASSES[car.kind]?.h??.55);}, get carAction(){return boarding?.pose||storyLayer.workPose()||sideLayer.workPose()||null;}, get boardingView(){return boarding?{kind:boarding.kind,side:boarding.stand.side,x:car.x,y:car.y,z:car.z,heading:car.heading,progress:boarding.t/CAR_ACTION_SECONDS,occupantScene:boarding.landing||null}:null;}, get equipProgress(){return equipMotion>0?1-equipMotion/.52:null;}, cancelInteraction, get seat() { const e = carBody?.userData.eye; return e && [e[0], e[1] - .3, e[2]]; }, get aiming() { return !driving && !boarding && arsenal.current !== 'unarmed'; }, get timeScale() { return wheelOpen && slowmo ? .25 : 1; },
     weaponPose, viewWeapon, get sights(){return sights;}, get wheelOpen(){return wheelOpen;}, pistol, get pistolStance() { return pistol.stance; },
     missionLanding,commitMissionLanding,requestMissionTravel,ringo, missions, story:storyLayer, npcVoices:voicedPeds, personalProgression, sideMissions:sideLayer, explorer, car, traffic, cyclists, arsenal, nav, targets, command, enterCar, exitCar, releaseAt, vehicleCollisionShapes, interact, fire, items, openWheel, closeWheel, police, junctions3d, graph: () => graph, punch, inReach, strike,
@@ -1798,7 +1801,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
         }
       }
       if(!driving)tireFX.breakTrail();
-      tireFX.update(dt,api.renderer?.domElement.height,NIGHT.value);
+      tireFX.update(dt,api.renderer?.domElement.height,NIGHT.value); footprintFX.update(dt);
       smokeFrom(car, dt);
       // Mission props
       const wh = missions.wh.stage;
