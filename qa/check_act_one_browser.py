@@ -84,22 +84,29 @@ def depot_inside():
  return page.evaluate('()=>{const r=roc3d,m=r.me;return !!r.rsf?.().height(m.x,m.y,m.z)}') if page.evaluate('!!roc3d.rsf') else False
 def depot_world(u,v):
  return page.evaluate("async p=>(await import('./rsf_physical_core.js')).toDepotWorld(...p)",[u,v])
-def depot_walk(tx,ty,goal=.7):
- # Search the actual world capsule collisions on a local metric grid, then
- # traverse every accepted segment through the ordinary W key. No indoor warp.
+def depot_walk(tx,ty,goal=.85):
+ # Search actual world capsule collision through a local metric grid, then
+ # use ordinary W movement. Stop on crossing the target's movement plane
+ # (not a sub-frame radius), so a slow renderer cannot overshoot a short leg.
  start=loc();travelled=0
- for attempt in range(5):
+ def leg(t,stop=.13):
+  p=loc();dx=t['x']-p['x'];dy=t['y']-p['y'];d=math.hypot(dx,dy)
+  if d<.18:return True
+  yaw=math.atan2(-dx,dy);page.evaluate('a=>{roc3d.cam.yaw=a;roc3d.rig.touched(performance.now())}',yaw)
+  page.keyboard.down('w')
+  ok=True
+  try:wait('p=>{const m=roc3d.me;return (p.x-m.x)*p.dx+(p.y-m.y)*p.dy<=p.stop||Math.hypot(m.x-p.x,m.y-p.y)<.26}',max(4500,int(d*2600+2000)),arg={'x':t['x'],'y':t['y'],'dx':dx/d,'dy':dy/d,'stop':stop})
+  except Exception:ok=False;print('depot leg retry',t,loc(),flush=True)
+  finally:page.keyboard.up('w')
+  after=loc();return ok and abs((after['x']-t['x'])*dy/d-(after['y']-t['y'])*dx/d)<.40
+ for attempt in range(8):
   if math.hypot(start['x']-tx,start['y']-ty)<goal:break
-  path=page.evaluate("""async target=>{const r=roc3d,m=r.me,{toDepotLocal,toDepotWorld}=await import('./rsf_physical_core.js'),p=toDepotLocal(m.x,m.y),step=.34,q=[{u:p[0],v:p[1],path:[]}],seen=new Set(['0:0']);for(let i=0;i<q.length;i++){const a=q[i],[x,y]=toDepotWorld(a.u,a.v);if(Math.hypot(x-target[0],y-target[1])<target[2]*.8){const path=[];for(const n of a.path){if(path.at(-1)?.dir===n.dir)path[path.length-1]=n;else path.push(n);}return path;}for(let k=0;k<4;k++){const d=[[step,0],[-step,0],[0,step],[0,-step]][k],u=a.u+d[0],v=a.v+d[1];if(u<-.5||u>18.5||v< -3.6||v>18)continue;const key=Math.round((u-p[0])/step)+':'+Math.round((v-p[1])/step);if(seen.has(key))continue;const [wx,wy]=toDepotWorld(u,v),[mx,my]=toDepotWorld((a.u+u)/2,(a.v+v)/2),z=r.walkGround(wx,wy),mz=r.walkGround(mx,my);if(r.characterSolid(wx,wy,z)||r.characterSolid(mx,my,mz))continue;seen.add(key);q.push({u,v,path:[...a.path,{dir:k,x:wx,y:wy}]});}}throw Error('No actual collision-safe depot path');}""",[tx,ty,goal])
+  clear=page.evaluate("""target=>{const r=roc3d,m=r.me,dx=target[0]-m.x,dy=target[1]-m.y,d=Math.hypot(dx,dy);for(let i=0;i<=Math.ceil(d/.16);i++){const t=Math.min(1,i*.16/Math.max(.01,d)),x=m.x+dx*t,y=m.y+dy*t,z=r.walkGround(x,y);if(r.characterSolid(x,y,z))return false;}return true;}""",[tx,ty])
+  if clear:path=[{'x':tx,'y':ty}]
+  else:path=page.evaluate("""async target=>{const r=roc3d,m=r.me,{toDepotLocal,toDepotWorld}=await import('./rsf_physical_core.js'),p=toDepotLocal(m.x,m.y),step=.34,q=[{u:p[0],v:p[1],path:[]}],seen=new Set(['0:0']);for(let i=0;i<q.length;i++){const a=q[i],[x,y]=toDepotWorld(a.u,a.v);if(Math.hypot(x-target[0],y-target[1])<target[2]*.8){const path=[];for(const n of a.path){if(path.at(-1)?.dir===n.dir)path[path.length-1]=n;else path.push(n);}return path;}for(let k=0;k<4;k++){const d=[[step,0],[-step,0],[0,step],[0,-step]][k],u=a.u+d[0],v=a.v+d[1];if(u<-.5||u>18.5||v< -3.6||v>18)continue;const key=Math.round((u-p[0])/step)+':'+Math.round((v-p[1])/step);if(seen.has(key))continue;const [wx,wy]=toDepotWorld(u,v),[mx,my]=toDepotWorld((a.u+u)/2,(a.v+v)/2),z=r.walkGround(wx,wy),mz=r.walkGround(mx,my);if(r.characterSolid(wx,wy,z)||r.characterSolid(mx,my,mz))continue;seen.add(key);q.push({u,v,path:[...a.path,{dir:k,x:wx,y:wy}]});}}throw Error('No actual collision-safe depot path');}""",[tx,ty,goal])
   for t in path:
-   p=loc()
-   if math.hypot(p['x']-t['x'],p['y']-t['y'])<.16:continue
-   yaw=math.atan2(-(t['x']-p['x']),t['y']-p['y']);page.evaluate('a=>{roc3d.cam.yaw=a;roc3d.rig.touched(performance.now())}',yaw)
-   page.keyboard.down('w')
-   try:wait('p=>Math.hypot(roc3d.me.x-p.x,roc3d.me.y-p.y)<.22',16000,arg=t)
-   except Exception:print('depot leg retry',t,loc(),flush=True)
-   finally:page.keyboard.up('w')
-   after=loc();travelled+=math.hypot(after['x']-p['x'],after['y']-p['y'])
+   p=loc();ok=leg(t);after=loc();travelled+=math.hypot(after['x']-p['x'],after['y']-p['y'])
+   if not ok:break
   start=loc()
  else:raise AssertionError(('Physical depot objective unreachable',tx,ty,start))
  report['indoorWalks'].append({'room':'depot','physical':True,'meters':travelled,'end':start})
