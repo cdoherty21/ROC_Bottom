@@ -762,21 +762,26 @@ function applyTurnoutTape(material,geo,A,kind){
   const coat=kind==='turnoutCoat', L=levels(A),m=A.m,tape=[];
   for(let i=0;i<A.n;i++){
     const r=region(A,i),arm=r==='upperarm'||r==='forearm';
-    tape.push(arm?A.t[i]+(r==='forearm'?1:0):0,arm?1:0,r==='torso'?1:0,r==='calf'?1:0);
+    const trunk=r==='torso'&&/^spine_0[123]$/.test(nameOf(A,i))&&Y(A,i)>L.hip+.11*m;
+    const lowerLeg=r==='calf'&&Y(A,i)<L.foot+.32*m;
+    tape.push(arm?A.t[i]+(r==='forearm'?1:0):0,arm?1:0,trunk?1:0,lowerLeg?1:0);
   }
   geo.setAttribute('rocTape',new THREE.Float32BufferAttribute(tape,4));
   const old=material.onBeforeCompile;
   material.onBeforeCompile=s=>{
     old(s);
     s.uniforms.rocFireChest={value:(L.chest-.10*m)/m};
-    s.uniforms.rocFireHem={value:(L.hip+.058*m)/m};
+    // Never paint the pelvis or the low coat edge. Place the second band on upper waist.
+    s.uniforms.rocFireWaist={value:Math.max(L.hip+.17*m,L.chest-.205*m)/m};
+    s.uniforms.rocFirePelvisGuard={value:(L.hip+.12*m)/m};
+    s.uniforms.rocFireShinGuard={value:(L.foot+.32*m)/m};
     s.uniforms.rocFireLeg={value:(L.foot+.185*m)/m};
     s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec4 rocTape; varying vec4 vFireTape;').replace('#include <begin_vertex>','#include <begin_vertex>\nvFireTape=rocTape;');
-    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec4 vFireTape; uniform float rocFireChest, rocFireHem, rocFireLeg;').replace('if (!gl_FrontFacing) diffuseColor.rgb *= .35;',`
+    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec4 vFireTape; uniform float rocFireChest, rocFireWaist, rocFirePelvisGuard, rocFireLeg, rocFireShinGuard;').replace('if (!gl_FrontFacing) diffuseColor.rgb *= .35;',`
       float dTape=10., tapeWidth=.036, validTape=0.;
       ${coat?`if(vFireTape.y>.995){
         validTape=1.;dTape=min(abs(vFireTape.x-.56),abs(vFireTape.x-1.67));tapeWidth=.13;
-      }else if(vFireTape.z>.995){validTape=1.;dTape=min(abs(vRest.y/rocM-rocFireChest),abs(vRest.y/rocM-rocFireHem));}`:`if(vFireTape.w>.995){validTape=1.;dTape=abs(vRest.y/rocM-rocFireLeg);}`}
+      }else if(vFireTape.z>.995&&vRest.y/rocM>rocFirePelvisGuard){validTape=1.;dTape=min(abs(vRest.y/rocM-rocFireChest),abs(vRest.y/rocM-rocFireWaist));}`:`if(vFireTape.w>.995&&vRest.y/rocM<rocFireShinGuard){validTape=1.;dTape=abs(vRest.y/rocM-rocFireLeg);}`}
       float tapeAA=clamp(fwidth(dTape),.001,tapeWidth*.25);
       float tapeMask=validTape*(1.-smoothstep(tapeWidth-tapeAA,tapeWidth+tapeAA,dTape));
       float silver=1.-smoothstep(tapeWidth*.38-tapeAA,tapeWidth*.38+tapeAA,dTape);
@@ -784,7 +789,7 @@ function applyTurnoutTape(material,geo,A,kind){
       diffuseColor.rgb=mix(diffuseColor.rgb,tapeColor,tapeMask);
       if (!gl_FrontFacing) diffuseColor.rgb *= .35;`);
   };
-  material.customProgramCacheKey=()=>coat?'roc-turnout-coat-v1':'roc-turnout-pants-v1';
+  material.customProgramCacheKey=()=>coat?'roc-turnout-coat-v2':'roc-turnout-pants-v2';
 }
 
 export function dress(model, bones, A, look, rebindFn, shadows, eyes) {

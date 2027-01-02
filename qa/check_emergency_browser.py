@@ -96,6 +96,17 @@ with sync_playwright() as pw:
   p.wait_for_function("qaWaterActor.state==='getup'||qaWaterActor.state==='flee'||qaWaterActor.state==='walk'",timeout=120000)
   recovery=p.evaluate("({state:qaWaterActor.state,health:roc3d.ow().police.health})");print('actual adult recovery:',recovery,flush=True)
   assert recovery['health']==actor['health']
+  # Verify ordinary driving control after spray and actor recovery on the same
+  # actual-map fixture; only clear nearby synthetic test traffic.
+  move=p.evaluate("""async v=>{const r=roc3d,o=r.ow(),c=o.car,C=await import('./collision_core.js?v='+v),dx=Math.cos(c.heading),dy=Math.sin(c.heading),dims={len:6.6,width:2.4};
+    for(const distance of [1,2,3]){const x=c.x+dx*distance,y=c.y+dy*distance,z=r.vehicleGroundAt(x,y,c.z+.6);if(!Number.isFinite(z)||r.vehicleHullHit(C.hullRing(x,y,c.heading,dims,.05),z+.05,z+2.74))throw Error('No clear truck movement fixture');}
+    o.traffic.peds=o.traffic.peds.filter(p=>Math.hypot(p.x-c.x,p.y-c.y)>12);o.traffic.cars=o.traffic.cars.filter(p=>Math.hypot(p.x-c.x,p.y-c.y)>12);
+    return {x:c.x,y:c.y,health:c.health};}""",v)
+  p.keyboard.down('w')
+  try:p.wait_for_function('a=>Math.hypot(roc3d.ow().car.x-a.x,roc3d.ow().car.y-a.y)>.8',arg=move,timeout=30000)
+  finally:p.keyboard.up('w')
+  driven=p.evaluate('a=>({distance:Math.hypot(roc3d.ow().car.x-a.x,roc3d.ow().car.y-a.y),health:roc3d.ow().car.health})',move)
+  print('actual drivable fire truck',driven,flush=True);assert driven['distance']>.8 and driven['health']==move['health']
   saved=p.evaluate("""async v=>{const r=roc3d,o=r.ow(),S=await import('./world_sim.js?v='+v),s=o.save(r.clock()),back=S.readSave(JSON.stringify(s),null);return {service:s.car.service,kind:s.car.kind,driving:s.driving,reloadService:back.car.service,health:s.car.health};}""",v)
   print('fire-truck save round-trip',saved,flush=True)
   assert saved['service']==saved['reloadService']=='fire' and saved['kind']=='plow' and saved['driving']
