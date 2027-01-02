@@ -15,6 +15,10 @@
 
 **Earlier direction, still valid for the Unreal playtest (December 3, 2026): Mapillary-guided asset-first Unreal playtest.** Use existing, licensed local Unreal assets ranked using cached Mapillary facade pixels when available to approximate Rochester architecture while retaining mapped roads, footprints, terrain, collision and the Liberty Pole spawn. Prefer evidence and custom landmarks; never describe a heuristic match as a verified photograph. The photographic workflow is optional refinement, not a prerequisite for the approximate native playtest. See [asset matching](docs/UNREAL_ASSET_MATCHING.md). Genesee River water, High Falls, swimming and the Pont de Rennes route to the Brew House are LiDAR/OSM estimates: see [water and bridges](docs/WATER_AND_BRIDGES.md). Streetscape (granite curbs, City Sample street-surface textures, repeated street lights, trees kept off the carriageway by `world_trees.py`, optional library street lights/trees via `tools/roc_streetscape.py`) is described there too.
 
+## Gas stations and convenience stores (January 2, 2027)
+
+Read [docs/STATIONS.md](docs/STATIONS.md). Sites come from `tools/stations/build.py` into `cloud/stations.json`; never edit that file by hand. After a change to buildings, doors, ground or the mover, run `node --test tests/test_stations.mjs` and the sweep in that document.
+
 ## Measured street imperfections (December 21, 2026)
 
 Owner rule: imperfections must be **found in real life**, never random. Read [docs/STREET_RELIEF.md](docs/STREET_RELIEF.md).

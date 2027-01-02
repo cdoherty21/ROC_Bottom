@@ -9,6 +9,8 @@ import {ShaftPass} from '/shafts.js';
 import {SnowVolumePass} from '/weather_volume.js';
 import {mountSibley,mercantileDoor} from './sibley.js';
 import {interiors} from '/interiors.js';
+import {StationIndex} from '/station_core.mjs';
+import {buildStations, hostPlan, doorwayPlanes} from '/station3d.js';
 import {GREG_DEPOT,depotCleared,gregDoorNear,buildGregDepot} from '/greg_depot.mjs';
 import {STORY_INTERIORS} from '/story_interior_core.mjs';
 import {createStoryInteriorRuntime} from '/story_interior_runtime.js';
@@ -28,7 +30,7 @@ const physics=new RapierWorld(RAPIER,rings=>THREE.ShapeUtils.triangulateShape(ri
 import {decodeHDR} from '/roc_hdr.js';
 import {EffectComposer, RenderPass, UnrealBloomPass, OutputPass, ShaderPass, GTAOPass, SMAAPass} from '/vendor/three_addons.js';
 import {LOOKS, PICKABLE, BUILDINGS, PROPS, TILE, paintTile, paintMask, lookKey, AUTO_BLANK, FITTED, CROWNS} from '/reference_looks.js';
-import {initPhotoreal, photoreal, photorealAround, photorealActive, photorealCovers, photorealPaving, photorealUnmapped, photorealLandmark, tickPhotoreal, photorealStats} from '/photoreal3d.js';
+import {initPhotoreal, photoreal, photorealAround, photorealActive, photorealCovers, photorealPaving, photorealUnmapped, photorealLandmark, tickPhotoreal, photorealStats, openDoorway} from '/photoreal3d.js';
 import {signMesh} from '/signs3d.js';
 import {BASIS, boards, civicExteriorKind, civicFacadePanels, civicExteriorBoards, describe, inside, isBusiness, sameAddress} from '/city_places.mjs';
 import {makeCrown, updateCrowns, eastmanHQ, sibleySquare, sibleyClock, plazaMast} from '/landmarks3d.js';
@@ -1243,6 +1245,8 @@ function refreshGroundLightTiles(sources,skip=null){
     if(sources.some(l=>touchesLight(l,bounds,LOW)))refreshGroundLightTile(id,built);
   }
 }
+let STATIONS = null, stationLot = null, stationSlab = null; // gas stations and convenience stores (station_core.mjs, cloud/stations.json)
+const stationPlans = new Map(), siteCleared = (x, y) => depotCleared(x, y) || !!STATIONS?.covers(x, y);
 function buildChunk(id, features, d, streets) {
   const [size, cx, cy] = id.split(':').map(Number), x0 = cx * size, y0 = cy * size, x1 = x0 + size, y1 = y0 + size;
   const group = new THREE.Group(); group.name = id;
@@ -1978,7 +1982,16 @@ function buildChunk(id, features, d, streets) {
     // LiDAR massing: nested tiers (tower over store over podium) replace the single measured height.
     const base = mass ? mass.base : m ? m[1] : groundAt(fullRings[0][0][0], fullRings[0][0][1]);
     const height = fix ?? (mass ? mass.tiers.at(-1).top - mass.base : m?.[0] ?? f.survey_height_m ?? streetHeight(lookKey(f), f.height_m ?? 6, f.tags));
-    const look = lookFor(f), exported = exportedIds.has(f.id) && !mass;
+    // A mapped fuel canopy or shop that station3d.js draws, with pumps and a room to walk into. A tall building keeps everything above its shop.
+    const shopSite = STATIONS?.hosts.get(lookKey(f)); let lifted = null;
+    if (STATIONS?.canopies.has(lookKey(f))) continue;
+    if (shopSite) {
+      const plan = hostPlan(shopSite, {top: base + height, measured: !!mass || m?.[0] != null || /Microsoft ML|levels/.test(f.height_status || ''), house: ['house', 'detached', 'residential'].includes(f.tags?.building), photo: !!photoreal(lookKey(f))});
+      stationPlans.set(shopSite.id, plan); if (plan.mode !== 'photo') rebuiltStreet.add(f.id);
+      if (plan.mode === 'shell') continue;
+      if (plan.mode === 'upper') lifted = plan.from;
+    }
+    const look = lookFor(f), exported = exportedIds.has(f.id) && !mass && !lifted;
     if (f.zoning) f._zoningProtected = !!(look || exported || fix != null || wallColour(f) ||
       reviewedWalls.some(({wall:[ax,ay,bx,by]}) => ringDistance(x0+(ax+bx)/2,y0+(ay+by)/2,fullRings[0])<1.5));
     // A RealityScan model (recon3d.js) that passed its quality gate replaces the drawn building; collision stays the footprint.
@@ -1987,9 +2000,9 @@ function buildChunk(id, features, d, streets) {
     if (RECON.ids.has(f.id)) { colliders.push({f,rings:fullRings,box:bbox(fullRings[0]),top:base+height,base}); continue; }
     // Photographic buildings (photoreal3d.js) replace every other look of that building, on Low too.
     const photo = photoreal(lookKey(f));
-    if (photo) { rebuiltStreet.add(f.id); if (!(String(f.id).includes('-part-') || photo.meta.also?.length) || !colliders.some(c => c.civic === photo.meta.id)) for (const s of photo.meta.solids) colliders.push({f, rings: [s.ring], box: bbox(s.ring), base: s.low === undefined ? (s.foot === undefined ? base : photo.meta.base + s.foot) : photo.meta.base + s.low, top: photo.meta.base + s.top, civic: photo.meta.id, ...(s.low === undefined ? {} : {barrier: true})}); continue; }
+    if (photo) { rebuiltStreet.add(f.id); if (!(String(f.id).includes('-part-') || photo.meta.also?.length) || !colliders.some(c => c.civic === photo.meta.id)) for (const s of openSolids(photo.meta)) colliders.push({f, rings: [s.ring], box: bbox(s.ring), base: s.low === undefined ? (s.foot === undefined ? base : photo.meta.base + s.foot) : photo.meta.base + s.low, top: photo.meta.base + s.top, civic: photo.meta.id, ...(s.low === undefined ? {} : {barrier: true})}); continue; }
     // Landmark kit (kit3d.js): modules with real window depth over the LiDAR tiers replace the extrusion; not on Low.
-    if (!LOW && mass && KIT_SPECS[lookKey(f)]) { colliders.push({f,rings:fullRings,box:bbox(fullRings[0]),top:base+height,base}); kitPending.add(lookKey(f)); continue; }
+    if (!LOW && !lifted && mass && KIT_SPECS[lookKey(f)]) { colliders.push({f,rings:fullRings,box:bbox(fullRings[0]),top:base+height,base}); kitPending.add(lookKey(f)); continue; }
     // Only substitute after a successful build. Keep reviewed facades, scanned
     // models, mapped paint, custom heights, split footprints and Low untouched.
     const streetId = lookKey(f);
@@ -2031,7 +2044,7 @@ function buildChunk(id, features, d, streets) {
         continue;
       }
     }
-    if (!LOW && !look && (!exported || plainExport) && fix == null && !wallColour(f) &&
+    if (!LOW && !lifted && !look && (!exported || plainExport) && fix == null && !wallColour(f) &&
         MAIN_STREET[streetId] && !KIT_SPECS[streetId] && fullRings.length === 1 &&
         !String(f.id).includes('-part-') && f.geometry?.type !== 'MultiPolygon' &&
         !reviewedWalls.some(({wall:[ax,ay,bx,by]}) =>
@@ -2048,7 +2061,7 @@ function buildChunk(id, features, d, streets) {
     // Ordinary houses and garages: the house kit (houses3d.js), drawn once by the chunk holding the centroid.
     const zoningKind = !f._zoningProtected && zoneEligible({tags:f.tags,name:f.name,zoning:f.zoning}) && Math.abs(ringArea(fullRings[0]))>=180 ? familyOf(f,height) : null;
     const zoningNonHouse = zoningKind?.why?.startsWith('dated zoning') && ['industrial','commercial_historic','office_midcentury','apartments'].includes(zoningKind.family);
-    if (!look && fix == null && (!mass || mass.tiers.length <= 2) && isHouse(f, height) && (!f.regional_placeholder || fullRings.length===1) && !zoningNonHouse) {
+    if (!look && !lifted && fix == null && (!mass || mass.tiers.length <= 2) && isHouse(f, height) && (!f.regional_placeholder || fullRings.length===1) && !zoningNonHouse) {
       const r0 = fullRings[0]; let cxh = 0, cyh = 0; for (const [x, y] of r0) { cxh += x / r0.length; cyh += y / r0.length; }
       if (cxh >= x0 && cxh < x1 && cyh >= y0 && cyh < y1) kitHouses.push({f, ring: r0, base, height: mass ? height : (m?.[0] ?? f.survey_height_m ?? (f.regional_placeholder ? height : null)), heightEvidence:mass||m?.[0]!=null?'USGS 3DEP LiDAR height':f.survey_height_m!=null?'source surveyed height':f.height_status, cx: cxh, cy: cyh});
       continue;
@@ -2057,7 +2070,7 @@ function buildChunk(id, features, d, streets) {
     // Families that are not flat-roofed boxes (churches, garages, canopies, low shops, barns): forms3d.js. Measured
     // massing with several tiers, matched looks, mapped paint, exports and reviewed walls all take priority.
     const family = look ? null : familyOf(f, height), form = family && CITY[family.family].form;
-    if (form && !exported && fix == null && fullRings.length === 1 && !String(f.id).includes('-part-') && (!mass || mass.tiers.length <= 2) && !wallColour(f) &&
+    if (form && !lifted && !exported && fix == null && fullRings.length === 1 && !String(f.id).includes('-part-') && (!mass || mass.tiers.length <= 2) && !wallColour(f) &&
         !(family.family === 'church' && f.tags?.religion && f.tags.religion !== 'christian') &&
         !reviewedWalls.some(({wall: [ax, ay, bx, by]}) => ringDistance(x0 + (ax + bx) / 2, y0 + (ay + by) / 2, fullRings[0]) < 1.5)) {
       const ring = fullRings[0], area = Math.abs(ringArea(ring)), cx = ring.reduce((s, p) => s + p[0], 0) / ring.length, cy = ring.reduce((s, p) => s + p[1], 0) / ring.length;
@@ -2072,7 +2085,7 @@ function buildChunk(id, features, d, streets) {
       civicExteriorKind(civicPoints.find(v=>inside(v.points[0][0],v.points[0][1],fullRings[0]))?.tags):'');
     // A deliberately invented, solid civic composition over a source-tagged
     // architectural mass. Authored looks, materials, scans & photo walls win.
-    const civicFacade=!!civicLabel&&!look&&!exported&&(!mass||(mass.tiers.length===1&&mass.tiers[0].polygons.length===1))&&fix==null&&fullRings.length===1&&
+    const civicFacade=!!civicLabel&&!lifted&&!look&&!exported&&(!mass||(mass.tiers.length===1&&mass.tiers[0].polygons.length===1))&&fix==null&&fullRings.length===1&&
       !String(f.id).includes('-part-')&&height>=4.4&&height<=22&&
       !reviewedWalls.some(({wall:[ax,ay,bx,by]})=>ringDistance((ax+bx)/2,(ay+by)/2,fullRings[0])<1.5);
     const baseStyle = styleFor(f, height), col = tint(f);
@@ -2091,12 +2104,12 @@ function buildChunk(id, features, d, streets) {
     const parts = mass && fix == null ? mass.tiers.flatMap((t, k) => t.polygons.map((p, i) => ({rs: orientRings(p), lo: k ? t.lows?.[i] ?? mass.tiers[k - 1].top : null, top: t.top, k})))
       : estimatedParts || [{rs: fullRings, lo: null, top: base + height}];
     for (const part of parts) {
-    const rs = part.rs, top = part.top, bottom = part.lo ?? base - 4; // walls continue below grade so slopes never show a gap
+    const rs = part.rs, top = part.top, bottom = lifted ? Math.max(lifted, part.lo ?? lifted) : part.lo ?? base - 4; // walls continue below grade so slopes never show a gap
     const tiers = LOOKS[baseStyle]?.tiers, style = tiers ? tiers[Math.min(part.k ?? 0, tiers.length - 1)] : baseStyle; // per-tier look
     // A hand-matched look over a Blender-exported building wraps just outside the exported mesh.
     // Bands: [style, from, to, texture origin]; windows of each band count from its own bottom edge.
     const push = exported ? 0.12 : 0, ground = part.lo == null ? LOOKS[style]?.base : null, cap = LOOKS[style]?.top;
-    const split = ground ? Math.min(top, base + ground.h) : bottom;
+    const split = ground ? Math.max(bottom, Math.min(top, base + ground.h)) : bottom;
     const crown = cap && top - cap.h > split + 2 ? top - cap.h : top;
     const bands = [...(ground ? [[ground.style, bottom, split, base]] : []), [style, split, crown, ground ? split : base],
       ...(crown < top ? [[cap.style, crown, top, crown]] : [])];
@@ -2115,8 +2128,8 @@ function buildChunk(id, features, d, streets) {
     };
     // Split long walls on tiered buildings so the part under a tower and the part under a wing get their own look.
     const edgeRings = tiers && higherParts.length ? rs.map(r => densifyRing(r, 4)) : rs;
-    const recess = !exported && ground?.recess && split > base + 2 ? ground.recess : 0;
-    const apartment = !look && !exported && !mass && f.tags?.building === 'apartments' &&
+    const recess = !exported && !lifted && ground?.recess && split > base + 2 ? ground.recess : 0;
+    const apartment = !look && !lifted && !exported && !mass && f.tags?.building === 'apartments' &&
       GENERIC.has(style) && top - base >= 5 && !f.tags?.shop;
     const entryEdge = apartment ? streetEntrance(edgeRings[0], roadSegs) : -1;
     const powers = style === 'powers' && !mass && !exported && top - base > 15;
@@ -2136,7 +2149,7 @@ function buildChunk(id, features, d, streets) {
     // Chosen by the program, so it may differ per wall: shops only on the street, blank walls against a neighbour.
     const auto = !look && !exported && FITTED.has(style), hintedEntry=family && CITY[family.family].entry;
     const entryKind = !LOW ? hintedEntry : !look && !exported && !mass && top-base>=4.5 && mediumEntryBudget>0 && ['lobby','docks'].includes(hintedEntry) ? hintedEntry : null;
-    const frontEdge = entryKind && part.lo == null && rs[0] ? streetEntrance(edgeRings[0], roadSegs) : -1;
+    const frontEdge = entryKind && !lifted && part.lo == null && rs[0] ? streetEntrance(edgeRings[0], roadSegs) : -1;
     const civicEdge=civicFacade&&part.lo==null&&rs[0]?streetEntrance(edgeRings[0],roadSegs):-1;
     const walkRings = []; // a recessed lobby lets the player walk under the overhang, up to the inset glass
     for (const r of edgeRings) {
@@ -2338,8 +2351,8 @@ function buildChunk(id, features, d, streets) {
             const shops = !family || CITY[family.family].shops || !!f.tags?.shop, stairs = !family || CITY[family.family].fire_escape;
             if (!against && (auto ? shopfront || stairs && street !== null : nearStreet(mx + ox2 * 3, my + oy2 * 3))) {
               const glassy = /glass|lobby/.test(style), brickish = /brick/.test(style);
-              if (shops && !glassy && top - base < 60) dress.storefront(a0, b0, g0, f.id + ':' + i, {signs: false, theme: !look && !mappedPaint ? assessedCommercialTheme(f) : null}); // names come from the map, never invented (city_places.mjs)
-              if (stairs && (brickish || /stone|arched/.test(style)) && top - base > 8 && top - base < 45 && (escapes.get(f.id) || 0) < 2 && L > 7 && (hash(f.id + ':' + i) % 3 !== 0)) { escapes.set(f.id, (escapes.get(f.id) || 0) + 1); dress.fireEscape(a0, b0, g0, top, f.id + ':' + i); }
+              if (shops && !lifted && !glassy && top - base < 60) dress.storefront(a0, b0, g0, f.id + ':' + i, {signs: false, theme: !look && !mappedPaint ? assessedCommercialTheme(f) : null}); // names come from the map, never invented (city_places.mjs)
+              if (stairs && !lifted && (brickish || /stone|arched/.test(style)) && top - base > 8 && top - base < 45 && (escapes.get(f.id) || 0) < 2 && L > 7 && (hash(f.id + ':' + i) % 3 !== 0)) { escapes.set(f.id, (escapes.get(f.id) || 0) + 1); dress.fireEscape(a0, b0, g0, top, f.id + ':' + i); }
             }
           }
           if (parapet && !covered) { // a low wall around the flat roof
@@ -2385,7 +2398,7 @@ function buildChunk(id, features, d, streets) {
       if (tone) fillPolygon(swatchRoofs, clipped, top, uvOf, new THREE.Color(tone));
       else fillPolygon(roofs, clipped, top + (exported ? 0.08 : 0), uvOf);
     }
-    colliders.push({f, rings: walkRings, box: bbox(rs[0]), top, base});
+    colliders.push({f, rings: walkRings, box: bbox(rs[0]), top, base: lifted ? Math.max(lifted, part.lo ?? lifted) : base});
     }
   }
   if (kitHouses.length) {
@@ -2497,7 +2510,7 @@ function buildChunk(id, features, d, streets) {
   const tall = features.filter(f => f.kind === 'building').map(f => { const r = rings(f)[0]; if (!r) return null; const m = massingFor(f), H = m ? m.tiers.at(-1).top - m.base : f.height_m || 0; return H > 7 ? {r, H, box: bbox(r)} : null; }).filter(Boolean);
   const wallNear = (x, y, near) => tall.reduce((best, {r, H, box}) => H > best && x > box[0] - near && y > box[1] - near && x < box[2] + near && y < box[3] + near && (insideRing(x, y, r) || r.some((p, i) => segmentDistance(x, y, p, r[(i + 1) % r.length]) < near)) ? H : best, 0);
   const treeRoad = features.some(f => f.kind === 'road' && /^(motorway|trunk)(_link)?$/.test(f.tags?.highway || '')) ? highwayPaintIndex(features) : null; // no trunk on an expressway or its shoulders
-  const trees = settleHeights(QUALITY.trees ? (d.data?.trees || []).filter(([x, y, h]) => { if (onRailBed(x,y) || treeRoad?.(x, y, true) || wallAt(terrain?.walls,x,y,3)?.d<1.5 || depotCleared(x,y) || Water.waterAt(x, y) || photorealCovers(x, y)) return false; const deck = Water.nearDeck(x, y); return deck === null || groundAt(x, y) + h < deck - 6; }) : [], wallNear);
+  const trees = settleHeights(QUALITY.trees ? (d.data?.trees || []).filter(([x, y, h]) => { if (onRailBed(x,y) || treeRoad?.(x, y, true) || wallAt(terrain?.walls,x,y,3)?.d<1.5 ||siteCleared(x,y) || Water.waterAt(x, y) || photorealCovers(x, y)) return false; const deck = Water.nearDeck(x, y); return deck === null || groundAt(x, y) + h < deck - 6; }) : [], wallNear);
   if (trees.length) {
     plantTrees(trees, group, {groundAt:(x,y,record)=>landscapeTreeGround(record,x,y,groundAt,meshHeight), woodMat: TRUNK, leafMat: CROWN, seed: hash(id) % 4, shadows: !LOW}); // 3D trees (tree3d.js)
     // Conservative trunk only, never the canopy radius. Include only trees actually rendered.
@@ -2554,6 +2567,16 @@ function buildChunk(id, features, d, streets) {
     return !woodSources[k]&&q>=128+50&&q!==255;
   };
   buildGregDepot(THREE,{bounds:[x0,y0,x1,y1],ground:meshHeight,group,addSupport:support,disposables,colliders,roadMaterial:ROAD,snowify,low:LOW,makePlow:(paint,i)=>carModel('plow',paint,i,{low:LOW,parked:true,far:LOW}),makeYardMaterial:map=>{const m=new THREE.MeshStandardMaterial({map,color:0x8e8d87,roughness:.97});pave(m,'asphalt',LOW);snowify(m,.48);return m;}});
+  if (STATIONS) {
+    const sites = STATIONS.cell(cx, cy);
+    if (sites.length) {
+      const surface = (color, kind) => { const m = new THREE.MeshStandardMaterial({color, roughness: .95, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1}); pave(m, kind, LOW); snowify(m, .6); return m; };
+      stationLot ||= surface(0x6f6d6a, 'asphalt'); stationSlab ||= surface(0x9c988f, 'asphalt');
+      buildStations({bounds: [x0, y0, x1, y1], owns: s => { const [i, j] = STATIONS.owner(s); return i === cx && j === cy; }, sites, plans: stationPlans, ground: meshHeight, step: terrain ? terrain.grid * terrain.meshStep : 8, group, addSupport: support, disposables, colliders, low: LOW, lotMaterial: stationLot, slabMaterial: stationSlab});
+      const lights = (group.userData.stations || []).filter(s => s.site.canopy).flatMap(({site, ground}) => { const [x, y, ux, uy, a] = site.canopy.r; return (a > 8 ? [-a / 2, a / 2] : [0]).map(t => ({x: x + ux * t, y: y + uy * t, ground: ground(x + ux * t, y + uy * t) + .12, head: 4.5})); });
+      if (lights.length) group.userData.groundLightSources.push(...streetLightSources(lights));
+    }
+  }
   // Fictional front-lawn car display on the mapped Rossman Drive house site.
   // No house remodeling, no road/sidewalk changes. Only vehicles with clear,
   // gently graded wheel support and solid collision enter the owning chunk.
@@ -2597,7 +2620,7 @@ function buildChunk(id, features, d, streets) {
     const landIndex=(x,y)=>2*(Math.floor((y-y0)/4)*64+Math.floor((x-x0)/4));
     nearBlocks(x0,y0); // reuse the existing feature records, but spatially index the verge's repeated probes
     const vergeBuildingBins=spatialCells(regionPoleBlock||[],c=>c.box);
-    const sourceBlocked=(x,y)=>depotCleared(x,y)||cellItems(vergeBuildingBins,x,y).some(c=>insideSurface(x,y,c.rs))||Water.waterAt(x,y)||Water.nearDeck(x,y,7)!==null||FLIGHT?.near(x,y,7)||(x>-855&&x<-716&&y>505&&y<615)||photorealCovers(x,y);
+    const sourceBlocked=(x,y)=>siteCleared(x,y)||cellItems(vergeBuildingBins,x,y).some(c=>insideSurface(x,y,c.rs))||Water.waterAt(x,y)||Water.nearDeck(x,y,7)!==null||FLIGHT?.near(x,y,7)||(x>-855&&x<-716&&y>505&&y<615)||photorealCovers(x,y);
     vergeNatural=(x,y)=>{
       if(x<=x0||x>=x1||y<=y0||y>=y1||seen&&seen.paved(x,y)>.93||!hAt(x,y)||vergeRoad(x,y)||sourceBlocked(x,y)||cellItems(hardBins,x-x0,y-y0).some(v=>insideSurface(x-x0,y-y0,v.rings)))return false;
       const i=landIndex(x,y);if(cropTile?.raw[i]||rawLand?.[i])return false;
@@ -2669,7 +2692,7 @@ function buildChunk(id, features, d, streets) {
     registerTurf(group,[x0,y0,x1,y1],localBoxes,(x,y)=>{
       const a=x-x0,b=y-y0;
       const m=masks.find(m=>a>m.box[0]+.09&&a<m.box[2]-.09&&b>m.box[1]+.09&&b<m.box[3]-.09&&insideSurface(a,b,m.rings));
-      if(!m||seen&&seen.paved(x,y)>.93||depotCleared(x,y)||Water.waterAt(x,y)||photorealCovers(x,y)||cellItems(blockCells,a,b).some(s=>insideSurface(a,b,s.rings))||cellItems(buildCells,x,y).some(c=>insideSurface(x,y,c.rings)))return null;
+      if(!m||seen&&seen.paved(x,y)>.93||siteCleared(x,y)||Water.waterAt(x,y)||photorealCovers(x,y)||cellItems(blockCells,a,b).some(s=>insideSurface(a,b,s.rings))||cellItems(buildCells,x,y).some(c=>insideSurface(x,y,c.rings)))return null;
       // Keep every blade's root on the same mapped terrain as the grass surface.
       return meshHeight(x,y)+m.lift;
     });
@@ -2701,7 +2724,7 @@ function buildChunk(id, features, d, streets) {
     // Reuse the existing globally capped nature pool in source-confirmed
     // woodland. No extra dense lawn blades, no per-tree draw or collider.
     if(woodSources&&woodSources.some((v,i)=>i%2&&v>=178&&v!==255))registerTurf(group,[x0,y0,x1,y1],[[x0,y0,x1,y1]],(x,y)=>{
-      if(seen&&seen.paved(x,y)>.95||depotCleared(x,y)||!mappedWoodAt(x,y)||Water.waterAt(x,y)||photorealCovers(x,y)||cellItems(blockCells,x-x0,y-y0).some(s=>insideSurface(x-x0,y-y0,s.rings))||cellItems(buildCells,x,y).some(c=>insideSurface(x,y,c.rings)))return null;
+      if(seen&&seen.paved(x,y)>.95||siteCleared(x,y)||!mappedWoodAt(x,y)||Water.waterAt(x,y)||photorealCovers(x,y)||cellItems(blockCells,x-x0,y-y0).some(s=>insideSurface(x-x0,y-y0,s.rings))||cellItems(buildCells,x,y).some(c=>insideSurface(x,y,c.rings)))return null;
       // Skip existing turf polygons so park lawns/accents don't duplicate.
       if(masks.some(m=>x-x0>=m.box[0]&&x-x0<=m.box[2]&&y-y0>=m.box[1]&&y-y0<=m.box[3]&&insideSurface(x-x0,y-y0,m.rings)))return null;
       return meshHeight(x,y)+.025;
@@ -2715,6 +2738,13 @@ function buildChunk(id, features, d, streets) {
   return {group, colliders, collisionCells, surfaceCells, supportLayers, supportIndex, disposables,lampReceivers, detail: !!d.data && !d.data.coarseTerrain, coarseTerrain: !!d.data?.coarseTerrain, photo: !!d.texture, exported: exportedIds.size, scans:d.game?.scans?.length||0, reviewed:(d.reviewed||[]).filter(Boolean).length, handMatched};
 }
 
+// A hand-built facade keeps its own walls; only the solid part that holds the shop gets the room and the doorway cut out.
+function openSolids(meta) {
+  // One model can stand for several mapped buildings; the shop may be listed under any of them.
+  const site = STATIONS && [meta.id, ...(meta.also || [])].map(id => STATIONS.hosts.get(id)).find(Boolean), solids = meta.solids; if (!site) return solids;
+  const a = site.front[0], b = site.front[1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), u = (site.room[0] + site.room[1]) / 2 / L, v = site.room[2] / 2 / L, x = a[0] + (b[0] - a[0]) * u - (b[1] - a[1]) * v, y = a[1] + (b[1] - a[1]) * u + (b[0] - a[0]) * v;
+  return solids.flatMap(s => insideRing(x, y, s.ring) ? site.solid.map(ring => ({...s, ring})) : [s]);
+}
 function fillPolygon(builder, rs, h, uvOf, color) {
   const contour = rs[0].map(p => new THREE.Vector2(p[0], p[1])), holes = rs.slice(1).map(r => r.map(p => new THREE.Vector2(p[0], p[1])));
   let faces; try { faces = THREE.ShapeUtils.triangulateShape(contour, holes); } catch { return; }
@@ -3902,6 +3932,7 @@ async function start() {
   else if (!window.ROC?.web && !REVIEW && d.detail_target && detail.area !== d.detail_target.area && !localStorage.getItem('roc.skipArea.' + d.detail_target.area)) offerDetail(d.detail_target);
   const regionReady=fetch('/api/world-regions').then(r => r.ok ? r.json() : null).then(data => { if (data && window.RegionMap) {regionMap = new window.RegionMap(data);gps.map=regionMap;} else $('minimap').hidden = true; }).catch(() => { $('minimap').hidden = true; });
   const airportRequest=!REVIEW&&!sibleyTour&&!driveDemo?fetch('/airport_roc.json').then(r=>r.ok?r.json():null).catch(()=>null):null;
+  const stationsRequest=fetch('/stations.json').then(r=>r.ok?r.json():null).catch(()=>null);
   const gameplayRequest=fetch('/gameplay.json').then(r=>r.ok?r.json():null).catch(()=>null);
   const quickStart=LOW&&!HOLD&&!REVIEW;
   function primeStream(point){
@@ -3938,6 +3969,13 @@ async function start() {
   const gameplayData = await gameplayRequest;
   for (const p of Object.values(gameplayData?.spots || {})) if (Number.isFinite(p?.x) && Number.isFinite(p?.y)) PARK_CLEAR.push([p.x, p.y, 16]);
   if (gameplayData?.transit) PARK_CLEAR.push([gameplayData.transit.x, gameplayData.transit.y, 45]);
+  // Before chunks: shops and pumps replace the closed buildings on their sites.
+  const stationData = await stationsRequest;
+  if (stationData?.sites?.length) {
+    STATIONS = new StationIndex(stationData.sites, world.size);
+    for (const s of STATIONS.sites) { PARK_CLEAR.push([s.x, s.y, 7]); if (s.canopy) PARK_CLEAR.push([s.canopy.r[0], s.canopy.r[1], s.canopy.r[4] + 3]); if (s.photo) openDoorway(s.host, doorwayPlanes(s)); }
+    renderer.localClippingEnabled = true; // only the eight hand-built facades with a shop behind them use it
+  }
   await listReconstructions(); // before chunks: buildings with a RealityScan model skip their fallback
   loadReconstructions(scene, {low: LOW}).catch(e => console.warn('RealityScan models unavailable', e));
 
@@ -3954,7 +3992,7 @@ async function start() {
   // Open-world layer: optional; the walking game runs without it if its data cannot load.
   try {
     const data = gameplayData;
-    if (data && qs.get('openworld') !== '0') OW = createOpenWorld({scene, rail, camera, renderer, physics, physicsDrive:new RapierDriveAdapter(physics,preparePhysics), me, cam, keys, input, colliderHit, characterSolid, vehicleHullHit, walkGroundAt, vehicleGroundAt, groundAt, loaded, Water, hero, gps, toast, shake: a => rig.shake(a), cinematic: () => { rig.cinematic = !rig.cinematic; toast(rig.cinematic ? 'Cinematic camera' : 'Chase camera'); },
+    if (data && qs.get('openworld') !== '0') OW = createOpenWorld({stations: STATIONS, builtChunks: chunks, scene, rail, camera, renderer, physics, physicsDrive:new RapierDriveAdapter(physics,preparePhysics), me, cam, keys, input, colliderHit, characterSolid, vehicleHullHit, walkGroundAt, vehicleGroundAt, groundAt, loaded, Water, hero, gps, toast, shake: a => rig.shake(a), cinematic: () => { rig.cinematic = !rig.cinematic; toast(rig.cinematic ? 'Cinematic camera' : 'Chase camera'); },
       saveNow:writeSave, storyInterior, gregNear:()=>gregDoorNear(me.x,me.y), gregEntry:()=>gregDoorNear(me.x,me.y)&&storyInterior.enter({layout:STORY_INTERIORS.greg},{x:me.x,y:me.y,z:me.z,heading:me.heading}), wardrobeReady:()=>actorWardrobeSettled, stream: () => stream, serviceFixtures:(x,y,r)=>[...chunks.values()].flatMap(c=>c.group?.userData?.surveyObjects||[]).filter(f=>['mailbox_home','post_box','bin'].includes(f.k)&&Math.hypot(f.x-x,f.y-y)<r).sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y)).slice(0,48), sidewalkAt:(x,y)=>groundSurfaceAt(x,y,true), audioSurfaceAt:(x,y,z)=>surfaceAt(x,y,z), data, demoCar:driveDemo, low: LOW, firstPerson: () => rig.first, review:!!REVIEW, reviewFlying:()=>reviewControls?.flying, storage:reviewStorage, storyPreview, busy: () => controlsLocked()||!!impactBody||inspector.open||!!SHELL?.paused||!!FLIGHT?.active, playing:()=>!!SHELL?.playing&&!SHELL?.paused&&!controlsLocked(), failureActive:()=>failure.active, failure:(kind,reset)=>kind==='flatlined'?failure.TriggerFlatlined(reset):failure.TriggerCuffed(reset), storyTransit,storyStart:site=>{if(!site?.walk)return false;return respawnAt({x:site.walk[0],y:site.walk[1],name:site.label},['DAY ONE','Morning Shift & Commercial Freight'],()=>{storyInterior.requestWake();OW?.story?.route();writeSave();},{strict:true});}, storyTime:(day,hour)=>{if(CLOCK&&Number.isFinite(hour)){CLOCK.hour=hour;CLOCK.day=Math.max(CLOCK.day,day-1);WEATHER?.setSky(skyAt(hour));skyT=2;}}, storyWeather:winter=>{if(WEATHER&&SHELL){const settings=SHELL.settings;WEATHER.set(winter?{...settings,season:'winter',weather:'snow'}:settings);}}, anim: () => heroAnim, respawn, respawnAt, knock:physicalKnock,
       world: () => ({day: CLOCK?.day ?? 0, hour: CLOCK?.hour ?? 19, rain: WEATHER?.kind === 'rain', weather: WEATHER?.kind, season: WEATHER?.season, night: NIGHT.value, density: density(CLOCK?.hour ?? 19)})});
   } catch (e) { console.warn('Open-world layer unavailable', e); }
@@ -4301,8 +4339,11 @@ function placeCrowns() {
 // What this building is: a small button when you stand at a wall, a card with its use and tenants when you press it (or B).
 const placeUI = {near: null, open: false, at: 0};
 function placeAround() {
+  if (OW?.stations?.busy) return null; // in a shop or at a pump the line at the bottom belongs to the clerk and the pump
   let best = null; for (const c of chunks.values()) for (const b of c.colliders || []) { if (b.parked || !b.f || !b.rings?.[0]) continue; const [w, s, e, n] = b.box; if (me.x < w-9 || me.x > e+9 || me.y < s-9 || me.y > n+9) continue; const d = ringDistance(me.x, me.y, b.rings[0]); if (d < 9 && (!best || d < best.d)) best = {d, b}; }
-  if (!best) return null; const f = best.b.f, photo = photoreal(lookKey(f)), ids = photo ? new Set([photo.meta.id, ...photo.meta.also]) : new Set([lookKey(f)]), rs = [], near = new Map(); for (const c of chunks.values()) for (const b of c.colliders || []) if (b.f && b.rings?.[0] && ids.has(photo ? b.civic || lookKey(b.f) : lookKey(b.f))) rs.push(b.rings[0]);
+  if (!best) return null; const f = best.b.f, shop = STATIONS?.byId.get(f.id);
+  if (shop) return {key: shop.id, name: shop.name, use: shop.kind === 'gas' ? 'Gas station and store' : 'Convenience store', address: shop.addr || '', about: 'Walk in through the front door.', built: '', tenants: [], evidence: `${shop.evidence} The room, goods and prices are estimates.`, checked: '', basis: 'records'};
+  const photo = photoreal(lookKey(f)), ids = photo ? new Set([photo.meta.id, ...photo.meta.also]) : new Set([lookKey(f)]), rs = [], near = new Map(); for (const c of chunks.values()) for (const b of c.colliders || []) if (b.f && b.rings?.[0] && ids.has(photo ? b.civic || lookKey(b.f) : lookKey(b.f))) rs.push(b.rings[0]);
   for (const c of chunks.values()) for (const q of c.data?.features || []) if (isBusiness(q) && (rs.some(r => inside(q.points[0][0], q.points[0][1], r)) || sameAddress(f.tags, q.tags))) near.set(q.id, q);
   return {key: photo?.meta.id || lookKey(f), ...describe(f, photo ? {name: photo.meta.name, ...photo.meta.place} : null, [...near.values()])};
 }

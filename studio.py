@@ -182,6 +182,7 @@ STATIC = {"/studio_viewer.js":("studio_viewer.js","application/javascript; chars
           "/photoreal3d.js":("photoreal3d.js","application/javascript; charset=utf-8"),
           "/shrub3d.js":("shrub3d.js","application/javascript; charset=utf-8"),
           "/shrub_geometry.mjs":("shrub_geometry.mjs","application/javascript; charset=utf-8"),
+          "/station_core.mjs":("station_core.mjs","application/javascript; charset=utf-8"),"/station3d.js":("station3d.js","application/javascript; charset=utf-8"),"/station_life.js":("station_life.js","application/javascript; charset=utf-8"),"/stations.json":("cloud/stations.json","application/json; charset=utf-8"),"/stations/ceiling.webp":("cloud/stations/ceiling.webp","image/webp"),"/stations/floor.webp":("cloud/stations/floor.webp","image/webp"),"/stations/goods.webp":("cloud/stations/goods.webp","image/webp"),"/stations/pump.webp":("cloud/stations/pump.webp","image/webp"),"/stations/credits.json":("cloud/stations/credits.json","application/json; charset=utf-8"),
           "/surface.js":("surface.js","application/javascript; charset=utf-8"),
           "/shafts.js":("shafts.js","application/javascript; charset=utf-8"),
           "/weather_volume.js":("weather_volume.js","application/javascript; charset=utf-8"),

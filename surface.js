@@ -128,6 +128,15 @@ const atmosphere = `
       #endif
     #endif
   #endif
+  #ifdef ROC_PERSON
+    // People inside a walk-in shop stand under its ceiling lights, day and night.
+    if(rocRoomSize.w>0.){
+      vec2 inRoom=rocPos.xz-rocRoom.xy, across=vec2(dot(inRoom,rocRoom.zw),dot(inRoom,vec2(-rocRoom.w,rocRoom.z)));
+      float inside=step(abs(across.x),rocRoomSize.x)*step(abs(across.y),rocRoomSize.y)*step(rocRoomSize.z-.3,rocPos.y)*step(rocPos.y,rocRoomSize.z+3.);
+      float up=(vec4(normal,0.)*viewMatrix).y, face=max(0.,dot(normal,normalize(vViewPosition)));
+      outgoingLight=max(outgoingLight,diffuseColor.rgb*vec3(1.,.985,.95)*(.44+.3*up+.2*face)*inside*rocRoomSize.w);
+    }
+  #endif
   #ifdef USE_FOG
     // Integrate exp(-height/H) along the ray. Avoid a singularity at the horizon.
     float delta=(rocPos.y-cameraPosition.y)/72.;
@@ -147,6 +156,8 @@ const atmosphere = `
   #endif
 `;
 
+// The lit room nearest the player: centre and wall direction on the ground, then half width, half depth, floor height and light (0 = none).
+export const room={at:{value:new THREE.Vector4(0,0,1,0)},size:{value:new THREE.Vector4()}};
 export function coat(m,kind,low) {
   if (!m?.isMeshStandardMaterial || coated.has(m) || m.wireframe) return;
   coated.add(m);
@@ -159,6 +170,7 @@ export function coat(m,kind,low) {
     // A material cloned after coating keeps this hook and is coated again: layer once ('rocHash' already defined).
     if(!s.fragmentShader.includes('#include <roughnessmap_fragment>')||s.fragmentShader.includes('float rocHash('))return;
     Object.assign(s.uniforms,{rocSky:{value:FX.skyTop},rocWear:wear,rocRain:WET,rocFrost:SNOW,rocAir:air,rocSunDir:sunlight.dir,rocSunGlow:sunlight.glow});
+    if(kind==='person')Object.assign(s.uniforms,{rocRoom:room.at,rocRoomSize:room.size});
     const moving=kind==='clean'||kind==='person';
     const wall=kind==='masonry';
     const leaf=kind==='leaf';
@@ -170,7 +182,7 @@ export function coat(m,kind,low) {
     `);
     if(wall) s.vertexShader='attribute vec2 rocEdge; varying vec2 rocEdges;\n'+
       s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nrocEdges=rocEdge;');
-    s.fragmentShader='#define ROC_'+kind.toUpperCase()+'\n'+(skin?'#define ROC_SKIN\n':'')+(low?'#define ROC_CHEAP\n':'')+
+    s.fragmentShader='#define ROC_'+kind.toUpperCase()+'\n'+(kind==='person'?'uniform vec4 rocRoom, rocRoomSize;\n':'')+(skin?'#define ROC_SKIN\n':'')+(low?'#define ROC_CHEAP\n':'')+
       (leaf?'varying float rocTree;\n':'')+(wall?'varying vec2 rocEdges;\n':'')+common+'\n'+s.fragmentShader
       .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n'+(moving?bare:layer))
       .replace('#include <lights_fragment_begin>','#include <lights_fragment_begin>\n'+(kind==='person'?'vec3 rocSunLit=directLight.color;\n':''))

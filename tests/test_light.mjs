@@ -49,6 +49,10 @@ test('people get rim light and no street grime; only skin gets the soft shadow e
   assert.equal(new Set([cloth.key, skin.key, wall.key]).size, 3); // different shaders must not share a compiled program
 });
 
+test('only people take the light of the shop they stand in', () => {
+  const person = compiled({person: 'cloth'}), wall = compiled({});
+  assert.ok(person.uniforms.rocRoomSize && /uniform vec4 rocRoom, rocRoomSize/.test(person.fragmentShader)); assert.ok(!wall.uniforms.rocRoomSize && !/uniform vec4 rocRoom/.test(wall.fragmentShader));
+});
 // Exercise the real weather preset application, without needing a WebGL renderer.
 const {Weather,WET_SKY_TOP,WET_SKY_HORIZON} = await load('weather');
 function weatherLook(kind, time, sky = null) {

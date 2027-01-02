@@ -1,5 +1,7 @@
 # Next session: start here
 
+Gas stations and convenience stores, January 2, 2027: 285 real sites with walk-in shops, working pumps, hold-ups and photographed interiors. Read [docs/STATIONS.md](docs/STATIONS.md). Next there: check fronts, canopies and signs against street photos (Mapillary was not reachable), and the two Sunocos that could not be placed.
+
 Fairport, January 2, 2027: `cannery` (the can factory with stack, taverns and Iron Smoke silos), `cannery75` (an estimate from a drawing), `mulconry`, `greystone`, `tks`. No LiDAR covers the village, so heights come from photographs. Second batch the same day: `villageinn`, `mercantile` (62 North Main), `main80`, `congregational`, `assumption`. Next there: 52 North Main (being rebuilt; only a drawing found), 66 North Main, the fire station, 41 and 70 South Main. **Owner decision, January 2, 2027: stay on the browser game; no Unreal work for now.**
 
 St. Paul Street, January 2, 2027: `cox` (Cox and Edwards in one outline), `warner`, `stern`, `hive`, `searle`; parts for old lofts in `tools/photoreal/lofts.py` (arched rows, bracketed cornices, shop fronts, awnings). Upright river walls from Court to Andrews Street. Next on the street: MetroCenter, 114-118, 169 and 174-180 St. Paul Street, Mortimer Street garage. Then Fairport.

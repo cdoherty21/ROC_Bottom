@@ -242,6 +242,10 @@ function openMercantile(p) {
       for(let j=3;j<12;j++)p[i+j]=p[i+j%3];
   }
 }
+// A shop you can walk into: a box cut out of the facade where its door is (station3d.js gives the planes, in world space).
+const doorways = new Map();
+export function openDoorway(id, planes) { doorways.set(id, planes); }
+function cutDoorway(e, m) { if (e.cut === undefined) e.cut = doorways.get(e.meta.id) || (e.meta.also || []).map(id => doorways.get(id)).find(Boolean) || null; if (e.cut && !m.clippingPlanes) { m.clippingPlanes = e.cut; m.clipIntersection = true; m.clipShadows = true; } return m; }
 function meshes(e, part, d) {
   if(e.key==='sibley')openMercantile(d.position);
   const g = new THREE.Group(); g.name = part; let at = 0; d.bytes = 0;
@@ -250,7 +254,7 @@ function meshes(e, part, d) {
     geo.setAttribute('position', new THREE.BufferAttribute(cut(d.position, 3), 3)); geo.setAttribute('normal', new THREE.BufferAttribute(cut(d.normal, 4), 4, true)); geo.setAttribute('uv', new THREE.BufferAttribute(cut(d.uv, 2), 2)); geo.setAttribute('uv1', new THREE.BufferAttribute(cut(d.uv1, 2), 2, true));
     geo.setAttribute(name === 'glass' ? 'extra' : 'paint', new THREE.BufferAttribute(cut(d.extra, 4), 4, name !== 'glass')); geo.setIndex(indexFor(n)); geo.setDrawRange(0, n*6); geo.computeBoundingSphere();
     for (const at of Object.values(geo.attributes)) at.onUpload(function () { if (this !== geo.attributes.position) this.array = null; }); // the graphics card has it now
-    const o = new THREE.Mesh(geo, e.materials[name] ||= name === 'glass' ? glassMaterial(e.ao, e.meta.dark) : wallMaterial(name, e.ao, e.key === 'metropolitan', e.key in CROWNS ? e.key : '')); o.name = name; if(name==='flag'){geo.boundingSphere.radius+=.13;o.customDepthMaterial=flagShadowMaterial();} o.castShadow = !low && name !== 'glass' && part === 'far'; o.receiveShadow = true; o.matrixAutoUpdate = false; g.add(o);
+    const o = new THREE.Mesh(geo, e.materials[name] ||= name === 'glass' ? glassMaterial(e.ao, e.meta.dark) : wallMaterial(name, e.ao, e.key === 'metropolitan', e.key in CROWNS ? e.key : '')); cutDoorway(e, o.material); o.name = name; if(name==='flag'){geo.boundingSphere.radius+=.13;o.customDepthMaterial=flagShadowMaterial();} o.castShadow = !low && name !== 'glass' && part === 'far'; o.receiveShadow = true; o.matrixAutoUpdate = false; g.add(o);
   }
   return g;
 }

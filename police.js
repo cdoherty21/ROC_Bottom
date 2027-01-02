@@ -15,6 +15,7 @@ export const CRIMES = { // stars added (to at least `min`) and message
   reckless: {heat: .5, min: 1, text: 'Reckless driving reported'},
   hit_police_car: {heat: 1.5, min: 2, text: 'Ramming a police car'},
   assault_police: {heat: 2, min: 2, text: 'Assaulting an officer'},
+  robbery: {heat: 2, min: 2, text: 'Armed robbery reported'},
   evading: {heat: 1, min: 1, text: 'Evading police'},
 };
 export const UNITS = [0, 1, 2, 3, 4, 5]; // police cars per star level

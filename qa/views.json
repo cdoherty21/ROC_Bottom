@@ -1,6 +1,11 @@
 {
  "about": "Fixed camera views for tools/roc_shot.js. Game coordinates: x east, y north (metres from the snapshot origin); h = eye height above the ground under the camera; yaw degrees, 0 = north, 90 = west; pitch degrees, up positive. Change a view only on purpose: before/after shots must use the same numbers.",
  "views": {
+  "station-forecourt": {"note": "Kwik Fill, 1835 Mount Hope: mapped canopy, pumps, shop front", "x": -2328.66, "y": -4265.88, "h": 2.4, "yaw": 2.8, "pitch": 0, "fov": 72, "time": "day", "hour": 13, "weather": "sun", "season": "fall", "resolution": [1120, 630], "quality": "low"},
+  "station-night": {"note": "The same lit at night", "x": -2315.56, "y": -4249.62, "h": 2, "yaw": 58.2, "pitch": 0, "fov": 72, "time": "night", "hour": 22, "weather": "sun", "season": "fall", "resolution": [1120, 630], "quality": "low"},
+  "station-counter": {"note": "Inside: shelves, coolers, clerk", "x": -2349.11, "y": -4239.21, "h": 1.7, "yaw": 2.3, "pitch": 0, "fov": 72, "time": "day", "hour": 13, "weather": "sun", "season": "fall", "resolution": [1120, 630], "quality": "low"},
+  "station-downtown-door": {"note": "A shop door cut into a hand-built facade", "x": -1063.49, "y": 668.61, "h": 2.2, "yaw": -150.1, "pitch": 0, "fov": 72, "time": "day", "hour": 13, "weather": "sun", "season": "fall", "resolution": [1120, 630], "quality": "low"},
+  "station-tall-host": {"note": "Shop under a tall building", "x": -3369.5, "y": -233.73, "h": 2.2, "yaw": -151.1, "pitch": 0, "fov": 72, "time": "day", "hour": 13, "weather": "sun", "season": "fall", "resolution": [1120, 630], "quality": "low"},
   "rail-station": {"note": "Rochester station", "x": -922, "y": 1116, "h": 78, "yaw": 34, "pitch": -32, "fov": 62, "time": "day", "hour": 13, "weather": "sun", "season": "fall", "resolution": [1120, 630], "quality": "low"},
   "rail-crossing": {"note": "Fairport Main Street crossing", "walk": [[12368.539,-5916.172],[12370.245,-5872.439]], "x": 12375, "y": -5915, "h": 2.1, "yaw": 38, "pitch": 0, "fov": 62, "time": "day", "hour": 13, "weather": "sun", "season": "fall", "resolution": [1120, 630], "quality": "low"},
   "rail-platform": {"note": "Rochester station", "x": -1045, "y": 1187, "h": 2, "yaw": -70, "pitch": 0, "fov": 62, "time": "day", "hour": 13, "weather": "sun", "season": "fall", "resolution": [1120, 630], "quality": "low"},

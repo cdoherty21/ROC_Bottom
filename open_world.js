@@ -12,6 +12,7 @@ import {PlayerVehicleController,chassisSpeed,chasePitch} from '/driving_core.mjs
 import {TireFX,FootprintFX} from '/tire_fx3d.js';
 import {createSpeedometer} from '/drive_hud.mjs';
 import {HighwayTraffic} from '/highway_traffic.mjs';
+import {createStationLife} from '/station_life.js';
 import {initialFuel,normalizedFuel,initializeFuel,mappedFuelStation,fuelStop,refillAtStation,fuelCapacity} from '/vehicle_fuel.mjs';
 import {createVehicle, CLASSES, highwayHalf, footprint, vehicleGroundContact, vehicleContains} from '/vehicle_physics.js';
 import {CHARACTER,capsuleHitsPrism,vehiclePrism,hullRing,polygonHitsPrism,vehicleContactEnabled,sweepVehiclePlayer,vehicleImpactVector} from '/collision_core.mjs';
@@ -510,7 +511,7 @@ export function createOpenWorld(api) {
 
   const css = document.createElement('style');
   css.textContent = `#ow-status{position:fixed;right:14px;bottom:64px;max-width:330px;background:#111a20d9;color:#e8eef0;border:1px solid #34474f;border-radius:9px;padding:9px 12px;font:13px/1.45 system-ui;z-index:5}
-#ow-status b{color:#f2c46d}#ow-status #mission-fast-travel{display:block;width:100%;margin-top:7px;min-height:42px;border:1px solid #d8ab62;border-radius:6px;background:#59431f;color:#fff1ce;cursor:pointer;font:600 13px system-ui}#ow-status #mission-fast-travel:disabled{opacity:.6;cursor:default}#ow-status #mission-fast-travel:focus-visible{outline:2px solid white}#ow-status #mission-fast-travel small{display:block;font-weight:400}#ow-heat{height:6px;background:#333;border-radius:3px;margin-top:5px;overflow:hidden}#ow-heat i{display:block;height:100%;background:linear-gradient(90deg,#3a86ff,#ffbe0b,#fb5607)}
+#ow-status b{color:#f2c46d}#ow-status .station-act{border:1px solid #d8ab62;border-radius:6px;background:#59431f;color:#fff1ce;cursor:pointer;font:600 13px system-ui;padding:5px 9px;pointer-events:auto}#ow-status #mission-fast-travel{display:block;width:100%;margin-top:7px;min-height:42px;border:1px solid #d8ab62;border-radius:6px;background:#59431f;color:#fff1ce;cursor:pointer;font:600 13px system-ui}#ow-status #mission-fast-travel:disabled{opacity:.6;cursor:default}#ow-status #mission-fast-travel:focus-visible{outline:2px solid white}#ow-status #mission-fast-travel small{display:block;font-weight:400}#ow-heat{height:6px;background:#333;border-radius:3px;margin-top:5px;overflow:hidden}#ow-heat i{display:block;height:100%;background:linear-gradient(90deg,#3a86ff,#ffbe0b,#fb5607)}
 #ow-ringo-btn{position:fixed;right:14px;top:350px;top:min(350px,calc(100dvh - 100px));z-index:5;background:#e08a3c;color:#1b130b;border:0;border-radius:8px;padding:8px 12px;font:600 13px system-ui;cursor:pointer}
 #ow-menu,#ow-wheel,#ow-talk{position:fixed;z-index:9;color:#eef3f5;font:14px/1.5 system-ui}
 #ow-menu{right:14px;top:390px;top:clamp(42px,calc(100dvh - 354px),390px);background:#111a20f0;border:1px solid #e08a3c;border-radius:10px;padding:10px 14px;box-sizing:border-box;min-width:min(240px,calc(100vw - 28px));max-width:calc(100vw - 28px);max-height:calc(100vh - 54px);max-height:calc(100dvh - 54px);overflow-y:auto;overscroll-behavior:contain}
@@ -562,6 +563,8 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
   const el = (tag, id, html = '') => { const e = document.createElement(tag); e.id = id; e.innerHTML = html; document.body.append(e); return e; };
   const scopeOverlay = el('div','ow-scope'); scopeOverlay.hidden=true;
   const vitals = el('div', 'ow-vitals'), hurtFx = el('div', 'ow-hurt'), status = el('div', 'ow-status'), btn = el('button', 'ow-ringo-btn', 'Ringo · C'), menu = el('div', 'ow-menu'), wheel = el('div', 'ow-wheel'), talk = el('div', 'ow-talk'), cross = el('div', 'ow-cross'), shopEl = el('div', 'ow-shop');
+  // pointerdown, not click: the running total redraws this line while a finger is on it
+  status.addEventListener('pointerdown',e=>{const b=e.target.closest?.('.station-act');if(b){e.preventDefault();stationLife?.act(b.dataset.act);}});
   status.addEventListener('click',e=>{if(e.target.closest?.('#mission-fast-travel'))requestMissionTravel();});
   // Keep the five-star row mounted even at level zero; only changed states
   // touch the DOM. It is independent of health, cash, and the minimap.
@@ -773,6 +776,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     if (k === 'c' && !e.repeat && !driving) { setRingoMenu(true); e.stopImmediatePropagation(); return; }
     if(k==='j'&&!e.repeat&&storyLayer?.fighting&&!driving){if(arsenal.current!=='unarmed')arsenal.equip('unarmed');punch();e.preventDefault();e.stopImmediatePropagation();return;}
     if (k === 'q' && !e.repeat && arsenal.reload()) {if(!pistol.models.has(arsenal.current))soundCue('cloth');toast('Reloading…');}
+    if (k==='g'&&!e.repeat&&!driving&&!boarding&&!entering&&!storyLayer?.working&&stationLife&&(stationLife.inside?stationLife.rob():stationLife.pumpKey())) { e.stopImmediatePropagation(); e.preventDefault(); return; }
     if (k === 'e' && !e.repeat && interact()) { e.stopImmediatePropagation(); e.preventDefault(); }
     if (driving && ['w', 'a', 's', 'd', ' ', 'h', 'arrowup','arrowdown','arrowleft','arrowright'].includes(k)) { e.preventDefault(); keys.add(k); e.stopImmediatePropagation(); }
     if (driving && !e.repeat) {
@@ -818,6 +822,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     if(api.gregEntry?.())return true;
     if(sideLayer?.interact())return true;
     if(explorer.interact())return true;
+    const served=stationLife?.counter();if(served){if(!served.refused)openShop(served);return true;}
     if (!me.swimming && !me.action && car.placed && Math.hypot(me.x - car.x, me.y - car.y) < Math.max(3.6,carDims.len/2+1.2)) { startApproach(); return true; }
     // The selected traffic driver remains visible until the fictional occupied-entry animation completes.
     const tc = traffic.cars.filter(c => Math.hypot(me.x - c.x, me.y - c.y) < (c.service==='fire'?4.8:3.6)).sort((a, b) => Math.hypot(me.x - a.x, me.y - a.y) - Math.hypot(me.x - b.x, me.y - b.y))[0];
@@ -877,9 +882,11 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     ...DATA.collectibles.filter(c => missions.available(c.id) && (!c.hidden_by || distracted)).map(c => ({id: c.id, x: c.x, y: c.y}))];
 
   const fuelContext=()=>({speed:chassisSpeed(car),loaded,groundAt});
-  const nearbyFuel=()=>driving&&!boarding?fuelStop(car,fuelStations,fuelContext()):null;
+  // Pumps you can use (station_life.js). The old free refill stays only where a mapped station has no drawn pumps.
+  const nearbyFuel=()=>driving&&!boarding?stationLife?.carPump()||(stationLife?.covered(car.x,car.y)?null:fuelStop(car,fuelStations,fuelContext())):null;
   function refuelCar(){
     if(!driving||boarding||api.busy?.()||storyLayer.phoneOpen||gps?.opened)return false;
+    if(stationLife?.pumpKey())return true;if(stationLife?.covered(car.x,car.y))return false;
     const spot=refillAtStation(car,fuelStations,fuelContext());if(!spot)return false;
     car.fuelEmptyNotified=false;if(!car.engine){ignition=.75;carAudio.crank(true);}
     soundCue('fuel',{gain:.8});toast('Tank refilled at '+spot.name+' (in-game, free).',3500);return true;
@@ -1130,7 +1137,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
         dir.subVectors(aim,from).normalize();
       }
     }
-    commotion.push({x: me.x, y: me.y, r: 18, t: 2});
+    commotion.push({x: me.x, y: me.y, r: 18, t: 2});stationLife?.threat();
     if (w.kind === 'projectile') {
       const color = w.paint ? PAINT[(paintI++) % PAINT.length] : null;
       const m = new THREE.Mesh(w.paint ? paintGeo : snowGeo, w.paint ? paintMats[color] : snowMat); m.position.copy(from); root.add(m);
@@ -1284,6 +1291,8 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       if(api.failure?.(type==='outcold'?'flatlined':'cuffed',reset))return true;
       cancelInteraction();reset();return true;
     }});
+  const stationLife=api.stations&&!api.review?createStationLife({root,index:api.stations,store,me,police,arsenal,pedModel,soundCue,uiSound,toast,say,low:LOW,getCar:()=>car,driving:()=>driving||!!boarding,chunks:()=>api.builtChunks.values(),
+    carSize:()=>({len:carDims.len,width:carDims.width,tank:v=>fuelCapacity(v.kind)}),carGround:(x,y)=>walkGroundAt(x,y),startEngine:v=>{v.fuelEmptyNotified=false;if(!v.engine){ignition=.75;carAudio.crank(true);}}}):null;
   // Story loans reuse the same player vehicle holder/entry animation. Find a
   // real free street footprint before changing the current vehicle.
   function assignStoryVehicle(kind,token=null){
@@ -1641,7 +1650,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
   function punch() {
     if (api.failureActive?.() || punchT > 0 || driving || boarding || me.action) return;if(storyLayer?.fighting&&arsenal.current!=='unarmed'){toast('This scripted encounter is unarmed.');return;} equipMotion=0; punchT = .5; punchSide ^= 1;soundCue('cloth',{gain:.7});
     anim()?.play?.(punchSide ? 'Punch_Cross' : 'Punch_Jab', .5);
-    const reach = arsenal.weapon.reach || 1.5;
+    const reach = arsenal.weapon.reach || 1.5;if(stationLife?.inside)stationLife.threat();
     setTimeout(() => { if(api.failureActive?.())return;if(storyLayer?.attack())return;const t = inReach(me.x, me.y, me.heading, reach, .5)[0]; if (t) { strike(t, me.x, me.y, 4); api.shake?.(.15); thump.thud(.4); } }, 180);
   }
 
@@ -1689,10 +1698,11 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     }, drawMap: (g, toScreen, scale) => {
       g.font = 'bold 10px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle';
       for (const sh of SHOPS) { const [x, y] = toScreen([sh.x, sh.y]); g.fillStyle = sh.lit ? '#f2c46d' : '#8a8f94'; g.beginPath(); g.arc(x, y, 5, 0, Math.PI * 2); g.fill(); g.fillStyle = '#16232b'; g.fillText('$', x, y + .5); }
-      police.drawMap(g,toScreen,scale);storyLayer.drawMap(g,toScreen);sideLayer.drawMap(g,toScreen);explorer.drawMap(g,toScreen);
+      stationLife?.drawMap(g,toScreen,scale);police.drawMap(g,toScreen,scale);storyLayer.drawMap(g,toScreen);sideLayer.drawMap(g,toScreen);explorer.drawMap(g,toScreen);
       if(storyLayer.enabled&&storyLayer.story.stage?.type==='drive'&&!driving&&car.placed){const [x,y]=toScreen([car.x,car.y]);g.fillStyle='#78d1e4';g.fillRect(x-4,y-4,8,8);}
     },
     shops: SHOPS, pickups, openShop, closeShop, buyItem, get shopOpen() { return shopOpen; },
+    stations: stationLife,
     jobs: {get board() { return board; }, get active() { return job; }, get stats() { return jobStats; }, take: takeJob, depot: COURIER},
     get distracted() { return distracted; }, get score() { return score; }, get routeVisible() { return !!routeMesh; }, roadAt,
     // Called before the walking update; returns true when this layer moved the player (driving).
@@ -1709,7 +1719,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       if (plaquesPlaced && (shopLitT -= dt) <= 0) { shopLitT = 1; const ctx = shopCtx(); for (const sh of SHOPS) { sh.lit = shopState(sh, ctx).open; if (sh.signMat) sh.signMat.emissiveIntensity = sh.lit ? .55 : 0; } }
       if (shopOpen && (driving || Math.hypot(me.x - shopOpen.x, me.y - shopOpen.y) > 4.5)) closeShop();
       // Pickups: bob and spin; walk over one to use it (only when it helps); it comes back later.
-      pickups.update(dt); tickJob(dt);
+      pickups.update(dt); tickJob(dt); stationLife?.tick(dt);
       if (plaquesPlaced) for (const pk of pickups.list) {
         const up = pickups.available(pk); pk.mesh.visible = up && Math.hypot(pk.x - me.x, pk.y - me.y) < 120; if (!pk.mesh.visible) continue;
         pk.mesh.position.copy(V3(pk.x, pk.y, walkGroundAt(pk.x, pk.y) + .45 + Math.sin(pickups.t * 2.4 + pk.x) * .06)); pk.mesh.rotation.y = pickups.t * 1.6;
@@ -1754,7 +1764,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       if(gp&&!modalBusy&&!blockTrigger&&!driving&&arsenal.current==='unarmed'&&down&&!wheelOpen)punch();
       if(wheelOpen)return true;
       punchT = Math.max(0, punchT - dt);
-      if (!wheelOpen && input?.takePressed('walk', 'reload') && arsenal.reload()) {if(!pistol.models.has(arsenal.current))soundCue('cloth');toast('Reloading…');}
+      if (!wheelOpen && input?.takePressed('walk', 'reload') && !(!driving&&!modalBusy&&stationLife?.padKey()) && arsenal.reload()) {if(!pistol.models.has(arsenal.current))soundCue('cloth');toast('Reloading…');}
       // The approach uses the normal collision-aware walking controller.
       if (entering && !driving) {
         entering.t+=dt;
@@ -1765,7 +1775,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
         else if(entering.t>7 || me.swimming || me.action || Math.hypot(me.x-car.x,me.y-car.y)>carDims.len+5){entering=null;ow.autoMove=null;toast('Could not reach the driver’s door.');}
       } else ow.autoMove=null;
       if (!driving) return false;
-      if(!modalBusy&&input?.takePressed('drive','fastTravel')&&requestMissionTravel()&&!me.ready)return true;
+      if(!modalBusy&&input?.takePressed('drive','fastTravel')&&!(driving&&stationLife?.pumpKey())&&requestMissionTravel()&&!me.ready)return true;
       const ai = ow.autopilot?.(car, dt); // test hook: analog inputs {throttle, brake, steer, handbrake} from a script
       const thr = ai ? ai.throttle : Math.min(1, (keys.has('w') || keys.has('arrowup') ? 1 : 0) + pad('drive', 'forward'));
       const brk = ai ? ai.brake : Math.min(1, (keys.has('s') || keys.has('arrowdown') ? 1 : 0) + pad('drive', 'backward'));
@@ -2076,7 +2086,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       const explorerHud=explorer.hud();if(explorerHud)bits.push(explorerHud);
       if (obj) bits.push(`<b>${esc(obj.id === 'plate' ? DATA.missions.plate.title : DATA.missions.whitehot.title)}</b> · ${esc(obj.text)}`);
       if (ringo.mode !== 'follow' || ringo.task?.failed) bits.push(`Ringo: ${esc(ringo.status)}`);
-      if (driving) {bits.push('<kbd>E</kbd> exit vehicle');if(car.service==='fire')bits.push('<kbd>Y</kbd> / Square · spray water');const station=nearbyFuel();if(station)bits.push('<kbd>G</kbd> refill · '+esc(station.name));}
+      if (driving) {bits.push('<kbd>E</kbd> exit vehicle');if(car.service==='fire')bits.push('<kbd>Y</kbd> / Square · spray water');const station=!stationLife?.covered(car.x,car.y)&&nearbyFuel();if(station)bits.push('<kbd>G</kbd> refill · '+esc(station.name));}
       else if (api.gregNear?.()) bits.push('<kbd>E</kbd> Greg’s Plow Palace workshop');
       else if (nearCar) bits.push('<kbd>E</kbd> drive');
       else if (!storyLayer.enabled && wh === 'available' && Math.hypot(me.x - S.stand.x, me.y - S.stand.y) < 6) bits.push('<kbd>E</kbd> talk to the white-hot stand');
@@ -2086,6 +2096,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
         if(worker||service){const role=worker?.serviceRole||service.service;bits.push(role==='fire'?'<kbd>E</kbd> enter fire truck':'<kbd>E</kbd> talk · '+esc(CITY_SERVICE[role].label));}
       }
       if (!driving&&!nearCar&&!shopOpen) { const sh = shopAt(SHOPS, me.x, me.y, 3.5); if (sh) bits.push(`<kbd>E</kbd> ${esc(sh.label)}${sh.lit ? '' : ' (closed)'}`); }
+      if(stationLife&&!shopOpen&&!boarding)for(const q of stationLife.prompts())bits.push(q.act?`<button type="button" class="station-act" data-act="${q.act}"><kbd>${input?.pad?.connected?esc(globalThis.ROCControls?.label?.(driving?input.settings?.bindings?.drive?.fastTravel:input.settings?.bindings?.walk?.reload)||'G'):'G'}</kbd> ${esc(q.text)}</button>`:(q.key?`<kbd>${q.key}</kbd> `:'')+esc(q.text));
       if (job) bits.push(`<b>Delivery</b> · ${esc(job.offer.to.address)} · ${jobClock(job.remaining)}${job.remaining < 0 ? ' late' : ''} · $${job.value}`);
       if (w.mag) bits.push(`${esc(w.label)} ${arsenal.reloading ? 'reloading…' : arsenal.ammo[w.id] + '/' + w.mag}`);
       const html = bits.join(' · ') + (heat != null ? `<div id="ow-heat"><i style="width:${heat.toFixed(0)}%"></i></div>` : '');

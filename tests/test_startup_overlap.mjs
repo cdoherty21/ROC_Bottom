@@ -29,7 +29,7 @@ for(const fixture of [
     loadPhotographicMaterials:()=>assets.promise,loadUrbanLighting:()=>assets.promise,loadPhotoLooks:()=>assets.promise,loadSibley:()=>assets.promise,loadLibertyPhotos:()=>assets.promise,loadProps:()=>assets.promise,loadSurveyArt:()=>{artCalls++;return optionalArt.promise;},
     MASSING:{},stream:null,QUALITY:{radius:1,max_chunks:9,ram_mb:96},
     ChunkStream:class{constructor(){events.push('stream')}tick(...p){events.push(['tiles',...p]);}},
-    PARK_CLEAR:[],listReconstructions:async()=>{events.push('asset-barrier')},loadReconstructions:async()=>{},
+    PARK_CLEAR:[],STATIONS:null,listReconstructions:async()=>{events.push('asset-barrier')},loadReconstructions:async()=>{},
     rail:{warnings:[]},
     camera:{},physics:{},RapierDriveAdapter:class{},preparePhysics(){},cam:{},input:{},colliderHit(){},characterSolid(){},vehicleHullHit(){},walkGroundAt(){},vehicleGroundAt(){},groundAt(){},loaded(){},Water:{},hero:{},rig:{},reviewStorage:null,inspector:{},failure:{},heroAnim:{},impactBody:null,physicalKnock(){},respawnAt(){},storyTransit(){},NIGHT:{value:0},density(){},
     writeSave(){return true;},actorWardrobeSettled:false,createOpenWorld:api=>{assert.equal(api.rail,c.rail,'traffic receives rail crossing warnings');assert.equal(api.storyInterior,c.storyInterior,'interior runtime supplied without startup blocking');assert.equal(api.knock,c.physicalKnock,'actual impact handler supplied at startup');assert.equal(api.storyTransit,c.storyTransit,'story transit callback supplied without blocking startup');events.push('world');return {story:{enable:v=>events.push(['mode',v])}};},

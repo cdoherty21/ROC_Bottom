@@ -34,13 +34,14 @@ export function createPolice(o) {
   const sightRange = (base, P) => base * (1 - NIGHT.value * .35) * (P.crouch && !P.driving ? .6 : 1);
 
   // ---- crimes
-  function crime(kind, x, y) {
+  // extra: witnesses who are not out on the street, such as the clerk in a shop.
+  function crime(kind, x, y, extra = []) {
     const at = {x, y};
     const witnesses = o.traffic.peds.filter(p => p.state !== 'down' && dist(p, at) < 45).map(p => ({id: p.id, x: p.x, y: p.y, sees: sees(p, at, 45), p}));
     for (const w of witnesses) if (w.sees) w.p.wary = 90; // they remember the player for a while
     const police = [...cars.filter(c => !c.gone).map(c => ({id: c.id, x: c.v.x, y: c.v.y})), ...foot.filter(f => f.state !== 'down').map(f => ({id: f.id, x: f.x, y: f.y}))]
       .filter(p => dist(p, at) < 60).map(p => ({...p, sees: sees(p, at, 60)}));
-    return wanted.crime(kind, x, y, {witnesses, police});
+    return wanted.crime(kind, x, y, {witnesses: [...witnesses, ...extra], police});
   }
   // The player hurt something: a pedestrian knocked down cannot phone it in.
   function silenced(id) { wanted.cancel(id); }

@@ -1,0 +1,82 @@
+{
+ "note": "Photographs cropped, straightened, colour balanced and retouched for the game. Original pictures: Open Images dataset / Flickr.",
+ "photos": {
+  "2fb96a23a8239ab0": {
+   "split": "train",
+   "author": "petter palander",
+   "title": "Får det lov att vara lite chips? #nofilter",
+   "page": "https://www.flickr.com/photos/palander/5419032952",
+   "licence": "https://creativecommons.org/licenses/by/2.0/"
+  },
+  "3cf219c45c1c7f56": {
+   "split": "train",
+   "author": "Kate Paulson",
+   "title": "Candy",
+   "page": "https://www.flickr.com/photos/katepaulson/5487344949",
+   "licence": "https://creativecommons.org/licenses/by/2.0/"
+  },
+  "37ce9a6cc1c5068f": {
+   "split": "train",
+   "author": "I See Modern Britain",
+   "title": "Choco binge",
+   "page": "https://www.flickr.com/photos/27128437@N07/2680804264",
+   "licence": "https://creativecommons.org/licenses/by/2.0/"
+  },
+  "0ad1ff2509157d07": {
+   "split": "train",
+   "author": "yisris",
+   "title": "Tesco, Earl's Court",
+   "page": "https://www.flickr.com/photos/yisris/2405706522",
+   "licence": "https://creativecommons.org/licenses/by/2.0/"
+  },
+  "42b640231de88906": {
+   "split": "train",
+   "author": "SF CANstruction",
+   "title": "IMG_1816",
+   "page": "https://www.flickr.com/photos/64944627@N02/5913993920",
+   "licence": "https://creativecommons.org/licenses/by/2.0/"
+  },
+  "01a011d1c5ce42d8": {
+   "split": "train",
+   "author": "Abdulla Al Muhairi",
+   "title": "أرفف وألوان",
+   "page": "https://www.flickr.com/photos/serdal/14356133831",
+   "licence": "https://creativecommons.org/licenses/by/2.0/"
+  },
+  "5a35ae8804f9177a": {
+   "split": "train",
+   "author": "ayako",
+   "title": "various drinks in vending machine",
+   "page": "https://www.flickr.com/photos/ayk/147303068",
+   "licence": "https://creativecommons.org/licenses/by/2.0/"
+  },
+  "33bca05f765b4a36": {
+   "split": "train",
+   "author": "yisris",
+   "title": "Tesco, Earl's Court",
+   "page": "https://www.flickr.com/photos/yisris/2405706428",
+   "licence": "https://creativecommons.org/licenses/by/2.0/"
+  },
+  "e47e8bae1048a3bf": {
+   "split": "test",
+   "author": "Donald West",
+   "title": "Wawa - Gasoline (Petrol) Station about 2 km from my house.",
+   "page": "https://www.flickr.com/photos/donwest48/7352335472",
+   "licence": "https://creativecommons.org/licenses/by/2.0/"
+  },
+  "064e5cfaa911ab53": {
+   "split": "train",
+   "author": "Mike Mozart",
+   "title": "Aldi Food Market Grocery Store",
+   "page": "https://www.flickr.com/photos/jeepersmedia/16067687197",
+   "licence": "https://creativecommons.org/licenses/by/2.0/"
+  },
+  "54a79d702b21b583": {
+   "split": "train",
+   "author": "Nicholas Eckhart",
+   "title": "Dollar Tree relocation (old store) in Sheffield, Ohio",
+   "page": "https://www.flickr.com/photos/fanofretail/8384728787",
+   "licence": "https://creativecommons.org/licenses/by/2.0/"
+  }
+ }
+}
