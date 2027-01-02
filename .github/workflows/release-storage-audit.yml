@@ -16,12 +16,43 @@ jobs:
         with:
           ref: 9481ac8f8875434d1da79f1b9ffbe4b931511de4
           path: work/live
+      - uses: actions/setup-node@v4
+        with: {node-version: '22'}
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
       - run: python qa/audit_release_storage.py work/live
+      - name: Stage real game and transport-compress publication copy
+        run: |
+          python -m pip install playwright pillow
+          node tests/test_release_prop_pack.mjs
+          python qa/stage_published_runtime.py
+          # Stage helper uses symlinks, so detach only the props directory and API.
+          python - <<'PY'
+          from pathlib import Path
+          import shutil
+          site=Path('work/main-fixture'); m=site/'map'
+          if m.is_symlink():
+           src=m.resolve();m.unlink();m.mkdir()
+           for p in src.iterdir():(m/p.name).symlink_to(p,target_is_directory=p.is_dir())
+          props=m/'props'
+          if props.is_symlink():
+           src=props.resolve();props.unlink();shutil.copytree(src,props)
+          api=site/'static_api.js'
+          if api.is_symlink():api.unlink()
+          shutil.copyfile('cloud/static_api.js',api)
+          PY
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';import {packReleaseProps} from './tools/release_prop_pack.mjs';
+          const r=packReleaseProps('work/main-fixture');if(r.files<1||r.saved<1000000)throw Error('No meaningful lossless savings');
+          fs.writeFileSync('qa-prop-pack.json',JSON.stringify(r,null,2));console.log('Transport exact byte savings',r.files,r.before,r.after,r.manifestBytes,r.saved);
+          JS
+      - run: python -u qa/check_release_prop_pack_browser.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: actual-release-inventory
-          path: qa-storage-inventory.json
+          path: |
+            qa-storage-inventory.json
+            qa-prop-pack.json
+            qa-storage
           retention-days: 1
