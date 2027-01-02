@@ -36,6 +36,10 @@ PAIR="""async({site,yaw,version,season})=>{
    for(let x=-10;x<=10;x+=5)for(let y=-10;y<=10;y+=5)samples.push(R.walkGround(site.x+x,site.y+y));
    return {png,stats:T.treeCullingStats(),draws:R.renderer.info.render.calls,tri:R.renderer.info.render.triangles,colliders,samples,tiles:[...R.stream().target].sort(),camera:C.position.toArray()};
  };
+ // The game loop may have last selected LODs at the player's camera.
+ // Force the usual distance-based refresh at this exact fixed camera before
+ // capturing the original full batches; the second capture keeps that LOD.
+ T.setFarTreeCullingEnabled(false,true);
  const before=snap(false),after=snap(true);return {before,after,quality:R.quality};
 }"""
 with sync_playwright() as p:
@@ -51,7 +55,11 @@ with sync_playwright() as p:
   for site in SITES:
    page.evaluate("s=>roc3d.respawnAt({x:s.x,y:s.y,name:s.key},[])",site)
    tile=f'256:{math.floor(site["x"]/256)}:{math.floor(site["y"]/256)}'
-   page.wait_for_function("id=>roc3d.me.ready&&!roc3d.travel()&&roc3d.chunks.get(id)?.group&&roc3d.stream().target.size===roc3d.QUALITY.max_chunks&&[...roc3d.stream().target].every(t=>roc3d.chunks.get(t)?.group)&&roc3d.scene.children.some(g=>g.name==='near trees')",arg=tile,timeout=420000)
+   try:
+    page.wait_for_function("id=>{const R=roc3d,S=R.stream();return R.me.ready&&!R.travel()&&R.chunks.get(id)?.group&&S.target.size>=Math.min(9,R.QUALITY.max_chunks)&&[...S.target].every(t=>S.cache.has(t)&&R.chunks.get(t)?.group)&&S.pending.size===0&&R.scene.children.some(g=>g.name==='near trees')}",arg=tile,timeout=420000)
+   except Exception:
+    print('stream stalled',site['key'],page.evaluate("()=>{const R=roc3d,S=R.stream();return {target:[...S.target],cache:[...S.cache.keys()],built:[...R.chunks.entries()].filter(([id,v])=>v.group).map(([id])=>id),pending:[...S.pending],failed:[...S.failed.keys()],error:S.lastError,cap:R.QUALITY.max_chunks,bytes:S.bytes}}"),flush=True)
+    raise
    page.wait_for_timeout(1600)
    for i,(yaw,season) in enumerate([(v,'summer') for v in site['yaws']]+[(0,'winter')]):
     key=f'{site["key"]}-{yaw}-{season}-{i}'

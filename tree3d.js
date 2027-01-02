@@ -252,7 +252,12 @@ let pool = null, lastAt = V3(1e9, 0, 0), lastTime = -Infinity, lastWinter = null
 let selected = [], farViewCull=true, farWasCulled=false;
 // Diagnostics used by the matched-camera regression; disabling this does not
 // disable the older near-tree or native Three mesh-frustum culling.
-export function setFarTreeCullingEnabled(enabled){farViewCull=!!enabled;}
+export function setFarTreeCullingEnabled(enabled,refresh=false){
+ farViewCull=!!enabled;
+ // Review harness may force the normal LOD update before a matched pair.
+ // Production never passes refresh; its distance/cadence is unchanged.
+ if(refresh){lastTime=-Infinity;lastAt.set(1e9,0,0);}
+}
 export function treeCullingStats(){
  let resident=0,farSelected=0,farDrawn=0,buckets=0,culledBuckets=0,nearDrawn=0;
  for(const r of planted)if(r.group.parent)for(const B of r.buckets){
