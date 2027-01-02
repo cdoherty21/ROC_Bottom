@@ -44,7 +44,7 @@ import {SharedWorld} from '/shared3d.js';
 import * as Water from '/water3d.js';
 import {createOpenWorld} from '/open_world.js';
 import {parkingMarkings} from '/parking_layout.mjs';
-import {conformTerrainTriangle, terrainMeshHeight,seamCellTriangles,terrainNeedsSeamConform, barrierRing, spatialCells, cellItems} from '/road_grade_core.mjs';
+import {conformTerrainTriangle, terrainMeshHeight,seamCellTriangles,terrainNeedsSeamConform,prepareAdaptiveTerrain, barrierRing, spatialCells, cellItems} from '/road_grade_core.mjs';
 import {CHARACTER,COLLISION_GROUPS,capsuleHitsPrism,pointHitsPrism,polygonHitsPrism,ringBounds,hullRing,fixturePrism,sweepMove,breakawayKey,lightTreeBreakaway} from '/collision_core.mjs';
 import {createShell, worldFrameMode, createActorStartupGate} from '/game_shell.js';
 import {previewMissionFromQuery,normalStoryURL} from '/story_menu.mjs';
@@ -1058,6 +1058,7 @@ function groundAt(x, y) {
   // Coarse terrain uses the original native samples on the drawn triangles.
   // Buildings, vegetation, camera and collision must agree with that surface.
   if(t.coarse)return terrainMeshHeight(t,x,y,t.meshStep);
+  if(t.adaptiveCells?.size&&terrainNeedsSeamConform(t,[[x,y],[x,y],[x,y]]))return terrainMeshHeight(t,x,y,t.meshStep);
   if(t.walls&&wallGround(t.walls,x,y)!==null)return terrainMeshHeight(t,x,y,t.meshStep);
   const fx = Math.min(t.n - 1.001, Math.max(0, (x - t.x0) / t.grid)), fy = Math.min(t.n - 1.001, Math.max(0, (y - t.y0) / t.grid));
   const i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j, n = t.n, H = t.h;
@@ -1259,6 +1260,8 @@ function buildChunk(id, features, d, streets) {
   // The airfield has its own surveyed grid: runways and ramps are drawn on it (airport3d.js).
   const field = FLIGHT?.airport?.cell(cx, cy) ? FLIGHT.airport : null;
   if (field && terrain) field.terrain(terrain);
+  // Do not alter the airport's surveyed grid or any original source elevations.
+  if(terrain&&!field)group.userData.adaptiveTerrainCells=prepareAdaptiveTerrain(terrain);
   if (terrain) terrains.set(id, terrain);
   buildRailTile(x0,y0,add);
   const photo = d.texture ? new THREE.MeshStandardMaterial({map: d.texture, roughness: 0.92}) : null;
@@ -1332,7 +1335,7 @@ function buildChunk(id, features, d, streets) {
     const step = terrain.meshStep, n = Math.floor((terrain.n - 1) / step) + 1, g = terrain.grid * step, H = terrain.h, N = terrain.n;
     const pos = new Float32Array(n * n * 3), uv = new Float32Array(n * n * 2), idx = [], extra=[],extraUV=[];
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = j * n + i, x = x0 + i * g, y = y0 + j * g; pos.set(V(x, y, H[j * step * N + i * step]), k * 3); uv.set(uvOf(x, y), k * 2); }
-    const fineVertices=terrain.fineEdges?new Map():null;
+    const fineVertices=terrain.fineEdges||terrain.adaptiveCells?.size?new Map():null;
     for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) {
       const seam=fineVertices&&seamCellTriangles(terrain,i,j);
       if(!seam){const a=j*n+i;idx.push(a,a+1,a+n+1,a,a+n+1,a+n);continue;}
@@ -1361,6 +1364,16 @@ function buildChunk(id, features, d, streets) {
   const up = [0,1,0];
   const meshHeight = (x,y) => terrain ? terrainMeshHeight(terrain,x,y,terrain.meshStep) : fallbackGround;
   const barrierSolids=[];
+  // Build-time normals from the same terrain/support sampler as the surface.
+  // Flat paving keeps its old cheap normal; grade-break overlays shade smoothly.
+  const slopeNormalCache=new Map();
+  function slopeNormal(pt){
+    const [x,y]=pt,key=x.toFixed(3)+':'+y.toFixed(3),old=slopeNormalCache.get(key);if(old)return old;
+    if(terrain?.walls&&wallAt(terrain.walls,x,y,1.2))return up;
+    const l=Math.max(x0,x-.7),r=Math.min(x1,x+.7),b=Math.max(y0,y-.7),t=Math.min(y1,y+.7);
+    const dx=(meshHeight(r,y)-meshHeight(l,y))/Math.max(.1,r-l),dy=(meshHeight(x,t)-meshHeight(x,b))/Math.max(.1,t-b),L=Math.hypot(dx,1,dy)||1;
+    const n=[-dx/L,1/L,dy/L];if(slopeNormalCache.size<8192)slopeNormalCache.set(key,n);return n;
+  }
   // Batch edge attenuation separately from the opaque curb. World coordinates
   // stay fixed through camera movement. Only place detail on a known support.
   const contacts=new Builder(), joints=new Builder();
@@ -1521,14 +1534,18 @@ function buildChunk(id, features, d, streets) {
         if(terrain&&(['road','sidewalk','parking','white','yellow','bike','crosswalk'].includes(surface.kind)||surface.marketSurface)){
           const heights=[a,b,c].map(pt=>meshHeight(...pt)),grid=terrain.grid*terrain.meshStep;
           if(Math.max(...heights)-Math.min(...heights)>.32||terrainNeedsSeamConform(terrain,[a,b,c]))pieces=conformTerrainTriangle([a,b,c],x0,y0,grid,terrain);
-        }else if(terrain&&surface.kind==='grass'&&(turfNeedsConform([a,b,c],meshHeight,surface.lift??lift.grass)||terrainNeedsSeamConform(terrain,[a,b,c]))){
+        }else if(terrain&&['grass','plaza'].includes(surface.kind)&&(turfNeedsConform([a,b,c],meshHeight,surface.lift??lift.grass)||terrainNeedsSeamConform(terrain,[a,b,c]))){
           // Existing turf overlays cut through the LiDAR diagonal on the
           // gorge bank, exposing dark facets. Split only risky grass triangles.
           pieces=conformTerrainTriangle([a,b,c],x0,y0,terrain.grid*terrain.meshStep,terrain);
         }
         const builder=surface.marketSurface==='brick'?marketBrick:surface.marketSurface==='stone'?marketStone:builders[surface.kind];
         if(terrain?.walls)pieces=pieces.flatMap(tri=>wallSplit(terrain.walls,tri));
-        for(const [p,q,r] of pieces)builder?.tri(xyz(p),xyz(q),xyz(r),up,uv(p),uv(q),uv(r));
+        const graded=terrain&&(pieces.length>1||Math.max(meshHeight(...a),meshHeight(...b),meshHeight(...c))-Math.min(meshHeight(...a),meshHeight(...b),meshHeight(...c))>.12);
+        for(const [p,q,r] of pieces){
+          if(graded)builder?.triN(xyz(p),xyz(q),xyz(r),slopeNormal(p),slopeNormal(q),slopeNormal(r),uv(p),uv(q),uv(r));
+          else builder?.tri(xyz(p),xyz(q),xyz(r),up,uv(p),uv(q),uv(r));
+        }
       };
       // The older lane paint on expressways is replaced by highway_visuals3d.js (real lane widths, yellow on the left).
       for(const tri of triangles) draw(...tri.map(i=>pts[i]));
