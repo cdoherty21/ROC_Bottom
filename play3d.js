@@ -3231,7 +3231,7 @@ function update(dt) {
   const syncSteps=heroAnim?.rig?.stockGait&&me.grounded&&!me.swimming&&!me.action&&!me.crouchOn&&!OW?.aiming&&!heroAnim.shot&&hero.root.visible;
   const stepGain=me.gait==='sprint'?1:me.gait==='crouch'?.25:me.gait==='walk'?.5:.75;
   for (const e of events) {
-    if (e === 'footstep') {if(!syncSteps)steps.play(surfaceAt(me.x,me.y),stepGain);}
+    if (e === 'footstep') {if(!syncSteps){steps.play(surfaceAt(me.x,me.y),stepGain);if(me.grounded&&!me.swimming&&!me.action&&!riding)OW?.footprint?.(me.x,me.y,me.z,me.heading);}}
     else if (e === 'land' || e === 'step') { if (e === 'land' && (me.lastFall ?? 0) < -4) { steps.land(surfaceAt(me.x,me.y),.48); rig.shake(.12); } }
     else if (e === 'hardland') { steps.land(surfaceAt(me.x,me.y),.85);rig.shake(.4); input?.rumble('walk', .6, .3, 180); }
     else if (e === 'knockdown') { rig.shake(.7); steps.thud(); input?.rumble('walk', 1, .5, 300); OW?.hurt?.(Math.min(40, -(me.lastFall ?? -12) * 2.2), 'fall'); }
@@ -3267,7 +3267,7 @@ function update(dt) {
   heroAnim.update(dt, {speed: me.speed, travelled:moved, grounded: me.grounded, vz: me.vz, swimming: me.swimming, heading: me.heading,
     blocked: false, aiming: !!OW?.aiming && (OW.pistolStance ?? 'aim') === 'aim', crouch: me.gait === 'crouch' || (me.crouchOn && me.speed < .2), action: me.action?.kind, actionT: me.action ? me.action.t / me.action.dur : 0,
     turnRate: me.turnRate, look: lookTarget, events,equipProgress:OW?.equipProgress});
-  if(syncSteps&&heroAnim.footfall&&moved>.003&&!events.some(e=>e==='land'||e==='hardland'))steps.play(surfaceAt(me.x,me.y),stepGain);
+  if(syncSteps&&heroAnim.footfall&&moved>.003&&!events.some(e=>e==='land'||e==='hardland')){steps.play(surfaceAt(me.x,me.y),stepGain);if(!riding)OW?.footprint?.(me.x,me.y,me.z,me.heading);}
   // Rendered height eases over steps (the physics snaps; the body should not).
   me.drawZ = me.swimming || !me.grounded || me.drawZ == null || Math.abs(me.drawZ - me.z) > .6 ? me.z : Math.max(me.z, me.drawZ + (me.z - me.drawZ) * Math.min(1, dt * 14));
   hero.root.position.set(me.x, me.swimming ? water.level - .25 : me.drawZ, -me.y);

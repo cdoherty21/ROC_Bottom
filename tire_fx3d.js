@@ -1,5 +1,5 @@
 import * as THREE from '/vendor/three.module.min.js';
-import {tireEffect,tireSurface} from '/tire_fx_core.mjs';
+import {tireEffect,tireSurface,footprintQuad,footprintOpacity} from '/tire_fx_core.mjs';
 
 // Two bounded draw calls, no additional downloads; mesh and point buffers
 // are reused for the lifetime of the world, including quality=low.
@@ -95,3 +95,49 @@ export class TireFX {
  }
  stats(){return {marks:this.marks.length,puffs:this.puffs.length,emitted:this.emitted,puffed:this.puffed,markLimit:this.markLimit,puffLimit:this.puffLimit,draws:Number(this.mesh.visible)+Number(this.smoke.visible)};}
 }
+
+ // One packed translucent decal draw, memory bounded and silently expires.
+ // Analytic tread mask is generated once, with no external asset or fetch.
+ export class FootprintFX {
+  constructor(parent,{low=false,ground,loaded,surface,blocked,viewer}){
+   Object.assign(this,{ground,loaded,surface,blocked,viewer});
+   this.limit=low?96:240;this.marks=[];this.time=0;this.emitted=0;this.side=1;this.last=null;
+   const g=new THREE.BufferGeometry();this.buffers={};
+   for(const [k,n] of Object.entries({position:3,color:4,uv:2})){
+    const a=new Float32Array(this.limit*6*n);this.buffers[k]=a;g.setAttribute(k,new THREE.BufferAttribute(a,n).setUsage(THREE.DynamicDrawUsage));
+   }
+   g.setDrawRange(0,0);
+   const canvas=document.createElement('canvas');canvas.width=32;canvas.height=64;const ctx=canvas.getContext('2d'),img=ctx.createImageData(32,64);
+   for(let j=0;j<64;j++)for(let i=0;i<32;i++){
+    const x=(i+.5)/16-1,y=(j+.5)/64,heel=y<.31,fore=y>.43,w=heel?.72:fore?.92:.45;
+    const edge=Math.max(0,Math.min(1,(w-Math.abs(x))*7,Math.min(y,1-y)*15));
+    const shape=(heel||fore)?edge:edge*.22;
+    const tread=(Math.floor(j/4)+Math.floor(i/5))%2?.72:1;
+    const k=(j*32+i)*4;img.data[k]=img.data[k+1]=img.data[k+2]=255;img.data[k+3]=Math.round(255*shape*tread);
+   }
+   ctx.putImageData(img,0,0);const tex=new THREE.CanvasTexture(canvas);
+   this.mesh=new THREE.Mesh(g,new THREE.MeshBasicMaterial({map:tex,vertexColors:true,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-3,side:THREE.DoubleSide}));
+   this.mesh.name='temporary boot tracks';this.mesh.renderOrder=2;this.mesh.frustumCulled=false;this.mesh.visible=false;parent.add(this.mesh);
+  }
+  emit(x,y,z,heading){
+   if(this.last&&Math.hypot(this.last.x-x,this.last.y-y)<.20)return false;
+   this.last={x,y};this.side=-this.side;
+   const quad=footprintQuad({x,y,z,heading,side:this.side},this.ground,this.loaded,this.surface,this.blocked);
+   if(!quad)return false;this.marks.push({...quad,born:this.time});
+   if(this.marks.length>this.limit)this.marks.shift();
+   this.emitted++;return true;
+  }
+  update(dt){
+   this.time+=Math.max(0,Math.min(.25,dt||0));const v=this.viewer(),m=this.mesh;
+   this.marks=this.marks.filter(o=>footprintOpacity(o,this.time)>0&&this.loaded(o.x,o.y)&&Math.hypot(o.x-v.x,o.y-v.y)<55);
+   let j=0;for(const o of this.marks){const alpha=footprintOpacity(o,this.time);
+    for(const k of [0,1,2,2,1,3]){
+     this.buffers.position.set(o.verts[k],j*3);this.buffers.color.set([...o.tint,alpha],j*4);
+     this.buffers.uv.set([o.side<0?1-k%2:k%2,k<2?0:1],j*2);j++;
+    }
+   }
+   m.visible=j>0;m.geometry.setDrawRange(0,j);
+   if(j)for(const a of Object.values(m.geometry.attributes))a.needsUpdate=true;
+  }
+  stats(){return {marks:this.marks.length,emitted:this.emitted,limit:this.limit,draws:Number(this.mesh.visible)};}
+ }
