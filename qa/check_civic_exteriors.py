@@ -45,18 +45,18 @@ server=http.server.ThreadingHTTPServer(('127.0.0.1',0),partial(H,directory=str(r
 errors=[]
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=shutil.which('google-chrome') or shutil.which('chromium'),headless=True,args=['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'])
- p=b.new_page(viewport={'width':900,'height':560});p.on('pageerror',lambda e:errors.append(str(e)))
+ p=b.new_page(viewport={'width':900,'height':560});p.on('pageerror',lambda e:errors.append(getattr(e,'stack',str(e))))
  try:
   p.goto(f'http://127.0.0.1:{server.server_port}/?quality=low&hold=1&fresh=1',wait_until='domcontentloaded',timeout=120000)
   p.wait_for_selector('#gs-start:not(.gs-hide)',timeout=240000);p.locator('#gs-free-roam').click()
-  p.wait_for_function('roc3d?.me?.ready&&roc3d.ow()&&!roc3d.shell()?.opaqueMenu',timeout=300000)
+  p.wait_for_function('window.roc3d?.me?.ready&&window.roc3d.ow()&&!window.roc3d.shell()?.opaqueMenu',timeout=300000)
   data=p.evaluate("""async v=>{const [T,C,S]=await Promise.all([import('./vendor/three.module.min.js?v='+v),import('./city_places.js?v='+v),import('./signs3d.js?v='+v)]);
   const ring=x=>[[x,0],[x+8,0],[x+8,6],[x,6],[x,0]],features=['fire_station','police'].map((amenity,i)=>({id:'qa-'+i,kind:'building',points:ring(i*10),tags:{amenity}})),hosts=features.map(f=>({id:f.id,ring:f.points,top:6,tags:f.tags}));
   const plaques=C.civicExteriorBoards(features,hosts,[-1,-1,30,30],()=>0);
   const scene=new T.Scene();scene.background=new T.Color(0xb2bfd0);scene.add(new T.HemisphereLight(0xffffff,0x837a6f,2.4));const sun=new T.DirectionalLight(0xfff2df,3.0);sun.position.set(4,8,6);scene.add(sun);
   for(let i=0;i<2;i++){const block=new T.Mesh(new T.BoxGeometry(8,6,6),new T.MeshStandardMaterial({color:i?0xa29887:0x8c5442,roughness:.85}));block.position.set(4+i*10,3,-3);scene.add(block);const plan=C.civicFacadePanels(i?'POLICE DEPARTMENT':'FIRE STATION',8,6);for(const d of plan){const detail=new T.Mesh(new T.BoxGeometry(d.w,d.h,d.depth),new T.MeshStandardMaterial({color:d.color,roughness:.82}));detail.position.set(i*10+d.t,d.z,d.depth/2);scene.add(detail);}}
   const sign=S.signMesh(plaques,{low:true});scene.add(sign.root);const camera=new T.PerspectiveCamera(42,900/560,.1,100);camera.position.set(9,4,20);camera.lookAt(9,3,-3);
-  const renderer=roc3d.renderer;renderer.setPixelRatio(1);renderer.setSize(900,560,false);renderer.render(scene,camera);const png=renderer.domElement.toDataURL('image/png').split(',')[1];const result={labels:plaques.map(s=>s.text),triangles:renderer.info.render.triangles,png};sign.dispose();return result;}""",v)
+  const renderer=window.roc3d.renderer;renderer.setPixelRatio(1);renderer.setSize(900,560,false);renderer.render(scene,camera);const png=renderer.domElement.toDataURL('image/png').split(',')[1];const result={labels:plaques.map(s=>s.text),triangles:renderer.info.render.triangles,png};sign.dispose();return result;}""",v)
   (out/'fixture.png').write_bytes(base64.b64decode(data.pop('png')));assert data['labels']==['FIRE STATION','POLICE DEPARTMENT'] and data['triangles']>0 and not errors
   (out/'report.json').write_text(json.dumps({'aggregateMappedFeatures':counts,'fixture':data,'errors':errors},indent=2))
   # Capture the real streamed map geometry in the ordinary outdoor renderer.
@@ -68,14 +68,16 @@ with sync_playwright() as pw:
    x=sum(a[0] for a in pts)/len(pts);y=sum(a[1] for a in pts)/len(pts)
    try:
     p.goto(f'http://127.0.0.1:{server.server_port}/?quality=low&hold=1&fresh=1&review={x:.5f},{y:.5f}',wait_until='domcontentloaded',timeout=120000)
-    p.wait_for_function("roc3d?.me?.ready&&roc3d.chunks&&[...roc3d.chunks.values()].some(c=>c.group?.userData?.civicFacadePanelCount>0)",timeout=90000)
-    snap=p.evaluate("""({x,y})=>{const R=roc3d,C=R.camera,z=R.groundAt(x,y);const views=[];
+    p.wait_for_function("window.roc3d?.me?.ready&&window.roc3d.chunks&&[...window.roc3d.chunks.values()].some(c=>c.group?.userData?.civicFacadePanelCount>0)",timeout=90000)
+    snap=p.evaluate("""({x,y})=>{const R=window.roc3d,C=R.camera,z=R.groundAt(x,y);const views=[];
       for(const [dx,dy] of [[17,17],[-17,17],[-17,-17],[17,-17]]){C.position.set(x+dx,z+5,-y-dy);C.lookAt(x,z+2.5,-y);C.updateMatrixWorld(true);R.renderReview();views.push(R.renderer.domElement.toDataURL('image/png').split(',')[1]);}
       return {views,count:[...R.chunks.values()].reduce((n,c)=>n+(c.group?.userData?.civicFacadePanelCount||0),0)};}""",{'x':x,'y':y})
     for i,im in enumerate(snap['views']):(out/f'mapped-exterior-{i}.png').write_bytes(base64.b64decode(im))
     data['mappedPanels']=snap['count'];actual=True;break
-   except Exception:continue
+   except Exception as exc:
+    print('Mapped sample did not meet readiness/render guard:',type(exc).__name__,flush=True);continue
   data['mappedExteriorCaptured']=actual
   (out/'report.json').write_text(json.dumps({'aggregateMappedFeatures':counts,'fixture':data,'errors':errors},indent=2))
+  assert actual,'No compatible mapped exterior captured'
   assert not errors,errors
  finally:b.close();server.shutdown()
