@@ -4,7 +4,7 @@ Made by `python3 tools/photoreal/status.py`; do not edit by hand. The same mark 
 
 | Mark | Meaning | Count |
 |---|---|---|
-| Built from real pictures | At least the main front follows photographs or video of that building | 152 buildings, 0 homes |
+| Built from real pictures | At least the main front follows photographs or video of that building | 156 buildings, 0 homes |
 | Estimate | Real outline, style, year and size from public records; no picture was used for its looks | 9541 homes |
 | Invented | Made for the story | 1 |
 | Plain map shape | Not built yet | everything else |
@@ -974,6 +974,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Geva Theatre Center (`geva`) | The west wall is an estimate. |
 | Gibbs Place, 35 Chestnut Street (`chestnut35`) | South and west walls are estimates. |
 | Granite Building (`granite`) | nothing noted |
+| Greystone Church (`greystone`) | Sides, hall and glass are estimates. |
 | H. H. Warner Building (`warner`) | the south and east walls are estimates and the carving is simplified. |
 | Hall of Justice (`hoj`) | The other sides repeat it. The low wings, gallery and roof are estimates from laser heights and glimpses in other photos. |
 | Hallman's Chevrolet building (`chevrolet`) | The east end follows one older photograph along the sidewalk, and the back is an estimate. |
@@ -1001,6 +1002,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Monroe County Crime Laboratory (`crimelab`) | The south and east sides, the roof and small sizes are estimates. |
 | Monroe County Jail and Public Safety Building (`jail`) | Court, south and plaza sides, and the exact place of the door along Plymouth Avenue, are estimates; |
 | Monroe County Office Building (`county`) | The Irving Place side repeats Fitzhugh Street; it, the back and the roof are estimates. |
+| Mulconry's Irish Pub (`mulconry`) | sides and back are estimates. |
 | National Company Building (`national`) | Sign places are estimates. |
 | Old City Hall (`cityhall`) | the north side, chimney positions and roof deck are estimates. |
 | One East Avenue (`oneeast`) | The name on the hall is an estimate. |
@@ -1030,11 +1032,13 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Sister Cities Garage (`garage`) | The Fitzhugh side was seen at a steep angle in photos from April 2024: bay count, awnings and sign positions are close estimates. The other three sides are estimates. |
 | St. Luke and St. Simon Cyrene (`church`) | Window tracery is simplified. The north side copies the south; the back is an estimate. |
 | Strasenburgh Planetarium (`planetarium`) | South and east walls are estimates. |
+| TK's Pizzeria (`tks`) | Sides, back and most of the joined house are estimates. |
 | Talman Building (`talman`) | Small carvings are simplified. The back and the light court are estimates. |
 | Telesca Center for Justice (`telesca`) | The number of bays, the back and the roof are estimates. |
 | Temple Building (`temple`) | The wall over the old church hall, the back of the crown and the street floor on the long side are estimates. |
 | Terminal Building (`terminal`) | Broad Street was seen at a steep angle: its bays and door are estimates, as are the back and roof. |
 | The Box Factory (`boxfactory`) | The Main Street front, the north side and the exact places of the signs are estimates. |
+| The Cannery (`cannery`) | the stack height, the Parce Avenue side and everything west of the tall factory are estimates. |
 | The DeLand House on Main (`deland`) | West and north sides, the place of the second turret and the brick rooms behind are estimates. |
 | The Edmond (Gannett Building) (`gannett`) | nothing noted |
 | The Little Theatre (`little`) | Sides and back are estimates. |

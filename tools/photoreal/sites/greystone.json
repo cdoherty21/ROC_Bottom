@@ -1,0 +1,51 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2027-01-02",
+  "use": "Church",
+  "address": "20 East Church Street, Fairport",
+  "built": "not checked",
+  "about": "Stone church once named Raymond Baptist, later Fairport Community Baptist, now Greystone.",
+  "tenants": [
+   {
+    "name": "Greystone Church",
+    "kind": "Church",
+    "where": "whole building",
+    "status": "open"
+   }
+  ],
+  "evidence": "The street front follows one photograph; heights are read off it. Sides, hall and glass are estimates.",
+  "sources": [
+   "https://www.mapquest.com/us/new-york/fairport-community-baptist-church-1823442"
+  ],
+  "signs": {}
+ },
+ "photos": [
+  {
+   "url": "https://www.mapquest.com/us/new-york/fairport-community-baptist-church-1823442",
+   "credit": "Visitor photograph (looked at only)",
+   "shows": "Street front and tower"
+  }
+ ],
+ "evidence": "One photograph, OSM outline, aerial photograph.",
+ "views": {
+  "greystone-front": {
+   "note": "From East Church Street",
+   "x": 12450,
+   "y": -6424,
+   "h": 1.7,
+   "yaw": 162,
+   "pitch": 12,
+   "fov": 75,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

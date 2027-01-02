@@ -1,0 +1,202 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2027-01-02",
+  "use": "Restaurants, breweries, shops and offices",
+  "address": "25 Parce Avenue, Fairport",
+  "built": "1904, renovated 2021",
+  "about": "The old American Can Company works, now taverns, a distillery and shops.",
+  "tenants": [
+   {
+    "name": "Faircraft Brauhaus",
+    "kind": "Brewery",
+    "where": "east end",
+    "status": "open"
+   },
+   {
+    "name": "Compane Trattoria",
+    "kind": "Restaurant",
+    "where": "middle, under the canopy",
+    "status": "open"
+   },
+   {
+    "name": "Tin Cup Social",
+    "kind": "Bar",
+    "where": "west of the stack",
+    "status": "open"
+   },
+   {
+    "name": "Country Roads",
+    "kind": "Bar and restaurant",
+    "where": "grey metal box",
+    "status": "open"
+   },
+   {
+    "name": "Iron Smoke Distillery",
+    "kind": "Distillery",
+    "where": "white block",
+    "status": "open"
+   },
+   {
+    "name": "Triphammer Bierwerks",
+    "kind": "Brewery",
+    "where": "not checked",
+    "status": "open"
+   }
+  ],
+  "evidence": "The parking-lot side follows seven photographs. Heights are read off them because no height survey covers the village; the stack height, the Parce Avenue side and everything west of the tall factory are estimates. Plain lettering, no logos; the mural on the factory is left out.",
+  "sources": [
+   "https://fairportoced.org/successstory/the-cannery/",
+   "https://www.loopnet.com/Listing/25-Parce-Ave-Fairport-NY/4642192/",
+   "https://www.taylorthebuilders.com/historic-cannery-revitalization-underway-in-the-village-of-fairport/",
+   "https://clevelandprost.substack.com/p/cannery-crawl-fairport-entertainment"
+  ],
+  "signs": {
+   "brauhaus": {
+    "text": "FAIRCRAFT BRAUHAUS",
+    "style": "letters",
+    "fg": "#f2efe6",
+    "bg": "",
+    "font": "serif",
+    "lit": 1
+   },
+   "compane": {
+    "text": "COMPAN\u00c9 TRATTORIA",
+    "style": "letters",
+    "fg": "#f2efe6",
+    "bg": "",
+    "font": "serif",
+    "lit": 1
+   },
+   "tincup": {
+    "text": "TIN CUP SOCIAL",
+    "style": "letters",
+    "fg": "#f2efe6",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "country": {
+    "text": "COUNTRY ROADS",
+    "style": "letters",
+    "fg": "#f2efe6",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "ironsmoke": {
+    "text": "IRON SMOKE DISTILLERY",
+    "style": "letters",
+    "fg": "#26282a",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "silo": {
+    "text": "IRON SMOKE",
+    "style": "letters",
+    "fg": "#26282a",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   }
+  }
+ },
+ "photos": [
+  {
+   "url": "https://fairportoced.org/successstory/the-cannery/",
+   "credit": "Fairport OCED, 2023 (looked at only)",
+   "shows": "Boardwalk, Brauhaus end, canopy"
+  },
+  {
+   "url": "https://www.taylorthebuilders.com/historic-cannery-revitalization-underway-in-the-village-of-fairport/",
+   "credit": "Taylor the Builders (looked at only)",
+   "shows": "From the air: stack and both tavern sections"
+  },
+  {
+   "url": "https://www.buildwcg.com/blog-posts/iron-smoke-distillery-fairport-building-purchase-3-million-upgrade-2026",
+   "credit": "Westside Construction Group, 2026 (looked at only)",
+   "shows": "Iron Smoke and its silos"
+  },
+  {
+   "url": "https://www.rochesterfirst.com/news/business/local-business/country-roads-eyes-summer-opening-in-fairport-cannery-development/",
+   "credit": "WROC, 2024 (looked at only)",
+   "shows": "Grey metal corner"
+  }
+ ],
+ "evidence": "Seven photographs, OSM outline, aerial photograph.",
+ "views": {
+  "cannery-walk": {
+   "note": "Boardwalk and stack from the east end",
+   "x": 12331,
+   "y": -5738,
+   "h": 1.7,
+   "yaw": 66,
+   "pitch": 9,
+   "fov": 80,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "cannery-lot": {
+   "note": "From the parking lot",
+   "x": 12238,
+   "y": -5742,
+   "h": 1.7,
+   "yaw": 352,
+   "pitch": 12,
+   "fov": 95,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "cannery-silos": {
+   "note": "Iron Smoke silos",
+   "x": 12178,
+   "y": -5712,
+   "h": 1.7,
+   "yaw": 62,
+   "pitch": 10,
+   "fov": 80,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "cannery-air": {
+   "note": "From the air",
+   "x": 12300,
+   "y": -5830,
+   "h": 60,
+   "yaw": 35,
+   "pitch": -22,
+   "fov": 75,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}
