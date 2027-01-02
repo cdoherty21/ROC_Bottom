@@ -52,3 +52,17 @@ mode='asphalt';fx.breakTrail();fx.ingest([sample(.0)]);for(let i=0;i<1000;i++){f
 assert(fx.stats().marks<=384);assert(fx.stats().puffs<=32);assert(fx.stats().draws<=2);
 unloaded=true;fx.update(.1);assert.equal(fx.stats().marks,0);assert.equal(fx.stats().puffs,0);assert.equal(fx.stats().draws,0);
 console.log('Bounded THREE vertex buffers, curb/solid rejection, surface gating, stream cleanup passed.');
+
+import {footprintQuad,footprintSurface,footprintOpacity} from '../tire_fx_core.mjs';
+assert.equal(footprintSurface('asphalt'),null);assert.equal(footprintSurface('water'),null);assert.equal(footprintSurface('grass'),null);
+const {FootprintFX}=await import('data:text/javascript;base64,'+Buffer.from(source).toString('base64'));
+unloaded=false;mode='snow';wall=false;curb=false;
+const fp=new FootprintFX(root,{low:true,ground:()=>0,loaded:()=>!unloaded,surface:()=>mode,blocked:()=>wall,viewer:()=>view});
+assert(fp.emit(0,0,0,0));assert(!fp.emit(.01,0,0,0));assert(fp.emit(.4,0,0,0));fp.update(.1);
+assert.equal(fp.stats().marks,2);assert.equal(fp.stats().draws,1);assert.equal(fp.marks[0].side,-fp.marks[1].side);
+assert(fp.marks.every(v=>v.verts.every(q=>Math.abs(q[1]-.014)<1e-6)));
+wall=true;assert(!fp.emit(.8,0,0,0));wall=false;mode='asphalt';assert(!fp.emit(1.2,0,0,0));
+assert.equal(footprintQuad({x:0,y:0,z:0,heading:0,side:1},x=>x>0?.2:0,()=>true,()=> 'snow',()=>false),null);
+assert(footprintOpacity({...fp.marks[0],born:0},40)<fp.marks[0].opacity);assert.equal(footprintOpacity({...fp.marks[0],born:0},42),0);
+unloaded=true;fp.update(.25);assert.equal(fp.stats().draws,0);assert.equal(fp.stats().marks,0);
+console.log('Transient boot decal surface, support, alternating striped tread, fade and unload checks passed.');

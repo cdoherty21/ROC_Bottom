@@ -1,0 +1,31 @@
+name: Actual weather dependent boot tracks
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+concurrency:
+  group: boot-tracks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  actual:
+    if: github.head_ref == 'dot/visual-material-pass'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: d91a1b721dec50cdf8c1c62dc555928bb118ad18
+          path: work/live
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: python -m pip install playwright pillow
+      - name: Actual world keyboard walk and paired render
+        run: python -u qa/check_footprint_browser.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: actual-boot-tracks
+          path: qa-boot-tracks
+          retention-days: 1

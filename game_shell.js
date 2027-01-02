@@ -1,4 +1,5 @@
 import {uiSound} from './sfx.js';
+import {visualGrade} from './optics.mjs';
 import {STORY_CATALOG,missionMenu,previewURL,actReplayURL,previewMissionFromQuery} from './story_menu.mjs';
 import {readStory} from './story_core.mjs';
 import {ACT_ONE,ACT_ONE_KEY} from './story_act_one.mjs';
@@ -15,13 +16,13 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', 
 const SETTINGS_KEY = 'roc.settings.v1';
 // The signature look (fall, just after rain, dusk) matches the art references; players can change it.
 export const LOOK_VERSION = 2;
-export const DEFAULTS = {season: 'fall', weather: 'wet', time: 'dusk', look: LOOK_VERSION, radio: true, volume: .6, score:.45, effects:.8, ambience:.65, interface:.55, hints: true, slowmo: true, lensMM: 38, estimatedWear: true, mouse: 1, invertY: false, clock: 'cycle'};
+export const DEFAULTS = {season: 'fall', weather: 'wet', time: 'dusk', look: LOOK_VERSION, radio: true, volume: .6, score:.45, effects:.8, ambience:.65, interface:.55, hints: true, slowmo: true, lensMM: 38, exposureEV:0, saturation:1, cinematicDof:true, estimatedWear: true, mouse: 1, invertY: false, clock: 'cycle'};
 export function loadSettings(store = localStorage) {
   try {
     const saved = JSON.parse(store.getItem(SETTINGS_KEY) || '{}') || {};
     // Older saves kept 'auto' season (snow in December): move them to the signature look once.
     if ((saved.look || 1) < LOOK_VERSION) { delete saved.season; delete saved.weather; delete saved.time; }
-    return {...DEFAULTS, ...saved, look: LOOK_VERSION};
+    return {...DEFAULTS, ...saved, ...visualGrade(saved), look: LOOK_VERSION};
   } catch { return {...DEFAULTS}; }
 }
 export function saveSettings(s, store = localStorage) { try { store.setItem(SETTINGS_KEY, JSON.stringify(s)); } catch { /* storage unavailable */ } }
@@ -137,7 +138,7 @@ export function createShell(api) {
   const readQuality = () => { try { return new URLSearchParams(location.search).get('quality') || localStorage.getItem('roc.quality.v1') || window.roc3d?.quality || 'auto'; } catch { return 'auto'; } };
   const field = (k, label, control) => `<div class="gs-row"><label for="gs-field-${k}">${esc(label)}</label>${control}</div>`;
   const opt = (k, label, list) => field(k, label, `<select id="gs-field-${k}" data-k="${k}">${list.map(([v, l]) => `<option value="${v}"${String(k === 'quality' ? readQuality() : s[k]) === String(v) ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`);
-  const formatRange = (k,v,unit='') => ['volume','score','effects','ambience','interface'].includes(k) ? Math.round(Number(v)*100)+'%' : k==='lensMM' ? window.ROCUnits.inches(Number(v)/1000) : Number(v)+unit;
+  const formatRange = (k,v,unit='') => ['volume','score','effects','ambience','interface','saturation'].includes(k) ? Math.round(Number(v)*100)+'%' : k==='lensMM' ? window.ROCUnits.inches(Number(v)/1000) : Number(v)+unit;
   const range = (k, label, min, max, step, unit = '') => field(k, label, `<div class="roc-range"><input id="gs-field-${k}" type="range" min="${min}" max="${max}" step="${step}" value="${esc(s[k])}" data-k="${k}"><output for="gs-field-${k}" data-value="${k}" data-unit="${unit}">${esc(formatRange(k,s[k],unit))}</output></div>`);
   const group = (glyph, title, subtitle, fields) => `<section class="roc-ui-group"><div class="roc-ui-group-head">${icon(glyph)}<div><h3>${title}</h3><p>${subtitle}</p></div></div>${fields.join('')}</section>`;
   function settingsHtml() {
@@ -151,7 +152,10 @@ export function createShell(api) {
       group('display','Graphics','Auto adapts; Low is for older laptops.',[
         opt('quality','Quality',[['auto','Auto'],['low','Low']]),
         opt('estimatedWear','Estimated street wear',[['true','On'],['false','Off']]),
-        range('lensMM','Street lens',35,50,1)
+        range('lensMM','Street lens',35,50,1),
+        range('exposureEV','Exposure compensation',-.6,.6,.1,' EV'),
+        range('saturation','Color saturation',.8,1.2,.05),
+        opt('cinematicDof','Cinematic focus blur',[['true','On (dialogue and close-ups)'],['false','Off']])
       ]),
       group('audio','Audio','Balance cinematic score, sound effects, surroundings, interface and radio independently.',[
         opt('radio','Radio',[['true','On (N toggles)'],['false','Off']]),

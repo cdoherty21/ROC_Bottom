@@ -1,0 +1,36 @@
+name: Actual snow and GPU weather detail
+on:
+  pull_request:
+    branches: [main]
+concurrency:
+  group: weather-volume-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  weather:
+    if: github.head_ref == 'dot/visual-weather-volume'
+    strategy:
+      fail-fast: false
+      matrix:
+        quality: [low,auto]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: d91a1b721dec50cdf8c1c62dc555928bb118ad18
+          path: work/live
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install playwright pillow
+      - run: node --test tests/test_weather_volume.mjs
+      - run: python -u qa/check_weather_volume_browser.py ${{ matrix.quality }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: weather-volume-${{ matrix.quality }}
+          path: qa-weather-${{ matrix.quality }}
+          retention-days: 1
