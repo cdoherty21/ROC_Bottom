@@ -80,9 +80,44 @@ def exit_room():
  assert info()['state']==before,'Exiting room must not advance story'
  assert page.evaluate('!document.getElementById("minimap").getAttribute("aria-label").startsWith("Interior minimap:")&&document.getElementById("ow-status").style.display!=="none"'),'Exterior HUD and minimap must restore'
  progress({'doorExit':True,'outdoor':loc()})
+def depot_inside():
+ return page.evaluate('()=>{const r=roc3d,m=r.me;return !!r.rsf?.().height(m.x,m.y,m.z)}') if page.evaluate('!!roc3d.rsf') else False
+def depot_world(u,v):
+ return page.evaluate("async p=>(await import('./rsf_physical_core.js')).toDepotWorld(...p)",[u,v])
+def depot_walk(tx,ty,goal=.7):
+ # Search the actual world capsule collisions on a local metric grid, then
+ # traverse every accepted segment through the ordinary W key. No indoor warp.
+ start=loc();travelled=0
+ for attempt in range(5):
+  if math.hypot(start['x']-tx,start['y']-ty)<goal:break
+  path=page.evaluate("""async target=>{const r=roc3d,m=r.me,{toDepotLocal,toDepotWorld}=await import('./rsf_physical_core.js'),p=toDepotLocal(m.x,m.y),step=.34,q=[{u:p[0],v:p[1],path:[]}],seen=new Set(['0:0']);for(let i=0;i<q.length;i++){const a=q[i],[x,y]=toDepotWorld(a.u,a.v);if(Math.hypot(x-target[0],y-target[1])<target[2]*.8){const path=[];for(const n of a.path){if(path.at(-1)?.dir===n.dir)path[path.length-1]=n;else path.push(n);}return path;}for(let k=0;k<4;k++){const d=[[step,0],[-step,0],[0,step],[0,-step]][k],u=a.u+d[0],v=a.v+d[1];if(u<-.5||u>18.5||v< -3.6||v>18)continue;const key=Math.round((u-p[0])/step)+':'+Math.round((v-p[1])/step);if(seen.has(key))continue;const [wx,wy]=toDepotWorld(u,v),[mx,my]=toDepotWorld((a.u+u)/2,(a.v+v)/2),z=r.walkGround(wx,wy),mz=r.walkGround(mx,my);if(r.characterSolid(wx,wy,z)||r.characterSolid(mx,my,mz))continue;seen.add(key);q.push({u,v,path:[...a.path,{dir:k,x:wx,y:wy}]});}}throw Error('No actual collision-safe depot path');}""",[tx,ty,goal])
+  for t in path:
+   p=loc()
+   if math.hypot(p['x']-t['x'],p['y']-t['y'])<.16:continue
+   yaw=math.atan2(-(t['x']-p['x']),t['y']-p['y']);page.evaluate('a=>{roc3d.cam.yaw=a;roc3d.rig.touched(performance.now())}',yaw)
+   page.keyboard.down('w')
+   try:wait('p=>Math.hypot(roc3d.me.x-p.x,roc3d.me.y-p.y)<.22',16000,arg=t)
+   except Exception:print('depot leg retry',t,loc(),flush=True)
+   finally:page.keyboard.up('w')
+   after=loc();travelled+=math.hypot(after['x']-p['x'],after['y']-p['y'])
+  start=loc()
+ else:raise AssertionError(('Physical depot objective unreachable',tx,ty,start))
+ report['indoorWalks'].append({'room':'depot','physical':True,'meters':travelled,'end':start})
 def at_target():
  t=info()['target'];
  if indoor_active() and not t:exit_room();t=info()['target']
+ if depot_inside() and not t.get('physical') and not t.get('physicalEntrance'):
+  depot_walk(*depot_world(9,-3.1),goal=.55);assert not depot_inside(),'Walk physically outside before next regional transfer'
+ if t.get('physicalEntrance'):
+  travel(t['x'],t['y']);wait('roc3d.rsf().ready()&&!roc3d.travel()')
+  p=page.evaluate("async()=>{const m=await import('./rsf_physical_core.js');const [x,y]=m.toDepotWorld(9,-3.2);return{x,y,a:m.RSF.angle}}")
+  page.evaluate("p=>{const r=roc3d,m=r.me,z=r.walkGround(p.x,p.y);if(r.characterSolid(p.x,p.y,z))throw Error('Unsafe exterior test approach');Object.assign(m,{x:p.x,y:p.y,z,drawZ:z,vx:0,vy:0,vz:0,speed:0,grounded:true,heading:p.a+Math.PI/2});r.cam.yaw=p.a;r.rig.touched(performance.now());}",p)
+  before=info()['state'];page.keyboard.down('w')
+  try:wait('roc3d.ow().story.target()?.physical===true',25000)
+  finally:page.keyboard.up('w')
+  assert not indoor_active() and info()['state']==before;report['rooms'].append('depot');shot('room-depot-physical');t=info()['target']
+ if t.get('physical'):
+  depot_walk(t['x'],t['y']);return t
  if t.get('inside'):
   walk_room({'x':t['x'],'z':-t['y'],'y':t['z']});return t
  travel(t['x'],t['y'])
@@ -336,6 +371,10 @@ try:
      advanced(old)
     p=info()['state'];assert not page.evaluate('roc3d.ow().story.cinematic.active');progress({'mission':mid,'step':old['step'],'work':old['work'],'type':typ,'next':p['step'],'index':p['index']})
     if os.environ.get('ROC_QA_DRIVE_ONLY')=='1':assert mid==2 and old['step']==0 and p['step']==1 and not errors;record('result','PASS');browser.close();sys.exit(0)
+    if mid==1 and old['step']==4 and depot_inside() and p['active']:
+     before=loc();state=p.copy();page.evaluate('roc3d.writeSave()');reload_title(mid);after=loc();now=info()['state']
+     assert (now['index'],now['step'],now['work'])==(state['index'],state['step'],state['work'])
+     assert not indoor_active() and math.hypot(before['x']-after['x'],before['y']-after['y'])<.20,(before,after);record('physicalDepotReload',after)
     if not checkpoint_done and p['active'] and (indoor_active() or mid==4 and p['step']>=2):
      checkpoint_done=True;before=p.copy();inside_before=room_position() if indoor_active() else None;room_id=page.evaluate('roc3d.storyInterior().id') if inside_before else None
      page.evaluate('roc3d.writeSave()');reload_title(mid);after=info()['state'];assert (before['index'],before['step'],before['work'],before.get('vehicleToken'))==(after['index'],after['step'],after['work'],after.get('vehicleToken'));record(f'checkpointReload{mid}',after)

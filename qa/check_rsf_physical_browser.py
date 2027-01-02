@@ -12,8 +12,10 @@ try:
   page.goto(url+'&actReplay=1&start=0&story=1',wait_until='commit',timeout=120000);ready()
   mission_phone();page.get_by_role('button',name='Accept mission',exact=True).click();wait('roc3d.ow().story.story.state.active')
   wait('roc3d.me.ready&&!roc3d.travel()',180000)
-  while not info()['target'].get('physicalEntrance'):
+  while not (info()['target'] or {}).get('physicalEntrance'):
    a=info();q=a['stage'];old=a['state'];close_phone()
+   if indoor_active() and not a['target']:exit_room();a=info()
+   print('stage',a['state']['step'],q['type'],flush=True)
    if q['type']=='drive':drive_target(a['target'])
    else:
     at_target();key('e')
