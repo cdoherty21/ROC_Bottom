@@ -20,7 +20,7 @@ test('volume reconstructs rays from actual depth and blends across depth-matched
 });
 test('Low retains direct renderer; Auto may shed optional volume before lowering existing effects',()=>{
   assert.match(play,/if \(LOW \|\| composer\) return/);
-  assert.match(play,/snowVolume\?\.enabled&&shafts\)shafts.enabled=false/);
+  assert.match(play,/snowVolume\?\.enabled&&shafts\?\.enabled\)snowVolume.enabled=false/);
   assert.match(play,/if\(slow&&snowVolume\?\.wanted&&snowVolume.enabled\)/);
   assert.match(weather,/blocked=!!a.blocked\?\.\(\)/);
   assert.equal(manifest['/weather_volume.js'],'weather_volume.js');

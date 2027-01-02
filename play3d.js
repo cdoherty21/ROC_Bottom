@@ -439,7 +439,7 @@ function present() {
   shafts?.prepare();
   snowVolume?.prepare();
   // Both depth-dependent effects read the original RenderPass depth.
-  if(snowVolume?.enabled&&shafts)shafts.enabled=false;
+  if(snowVolume?.enabled&&shafts?.enabled)snowVolume.enabled=false; // existing sunlight shafts take priority
   if (optics) {
     const u=optics.uniforms;
     u.hasDepth.value=ao.enabled;

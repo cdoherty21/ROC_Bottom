@@ -36,15 +36,16 @@ with sync_playwright() as p:
           const sky=R.scene.children.find(o=>o.material?.uniforms?.cover&&o.material?.uniforms?.sunDir);if(sky)sky.position.copy(C.position);
           function snap(kind,volume,particles){
             W.set({...R.shell().settings,weather:kind,time:'day',season:kind==='snow'?'winter':'summer',clock:'frozen'});W.tick(5);
-            R.effects({snowVolume:volume});W.airborne.mesh.visible=particles&&W.airborne.mesh.visible;R.renderReview();
+            R.effects({snowVolume:volume,shafts:kind!=='snow'});W.airborne.mesh.visible=particles&&W.airborne.mesh.visible;R.renderReview();
             return {png:R.renderer.domElement.toDataURL('image/png').split(',')[1],fx:R.effects(),count:W.airborne.mesh.geometry.drawRange.count,visible:W.airborne.mesh.visible};
           }
           const off=snap('snow',false,true);R.effects({snowVolume:true});R.renderReview();
           const on={png:R.renderer.domElement.toDataURL('image/png').split(',')[1],fx:R.effects(),count:W.airborne.mesh.geometry.drawRange.count,visible:W.airborne.mesh.visible};
+          R.effects({shafts:true});R.renderReview();const priority=R.effects();
           const before=W.airborne.mesh.geometry.attributes.position.version,old=W.airborne.uniforms.windOffset.value.toArray();
           W.tick(.07);const after=W.airborne.mesh.geometry.attributes.position.version,next=W.airborne.uniforms.windOffset.value.toArray();
           const dust=snap('sun',true,true),rain=snap('rain',true,true),gloom=snap('gloom',true,true);
-          return {off,on,dust,rain,gloom,before,after,old,next,ground:R.groundAt(x,y),quality:R.quality,drawBuffer:[R.renderer.domElement.width,R.renderer.domElement.height],tiles:[...R.stream().target]};
+          return {off,on,dust,rain,gloom,priority,before,after,old,next,ground:R.groundAt(x,y),quality:R.quality,drawBuffer:[R.renderer.domElement.width,R.renderer.domElement.height],tiles:[...R.stream().target]};
         }""")
         for k in ['off','on','dust','rain','gloom']:(out/f'{k}.png').write_bytes(base64.b64decode(data[k].pop('png')))
         print(json.dumps(data),flush=True)
@@ -52,6 +53,7 @@ with sync_playwright() as p:
         assert data['on']['visible'] and data['on']['count']==(1500 if quality=='low' else 4000)
         assert data['dust']['visible'] and data['dust']['count']==(160 if quality=='low' else 320)
         assert not data['rain']['visible'] and not data['gloom']['visible']
+        assert not (data['priority']['shafts'] and data['priority']['snowVolume'])
         assert not data['off']['fx']['snowVolume'] and not data['dust']['fx']['snowVolume']
         if quality=='auto':
             assert data['on']['fx']['snowVolume']; assert data['on']['fx']['snowVolumeSize']==[math.ceil(v/4) for v in data['drawBuffer']]
