@@ -1,10 +1,13 @@
 // Wanted level and police pursuit (police.js).
-import {Wanted, roadRoute, pursue, routeTarget, CRIMES, wantedHUD, healthHUD} from '../police.js';
+import {Wanted, roadRoute, pursue, routeTarget, CRIMES, wantedHUD, healthHUD, patrolAppearance} from '../police.js';
 import {createVehicle, stepVehicle} from '../vehicle_physics.js';
 import assert from 'node:assert/strict';
 const P = (x = 0, y = 0, speed = 3, driving = false) => ({x, y, speed, driving});
 const run = (w, secs, ctx, dt = 1 / 30) => { for (let t = 0; t < secs; t += dt) w.update(dt, typeof ctx === 'function' ? ctx(t) : ctx); };
 
+// Appearance variants cycle independently of the wanted/pursuit logic.
+assert.deepEqual(Array.from({length:8},(_,i)=>patrolAppearance(i)), [0,1,2,3,0,1,2,3].map(variant=>({variant,agency:variant<2?'city':'state'})));
+assert.deepEqual(patrolAppearance(NaN),{variant:0,agency:'city'});
 // Unwitnessed crime costs nothing.
 let w = new Wanted();
 assert.equal(w.crime('assault', 0, 0, {witnesses: [{id: 1, x: 5, y: 0, sees: false}]}), false);

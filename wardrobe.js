@@ -240,7 +240,26 @@ TOPS.vest = {
   part: (A, i, L) => region(A, i) === 'torso' ? TOPS.puffer.part(A, i, L) : PART.trim,
 };
 
-export const WARDROBE = {tops: Object.keys(TOPS), bottoms: Object.keys(BOTTOMS), feet: Object.keys(FEET), hats: ['beanie', 'cap', 'police']};
+
+const patrolSleeve = (A,i,L) => region(A,i)==='upperarm' && A.t[i]<.59;
+const patrolTorso = (A,i,L) => region(A,i)==='torso' && Y(A,i)>L.hip+.012*A.m &&
+  !(nameOf(A,i)==='neck_01'&&Y(A,i)>L.collar);
+const patrolPatch = (A,i) => region(A,i)==='upperarm'&&A.t[i]>.10&&A.t[i]<.32&&Math.abs(Z(A,i)-A.bonePos[nameOf(A,i)].z)<.045*A.m;
+TOPS.cityPatrol = {...TOPS.uniform, hang:1.0,
+  cover:(A,i,L)=>patrolTorso(A,i,L)||patrolSleeve(A,i,L),
+  shape:(A,i,L)=>patrolTorso(A,i,L)&&Y(A,i)<L.collar-.035*A.m?.029:0,
+  part:(A,i,L)=>{
+    if(patrolPatch(A,i))return PART.print;
+    if(region(A,i)==='upperarm'||Y(A,i)>L.collar-.04*A.m)return PART.trim;
+    const y=Y(A,i),m=A.m, x=X(A,i);
+    if(Math.abs(Math.abs(x)-.12*m)<.009*m||y<L.hip+.055*m)return PART.stitch;
+    return PART.cloth;
+  }};
+TOPS.statePatrol = {...TOPS.uniform,
+  cover:(A,i,L)=>patrolTorso(A,i,L)||patrolSleeve(A,i,L),
+  part:(A,i,L)=>patrolPatch(A,i)?PART.print:TOPS.uniform.part(A,i,L)};
+
+export const WARDROBE = {tops: Object.keys(TOPS), bottoms: Object.keys(BOTTOMS), feet: Object.keys(FEET), hats: ['beanie', 'cap', 'police', 'campaign']};
 
 // ---- geometry
 function garmentGeometry(A, kind, design) {
@@ -484,6 +503,17 @@ function hatMeshes(kind, A, colors) {
     const cuff = fabricMesh(new THREE.CylinderGeometry(1.0, 1.02, 1, 30, 1, true), new THREE.Vector3(r * .95, .05 * m, r * 1.01), 'knit', [new THREE.Color(hc).multiplyScalar(.85)], m);
     cuff.position.y = .012 * m;
     const g = new THREE.Group(); g.add(crown, cuff); out.push([g, new THREE.Matrix4().makeTranslation(H.c.x, H.c.y + .065 * m, H.c.z - .006 * m)]);
+  } else if(kind==='campaign') {
+    const g=new THREE.Group(), felt=fab('twill',0xb9a27a), bandMat=fab('twill',0x3a3035);
+    const brim=new THREE.Mesh(new THREE.CylinderGeometry(r*1.63,r*1.63,.009*m,40),felt);
+    brim.scale.z=1.08;g.add(brim);
+    const crown=new THREE.Mesh(new THREE.CylinderGeometry(r*.67,r*.98,.13*m,24),felt);
+    crown.position.y=.065*m;g.add(crown);
+    const band=new THREE.Mesh(new THREE.CylinderGeometry(r*1.02,r*1.04,.024*m,32),bandMat);
+    band.position.y=.014*m;g.add(band);
+    const dent=new THREE.Mesh(new THREE.SphereGeometry(1,16,8,0,Math.PI*2,0,Math.PI*.5),felt);
+    dent.scale.set(r*.65,.017*m,r*.65);dent.position.y=.13*m;g.add(dent);
+    out.push([g,new THREE.Matrix4().makeTranslation(H.c.x,H.c.y+.075*m,H.c.z)]);
   } else {
     const police = kind === 'police', c = police ? 0x141c2e : colors.hat;
     const crown = fabricMesh(new THREE.SphereGeometry(1, 28, 12, 0, Math.PI * 2, 0, Math.PI * .5), new THREE.Vector3(r * .97, (H.top - H.c.y) * (police ? 1.25 : 1.02), r * 1.02), 'twill', [c], m);
@@ -605,11 +635,47 @@ function eyewear(model, bones, A, eyes, style, anatomical=false) {
 function wardrobePalettes(look,top,bottom,feet){
   const C = c => new THREE.Color(c), dark = (c, k) => C(c).multiplyScalar(k);
   const topC = look.hoodie ?? 0x2f6f5e, botC = look.jeans ?? 0x33455e, shoeC = look.shoe ?? 0x1f1f22;
+  if(top==='cityPatrol')return {
+    top:[0x151b26,topC,0x9fa3ac,0x252d38,0xe5e6e6,0xbfc4cc,0x121316,0x244f88],
+    bottom:[botC, dark(botC,.80),0x777d83,dark(botC,.6),0xe5e5e5,0xbfc4cc,0x111316,0x29384f],
+    feet:[shoeC,dark(shoeC,.7),0x999da2,dark(shoeC,.6),look.sole??0x151719,0xc5c7c9,0x171718,0xffffff]};
   return {
-    top: [topC, look.sleeves != null ? look.sleeves : top === 'tee' ? dark(topC, .85) : dark(topC, .78), 0xc9ccd1, dark(topC, .55), 0xeeeeee, 0xd4af37, 0x2a1c12, top === 'uniform' ? 0xb98a2e : C(look.accent ?? 0xf2f0ea)],
-    bottom: [botC, dark(botC, .8), 0xb08d57, bottom === 'jeans' ? C(0xa4824f).lerp(C(botC), .35) : dark(botC, .6), 0xeeeeee, 0xd4af37, bottom === 'slacks' ? 0x0b0b0c : 0x3b2616, bottom === 'slacks' ? 0x7a6a3a : dark(botC, .7)],
+    top: [topC, look.sleeves != null ? look.sleeves : top === 'tee' ? dark(topC, .85) : dark(topC, .78), 0xc9ccd1, dark(topC, .55), 0xeeeeee, top === 'statePatrol' ? 0xbfc4cc : 0xd4af37, 0x2a1c12, top === 'statePatrol' ? 0x313946 : top === 'uniform' ? 0xb98a2e : C(look.accent ?? 0xf2f0ea)],
+    bottom: [botC, dark(botC, .8), 0xb08d57, bottom === 'jeans' ? C(0xa4824f).lerp(C(botC), .35) : dark(botC, .6), 0xeeeeee, 0xd4af37, bottom === 'slacks' ? 0x0b0b0c : 0x3b2616, bottom === 'slacks' ? (top === 'statePatrol' ? 0x30333b : 0x7a6a3a) : dark(botC, .7)],
     feet: [shoeC, dark(shoeC, .7), 0xc9ccd1, feet === 'sneakers' ? 0xf2f0ea : dark(shoeC, .6), look.sole ?? (feet === 'sneakers' ? 0xf2f0ea : 0x1a1410), 0xd4af37, 0x2a1c12, 0xffffff]};
 }
+
+let patrolLabel;
+function cityPatrolDetails(model,bones,A,topGeo){
+  const m=A.m,L=levels(A),y=L.chest-.065*m, x=A.bonePos.spine_03.x;
+  const positions=topGeo.attributes.position,pt=new THREE.Vector3();let z=-Infinity;
+  // Forward face in bind space, measured from the fitted garment (both bodies).
+  for(let i=0;i<positions.count;i++){
+    if(!patrolTorso(A,i,L))continue;
+    pt.fromBufferAttribute(positions,i).applyMatrix4(A.src.bindMatrix);
+    if(Math.abs(pt.x-x)<.12*m&&Math.abs(pt.y-y)<.075*m)z=Math.max(z,pt.z);
+  }
+  if(!Number.isFinite(z))return;
+  if(!patrolLabel){
+    const c=document.createElement('canvas');c.width=256;c.height=72;
+    const ctx=c.getContext('2d');ctx.fillStyle='#131920';ctx.fillRect(0,0,256,72);
+    ctx.strokeStyle='#8b9199';ctx.lineWidth=4;ctx.strokeRect(3,3,250,66);
+    ctx.fillStyle='#e5e7eb';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 43px sans-serif';ctx.fillText('POLICE',128,38);
+    patrolLabel=new THREE.CanvasTexture(c);patrolLabel.colorSpace=THREE.SRGBColorSpace;
+  }
+  const g=new THREE.Group();g.name='city-patrol-trim';
+  const label=new THREE.Mesh(new THREE.PlaneGeometry(.153*m,.043*m),new THREE.MeshStandardMaterial({map:patrolLabel,roughness:.86}));label.name='patrol-label';g.add(label);
+  const emblem=new THREE.Mesh(new THREE.CircleGeometry(.016*m,6),new THREE.MeshStandardMaterial({color:0xbec6cc,metalness:.65,roughness:.42}));
+  emblem.position.set(.105*m,.044*m,-.009*m);g.add(emblem);
+  const pouchMat=new THREE.MeshStandardMaterial({color:0x171d25,roughness:.82});
+  for(const sx of [-1,1]){
+    const pouch=new THREE.Mesh(new THREE.BoxGeometry(.068*m,.052*m,.022*m),pouchMat);pouch.position.set(sx*.052*m,-.064*m,-.012*m);g.add(pouch);
+  }
+  const comms=new THREE.Mesh(new THREE.BoxGeometry(.033*m,.045*m,.018*m),pouchMat);
+  comms.position.set(-.101*m,.057*m,-.012*m);g.add(comms);
+  attach(model,bones,A,'spine_03',g,new THREE.Matrix4().makeTranslation(x,y,z+.004*m));
+}
+
 export function dress(model, bones, A, look, rebindFn, shadows, eyes) {
   if (eyes && look.glasses) eyewear(model, bones, A, eyes, look.glasses);
   const o = look.outfit || {}, m = A.m, kinds = [], meshes = [];
@@ -620,6 +686,7 @@ export function dress(model, bones, A, look, rebindFn, shadows, eyes) {
     const {geo} = garmentGeometry(A, kind, design); kinds.push(kind);
     const mesh = rebindFn({...A.src, geometry: geo}, bones, fabricMaterial(design.pattern, pal, m), shadows); mesh.name = 'garment:' + kind; meshes.push(mesh); model.add(mesh);
   }
+  if (top==='cityPatrol')cityPatrolDetails(model,bones,A,meshes[1].geometry);
   if (TOPS[top].hood && !o.hat) for (const [b, mesh, at] of hoodMeshes(A, topC, m)) { if(mesh.material?.userData?.setFabricPalette)hoodMaterial=mesh.material;mesh.castShadow = shadows; attach(model, bones, A, b, mesh, at); }
   else if (TOPS[top].strings) for (const [b, mesh, at] of hoodMeshes(A, topC, m).slice(1)) attach(model, bones, A, b, mesh, at);
   if (o.hat) for (const [mesh, at] of hatMeshes(o.hat, A, {hat: look.hat ?? 0x2b2b30,hatScale:look.hatScale})) { mesh.traverse(x => { if (x.isMesh) x.castShadow = shadows; }); attach(model, bones, A, 'Head', mesh, at); }
