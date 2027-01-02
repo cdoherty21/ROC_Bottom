@@ -2,8 +2,19 @@
 import base64,json,math,pathlib,re,shutil,sys,threading,http.server
 from PIL import Image,ImageDraw
 from playwright.sync_api import sync_playwright
-root=pathlib.Path.cwd();live=(root/'work/live').resolve();candidate=(root/'work/highway-candidate').resolve();out=(root/'qa-highway-continuity').resolve();out.mkdir(exist_ok=True)
-quality=sys.argv[1];version=json.load(open(live/'release.json'))['version']
+root=pathlib.Path.cwd();published=(root/'work/live').resolve();live=(root/'work/highway-baseline').resolve();candidate=(root/'work/highway-candidate').resolve();out=(root/'qa-highway-continuity').resolve();out.mkdir(exist_ok=True)
+quality=sys.argv[1];version=json.load(open(published/'release.json'))['version']
+# Source tree culling has already been merged to main. Both comparison arms
+# use the exact same merged renderer module, while publication catches up.
+# All actual map assets remain pinned to the current published release.
+live.mkdir(exist_ok=True)
+for p in published.iterdir():
+ if p.name not in ('.git','tree3d.js') and not (live/p.name).exists():
+  (live/p.name).symlink_to(p,target_is_directory=p.is_dir())
+t=(root/'tree3d.js').read_text()
+t=re.sub(r"""(['"])(/[\w./-]+\.(?:js|mjs))\1""",lambda m:m[1]+'.'+m[2].replace('.mjs','.js')+m[1],t)
+t=re.sub(r"""(\bfrom\s*)(['"])(\.\.?/[\w./-]+\.(?:js|mjs))\2""",lambda m:m[1]+m[2]+m[3].replace('.mjs','.js')+'?v='+version+m[2],t)
+(live/'tree3d.js').write_text(t)
 modules=('highway_traffic.mjs','highway_visual_core.mjs','highway_visuals3d.js','open_world.js')
 candidate.mkdir(exist_ok=True)
 for p in live.iterdir():
@@ -24,9 +35,9 @@ def serve(path):
  threading.Thread(target=s.serve_forever,daemon=True).start()
  return s,'http://127.0.0.1:'+str(s.server_port)+'/'
 views=[
- {'key':'exit25','point':[7119.61,-5371.88],'look':[7110,-5307],'offset':[4,-15],'alt':2.1},
- {'key':'590-split','point':[3476.3,-1678.8],'look':[3490,-1580],'offset':[-5,-28],'alt':3.5},
- {'key':'ramp','point':[7111,-5257],'look':[7112,-5190],'offset':[0,-13],'alt':2.4}
+ {'key':'exit25','point':[7119.61,-5371.88],'anchor':[7210.706,-5352.362],'look':[7110,-5307],'offset':[4,-15],'alt':2.1},
+ {'key':'590-split','point':[3476.3,-1678.8],'anchor':[3476.3,-1678.8],'look':[3490,-1580],'offset':[-5,-28],'alt':3.5},
+ {'key':'ramp','point':[7111,-5257],'anchor':[7210.706,-5352.362],'look':[7112,-5190],'offset':[0,-13],'alt':2.4}
 ]
 SNAP="""s=>{const R=roc3d,[x,y]=s.point,[a,b]=s.offset;R.clock().hour=13;R.clock().running=false;R.weather().set({...R.shell().settings,time:'day',weather:'sun',season:'summer',clock:'frozen'});R.weather().setSky({a:'day',b:'day',t:0});R.weather().tick(5);
  const C=R.camera,ground=R.vehicleGroundAt(x,y),h=R.vehicleGroundAt(x+a,y+b);
@@ -74,18 +85,21 @@ def capture(browser,path,label):
    page.evaluate("()=>{const S=roc3d.stream();S.profile.radius=1;S.profile.max_chunks=9;}")
   records={}
   for spec in views:
-   p=spec['point'];tile=f'256:{math.floor(p[0]/256)}:{math.floor(p[1]/256)}'
-   page.evaluate("s=>roc3d.respawnAt({x:s.point[0],y:s.point[1],name:s.key},[])",spec)
+   p=spec['anchor'];cx,cy=math.floor(p[0]/256),math.floor(p[1]/256)
+   expected=sorted(f'256:{cx+i}:{cy+j}' for i in (-1,0,1) for j in (-1,0,1))
+   # Fixed verified-region QA staging, via the existing strict spot travel path.
+   # Normal travel's findSpawn can choose a different road when cached tiles vary.
+   page.evaluate("s=>{const [x,y]=s.anchor;return roc3d.respawnAt({x,y,name:s.key},[],null,{strict:true,spot:{x,y,heading:0}})}",spec)
    page.wait_for_function("()=>roc3d.me.ready&&!roc3d.travel()&&roc3d.ow()?.car?.placed",timeout=240000)
    # max_chunks is a capacity, not a promised count. Require every actual target
    # and the precise mapped highway tile; report the loader state if it stalls.
    try:
-    page.wait_for_function("id=>{const R=roc3d,S=R.stream();return R.chunks.get(id)?.group&&S.target.size===9&&[...S.target].every(v=>S.cache.has(v)&&R.chunks.get(v)?.group)&&S.pending.size===0}",arg=tile,timeout=360000)
+    page.wait_for_function("expected=>{const R=roc3d,S=R.stream();return S.target.size===expected.length&&expected.every(v=>S.target.has(v)&&S.cache.has(v)&&R.chunks.get(v)?.group)&&S.pending.size===0}",arg=expected,timeout=360000)
    except Exception:
     print(label,spec['key'],'stream state',page.evaluate("()=>{const R=roc3d,S=R.stream();return {target:[...S.target],cache:[...S.cache.keys()],built:[...R.chunks.entries()].filter(([id,v])=>v.group).map(([id])=>id),pending:[...S.pending],failed:[...S.failed.keys()],errors:S.errors,lastError:S.lastError,cap:R.QUALITY.max_chunks,bytes:S.bytes,me:[R.me.x,R.me.y]}}"),flush=True)
     raise
    page.wait_for_timeout(1200)
-   d=page.evaluate(SNAP,spec);(out/f'{label}-{spec["key"]}.png').write_bytes(base64.b64decode(d.pop('png')))
+   d=page.evaluate(SNAP,spec);assert d['tiles']==expected,(spec,'exact fixed source coverage',d['tiles']);(out/f'{label}-{spec["key"]}.png').write_bytes(base64.b64decode(d.pop('png')))
    records[spec['key']]=d;print(label,spec['key'],{k:v for k,v in d.items() if k!='samples'},flush=True)
    if label=='after':
     assert not d['blocked'] and math.isfinite(d['ground']),(spec,d)
@@ -109,6 +123,6 @@ for k,a in after.items():
  base=before[k];assert a['tiles']==base['tiles'],(k,'matched loaded map coverage',base['tiles'],a['tiles']);assert len(a['samples'])==len(base['samples']) and max(abs(x-y) for x,y in zip(a['samples'],base['samples']))<.002,(k,'physical road support changed')
  assert a['triangles']<base['triangles']*1.12 and a['draws']<base['draws']*1.15,(k,base['draws'],a['draws'])
  imgs=[Image.open(out/f'{l}-{k}.png').convert('RGB') for l in ('before','after')];w,h=imgs[0].size;c=Image.new('RGB',(2*w,h+30),'#111820');draw=ImageDraw.Draw(c)
- for i,img in enumerate(imgs):c.paste(img,(w*i,30));draw.text((w*i+12,8),['CURRENT LIVE','CANDIDATE'][i],fill='white')
+ for i,img in enumerate(imgs):c.paste(img,(w*i,30));draw.text((w*i+12,8),['CURRENT MAIN RENDERER','CANDIDATE'][i],fill='white')
  c.save(out/f'{k}-matched.jpg',quality=93)
 (out/'report.json').write_text(json.dumps({'quality':quality,'before':before,'after':after},indent=2))
