@@ -4,7 +4,7 @@
 // Rules live in police.js (tested in node); this file draws, senses (line of sight) and wires them up.
 // Everything is non-lethal: officers tackle and cuff, cruisers box in and nudge.
 import * as THREE from '/vendor/three.module.min.js';
-import {Wanted, roadRoute, pursue, routeTarget, UNITS, FOOT, healthHUD} from '/police.js';
+import {Wanted, roadRoute, pursue, routeTarget, UNITS, FOOT, healthHUD, patrolAppearance} from '/police.js';
 import {createVehicle, stepVehicle} from '/vehicle_physics.js';
 import {vehicleModel, KINDS} from '/vehicles.js';
 import {Siren} from '/sfx.js';
@@ -15,13 +15,13 @@ import {vehicleImpactVector} from '/collision_core.mjs';
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
 // o: {root, V3, groundAt, walkGroundAt, colliderHit, walkBlocked, nav, traffic, graph(), roadAt, loaded,
-//     player() -> {x, y, speed, driving, heading, down, crouch}, car, carSolidExtra, hidden(x, y), officer(i) -> mesh with userData.anim,
+//     player() -> {x, y, speed, driving, heading, down, crouch}, car, carSolidExtra, hidden(x, y), officer(i, agency) -> mesh with userData.anim,
 //     knockPlayer(fromX, fromY, strength), endChase(why), toast, low, store, camera}
 export function createPolice(o) {
   const wanted = new Wanted(), siren = new Siren(), store = o.store;
   const wallet = new Wallet(store);
   const cars = [], foot = [];
-  let nextId = 1, health = 100, armor = 0, hurtT = 99, flashT = 0, lastStars = 0, resolving = false;
+  let nextId = 1, patrolSerial = 0, health = 100, armor = 0, hurtT = 99, flashT = 0, lastStars = 0, resolving = false;
   const DIMS = {len: KINDS.police.len, width: KINDS.police.width};
 
   // Line of sight at eye height, sampled every 1.5 m against building colliders.
@@ -54,13 +54,14 @@ export function createPolice(o) {
     let h = Math.atan2(pts[i][1] - pts[i - 1][1], pts[i][0] - pts[i - 1][0]);
     if (Math.cos(h) * (P.x - x) + Math.sin(h) * (P.y - y) < 0) h += Math.PI; // face the player's way along the street
     const v = createVehicle('police', x + Math.sin(h) * 1.8, y - Math.cos(h) * 1.8, h); v.engine = true; v.health = 220; // right-hand lane; push bars make them tougher
-    const mesh = vehicleModel('police', 0x16213a); o.root.add(mesh);
-    cars.push({id: 'cop' + nextId++, v, mesh, route: [], routeT: 0, crew: 2, mode: 'chase', stuckT: 0, unstickT: 0, searchT: 0, goal: null, hiddenT: 0});
+    const appearance = patrolAppearance(patrolSerial++);
+    const mesh = vehicleModel('police', 0x16213a, appearance.variant); o.root.add(mesh);
+    cars.push({id: 'cop' + nextId++, v, mesh, appearance, route: [], routeT: 0, crew: 2, mode: 'chase', stuckT: 0, unstickT: 0, searchT: 0, goal: null, hiddenT: 0});
   }
-  function spawnOfficer(x, y, fromCar = null) {
+  function spawnOfficer(x, y, fromCar = null, agency = fromCar?.appearance?.agency || patrolAppearance(nextId).agency) {
     const p = o.nav.nearestWalkable(x, y, 6); if (!p) return null;
-    const mesh = o.officer(nextId); o.root.add(mesh);
-    const f = {id: 'officer' + nextId++, x: p.x, y: p.y, heading: 0, speed: 0, state: 'chase', mesh, path: null, pathT: 0, reachT: 0, downT: 0, getT: 0, car: fromCar, hiddenT: 0};
+    const mesh = o.officer(nextId, agency); o.root.add(mesh);
+    const f = {id: 'officer' + nextId++, agency, x: p.x, y: p.y, heading: 0, speed: 0, state: 'chase', mesh, path: null, pathT: 0, reachT: 0, downT: 0, getT: 0, car: fromCar, hiddenT: 0};
     foot.push(f); return f;
   }
   // Roadblock (4+ stars, player driving fast): two cruisers parked across a street ahead, out of view.
@@ -102,8 +103,9 @@ export function createPolice(o) {
     for (let k = 0; k < n; k++) {
       const off = -span / 2 + span * (k + .5) / n, x = cx - Math.sin(h) * off, y = cy + Math.cos(h) * off;
       const v = createVehicle('police', x, y, h + Math.PI / 2 + (k % 2 ? .22 : -.22)); v.health = 220;
-      const mesh = vehicleModel('police', 0x16213a); o.root.add(mesh);
-      cars.push({id: 'cop' + nextId++, v, mesh, route: [], routeT: 99, crew: 2, mode: 'block', stuckT: 0, unstickT: 0, searchT: 0, goal: null, hiddenT: 0});
+      const appearance = patrolAppearance(patrolSerial++);
+      const mesh = vehicleModel('police', 0x16213a, appearance.variant); o.root.add(mesh);
+      cars.push({id: 'cop' + nextId++, v, mesh, appearance, route: [], routeT: 99, crew: 2, mode: 'block', stuckT: 0, unstickT: 0, searchT: 0, goal: null, hiddenT: 0});
     }
     o.toast('Roadblock ahead!', 2500); return true;
   }
@@ -217,7 +219,7 @@ export function createPolice(o) {
         }
         if (v.health <= 0 && c.mode !== 'wrecked') { // wrecked: the crew bails out and carries on on foot
           c.mode = 'wrecked'; v.engine = false;
-          while (c.crew > 0) { spawnOfficer(v.x + Math.cos(v.heading + c.crew * Math.PI) * 1.8, v.y + Math.sin(v.heading + c.crew * Math.PI) * 1.8, null); c.crew--; }
+          while (c.crew > 0) { spawnOfficer(v.x + Math.cos(v.heading + c.crew * Math.PI) * 1.8, v.y + Math.sin(v.heading + c.crew * Math.PI) * 1.8, null, c.appearance.agency); c.crew--; }
         }
         if (c.mode === 'wrecked') { c.hiddenT = o.hidden(v.x, v.y) ? c.hiddenT + dt : 0; if (c.hiddenT > 3 && dP > 60) { removeCar(c); continue; } }
         let goal;
