@@ -44,8 +44,9 @@ with sync_playwright() as p:
      const streetZ=R.groundAt(s.spawn[0],s.spawn[1]),streetT=R.groundAt(s.streetTarget[0],s.streetTarget[1]);
      R.camera.position.set(s.spawn[0],streetZ+1.68,-s.spawn[1]);R.camera.lookAt(s.streetTarget[0],streetT+1.05,-s.streetTarget[1]);R.camera.fov=68;R.camera.updateProjectionMatrix();R.camera.updateMatrixWorld();if(sky)sky.position.copy(R.camera.position);S.tickParked(R.camera.position,R.camera);R.renderer.render(R.scene,R.camera);
      const streetPng=R.renderer.domElement.toDataURL('image/png').split(',')[1],streetStats={calls:R.renderer.info.render.calls,triangles:R.renderer.info.render.triangles,batch:batch?{...batch.userData.parkedStats}:null};
+     let lodStability=null;if(batch){const first=new Set([...(streetStats.batch.nearIds||[]).map(i=>'n:'+i),...(streetStats.batch.midIds||[]).map(i=>'m:'+i)]);R.camera.position.x+=.15;R.camera.updateMatrixWorld();S.tickParked(R.camera.position,R.camera);const shifted=batch.userData.parkedStats;const second=new Set([...(shifted.nearIds||[]).map(i=>'n:'+i),...(shifted.midIds||[]).map(i=>'m:'+i)]);lodStability=[...first].filter(i=>!second.has(i)).length+[...second].filter(i=>!first.has(i)).length;R.camera.position.x-=.15;R.camera.updateMatrixWorld();S.tickParked(R.camera.position,R.camera);}
      let streetWithout=null;if(batch){batch.visible=false;R.renderer.render(R.scene,R.camera);streetWithout={calls:R.renderer.info.render.calls,triangles:R.renderer.info.render.triangles};batch.visible=true;R.renderer.render(R.scene,R.camera);}
-     return {png,noLotPng,streetPng,streetStats,streetWithout,without,stalls:data?.stalls||0,cars:cars.length,collisions,lane,batch:overviewBatch,calls:rendered.calls,triangles:rendered.triangles};
+     return {png,noLotPng,streetPng,streetStats,streetWithout,lodStability,without,stalls:data?.stalls||0,cars:cars.length,collisions,lane,batch:overviewBatch,calls:rendered.calls,triangles:rendered.triangles};
     }""",{**site,'releaseVersion':json.loads((d/'release.json').read_text())['version']})
     (out/(k+'.png')).write_bytes(base64.b64decode(result.pop('png')));
     (out/(k+'-street.png')).write_bytes(base64.b64decode(result.pop('streetPng')));
@@ -62,4 +63,6 @@ with sync_playwright() as p:
  assert a['batch']['active']>=a['cars'] and a['batch']['visible']>0 and a['without'] is not None
  assert 0<a['calls']-a['without']['calls']<=a['batch']['drawMeshes']+8
  assert a['triangles']>a['without']['triangles']
+ assert a['batch']['near']<=8 and a['batch']['mid']<=16 and a['streetStats']['batch']['near']<=8 and a['streetStats']['batch']['mid']<=16
+ assert a['lodStability']<=4,'LOD churn on 15 cm camera jitter'
  assert all(p['prism'] and p['hit'] and max(abs(v) for v in p['contacts'])<=.091 for p in a['collisions'])

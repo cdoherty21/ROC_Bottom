@@ -14,7 +14,7 @@ import {distantCar} from '/car3d.js';
 import {NIGHT, WET} from '/weather.js';
 import {FX_SKY, fxUniforms} from '/facade_fx.js';
 import {vehicleModel, bodyDims} from '/vehicles.js';
-import {parkingOccupancy} from '/parking_layout.mjs';
+import {parkingOccupancy,parkingDetailTiers} from '/parking_layout.mjs';
 import {PAINTS, PARK_MIX, bodyFor, BODIES} from '/car_core.mjs';
 import {mergeGeometries} from '/vendor/three_addons.js';
 
@@ -482,23 +482,19 @@ function tickLotBatches(eye,camera){
   if(!scene){lotRoot.removeFromParent();for(const b of LOT_BATCHES.values())for(const m of b.meshes){m.removeFromParent();m.dispose();}LOT_BATCHES.clear();lotNear.clear();lotMid.clear();return;}
   if(lotRoot.parent!==scene)scene.add(lotRoot);
   if(camera){camera.updateMatrixWorld();lotView.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);lotFrustum.setFromProjectionMatrix(lotView);}
-  const visible=new Map(),live=new Set();
-  for(const it of active){
-    live.add(it.id);
-    const d2=it.pos.distanceToSquared(eye),nearLimit=low?(lotNear.has(it.id)?26:22):(lotNear.has(it.id)?PARK_EXIT:PARK_NEAR),near=d2<nearLimit**2;
-    if(near)lotNear.add(it.id);else lotNear.delete(it.id);
-    // Existing road-traffic shell only beyond normal traffic detail distance.
-    const midLimit=(low?36:68)+(lotMid.has(it.id)?(low?5:6):0),mid=!near&&d2<midLimit*midLimit;
-    if(mid)lotMid.add(it.id);else lotMid.delete(it.id);
-    // Keep near instances and a conservative shadow halo even outside the
+  const visible=new Map(),distances=active.map(it=>({id:it.id,d:it.pos.distanceTo(eye),it}));
+  const tier=parkingDetailTiers(distances,lotNear,lotMid,low);
+  lotNear.clear();for(const id of tier.near)lotNear.add(id);
+  lotMid.clear();for(const id of tier.mid)lotMid.add(id);
+  for(const {it,d} of distances){
+    const near=lotNear.has(it.id),mid=lotMid.has(it.id);
+    // Keep nearby instances and a conservative shadow halo even outside the
     // image. Frustum rejection is only beyond the detailed-model range.
-    if(camera&&d2>(low?40:48)**2){lotSphere.center.copy(it.pos);lotSphere.radius=12;
+    if(camera&&d>(low?40:48)){lotSphere.center.copy(it.pos);lotSphere.radius=12;
       if(!lotFrustum.intersectsSphere(lotSphere))continue;}
     const key=bodyFor(it.kind,it.variant)+':'+(near?'near':mid?'mid':'ultra');
     (visible.get(key)||visible.set(key,[]).get(key)).push(it);
   }
-  for(const id of lotNear)if(!live.has(id))lotNear.delete(id);
-  for(const id of lotMid)if(!live.has(id))lotMid.delete(id);
   for(const [key,b] of LOT_BATCHES)if(!visible.has(key)){for(const m of b.meshes){m.count=0;m.visible=false;}b.signature='';}
   for(const [key,list] of visible){
     list.sort((a,b)=>a.id.localeCompare(b.id));
@@ -519,7 +515,7 @@ function tickLotBatches(eye,camera){
     for(const m of b.meshes){list.forEach((it,i)=>{m.setMatrixAt(i,it.matrix);if(m.userData.paint)m.setColorAt(i,it.paint);});
       m.count=list.length;m.visible=true;m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;}
   }
-  lotRoot.userData.parkedStats={active:active.length,visible:[...visible.values()].reduce((n,a)=>n+a.length,0),groups:[...visible.keys()].length,drawMeshes:[...LOT_BATCHES.values()].reduce((n,b)=>n+b.meshes.filter(m=>m.visible).length,0),near:[...visible].filter(([k])=>k.endsWith(':near')).reduce((n,[,v])=>n+v.length,0),mid:[...visible].filter(([k])=>k.endsWith(':mid')).reduce((n,[,v])=>n+v.length,0),ultra:[...visible].filter(([k])=>k.endsWith(':ultra')).reduce((n,[,v])=>n+v.length,0)};
+  lotRoot.userData.parkedStats={active:active.length,visible:[...visible.values()].reduce((n,a)=>n+a.length,0),groups:[...visible.keys()].length,drawMeshes:[...LOT_BATCHES.values()].reduce((n,b)=>n+b.meshes.filter(m=>m.visible).length,0),near:[...visible].filter(([k])=>k.endsWith(':near')).reduce((n,[,v])=>n+v.length,0),mid:[...visible].filter(([k])=>k.endsWith(':mid')).reduce((n,[,v])=>n+v.length,0),ultra:[...visible].filter(([k])=>k.endsWith(':ultra')).reduce((n,[,v])=>n+v.length,0),nearIds:[...lotNear].sort(),midIds:[...lotMid].sort()};
 }
 
 // Lot occupancy is a deterministic snapshot when a region streams in. We never

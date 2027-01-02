@@ -222,3 +222,19 @@ export function parkingOccupancy(stalls,hour=12,cap=16){
   return stalls.filter(s=>!s.reserved&&hashId(s.id+':occupancy')/4294967296<(density[s.category]??density.general))
     .map(s=>({...s,rank:hashId(s.id+':rank')})).sort((a,b)=>a.rank-b.rank||a.id.localeCompare(b.id)).slice(0,cap);
 }
+
+/** Pure bounded detail selection (presentation only). Close-priority with
+ * 3m ranking hysteresis; distance entry/exit ranges preserve the usual LOD
+ * hysteresis. Auto retains every distance-eligible vehicle. */
+export function parkingDetailTiers(distances,previousNear=new Set(),previousMid=new Set(),low=false){
+  const rank=(set)=> (a,b)=>{
+    const score=x=>x.d<8?x.d-1000:x.d-(set.has(x.id)?3:0);
+    return score(a)-score(b)||a.id.localeCompare(b.id);
+  };
+  const nearCandidates=distances.filter(x=>x.d<(low?(previousNear.has(x.id)?26:22):(previousNear.has(x.id)?40:34)));
+  const near=new Set((low?nearCandidates.sort(rank(previousNear)).slice(0,8):nearCandidates).map(x=>x.id));
+  const keepMid=new Set([...previousMid,...previousNear]);
+  const midCandidates=distances.filter(x=>!near.has(x.id)&&x.d<(low?(previousMid.has(x.id)?41:36):(previousMid.has(x.id)?74:68)));
+  const mid=new Set((low?midCandidates.sort(rank(keepMid)).slice(0,16):midCandidates).map(x=>x.id));
+  return {near,mid};
+}
