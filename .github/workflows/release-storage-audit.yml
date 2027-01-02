@@ -11,7 +11,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-        with: {ref: "${{ github.event.pull_request.head.sha }}"}
+        with: {ref: "${{ github.event.pull_request.head.sha }}", fetch-depth: 0}
       - uses: actions/checkout@v4
         with:
           ref: 9481ac8f8875434d1da79f1b9ffbe4b931511de4
@@ -43,7 +43,7 @@ jobs:
           PY
           node --input-type=module <<'JS'
           import fs from 'node:fs';import {packReleaseProps} from './tools/release_prop_pack.mjs';
-          const r=packReleaseProps('work/main-fixture');if(r.files<1||r.saved<1000000)throw Error('No meaningful lossless savings');
+          const size=dir=>fs.readdirSync(dir).reduce((n,k)=>{const p=dir+'/'+k,s=fs.statSync(p);return n+(s.isDirectory()?size(p):s.size);},0);const before=size('work/main-fixture'),r=packReleaseProps('work/main-fixture'),after=size('work/main-fixture');r.siteBefore=before;r.siteAfter=after;if(before-after!==r.saved||r.files<1||r.saved<1000000)throw Error('No meaningful lossless savings');
           fs.writeFileSync('qa-prop-pack.json',JSON.stringify(r,null,2));console.log('Transport exact byte savings',r.files,r.before,r.after,r.manifestBytes,r.saved);
           JS
       - run: python -u qa/check_release_prop_pack_browser.py
