@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {EmergencyCalls,sprayContacts} from '../emergency_core.mjs';
+const c=new EmergencyCalls(),at={x:5,y:3};
+assert(!c.call('911',at));assert(c.call('fire',at));assert(!c.call('police-assist',at));assert.equal(c.status().state,'call queued');
+const unit={id:'fictional-unit',serviceDwell:0};assert(c.start(unit,{x:10,y:12}));assert.equal(c.active.state,'responding');
+for(let i=0;i<50;i++)c.tick(.2,[unit],at,false);assert.equal(c.active.remaining,9);
+unit.serviceDwell=11;for(let i=0;i<46;i++)c.tick(.2,[unit],at,false);assert.equal(c.active,null);assert(!c.call('police-assist',at));
+for(let i=0;i<105;i++)c.tick(.2,[],at,false);assert(c.call('police-assist',at));
+const p={x:6,y:0,state:'walk',persona:'commuter'},child={...p,persona:'student'},behind={...p,x:-6},occluded={...p,y:1};
+assert.deepEqual(sprayContacts({x:0,y:0,heading:0},[p,child,behind,occluded],(x,y)=>y===1),[p]);
+console.log('fictional emergency state and bounded spray overlap ok');

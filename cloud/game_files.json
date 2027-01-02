@@ -61,6 +61,7 @@
   "/game_shell.js": "game_shell.js",
   "/game_theme.css": "game_theme.css",
   "/gameplay.js": "gameplay.js",
+  "/emergency_core.mjs": "emergency_core.mjs",
   "/cyclist_core.mjs": "cyclist_core.mjs",
   "/cyclist3d.js": "cyclist3d.js",
   "/traffic_motion.mjs": "traffic_motion.mjs",

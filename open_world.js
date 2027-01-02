@@ -6,7 +6,7 @@ import * as THREE from '/vendor/three.module.min.js';
 import {ringoModel,animateRingo} from './ringo3d.js';
 import {makeHuman, Animator, CIVILIANS, STORY_LOOKS, streetLook} from '/connor.js';
 import {humanoidReady, makeSkinned, ClipAnimator} from '/humanoid.js';
-import {vehicleModel, trafficModel, serviceTrafficModel, TRAFFIC_MIX, KINDS, bodyDims} from '/vehicles.js';
+import {vehicleModel, trafficModel, serviceTrafficModel, serviceVehicleModel, TRAFFIC_MIX, KINDS, bodyDims} from '/vehicles.js';
 import {PAINTS, BODIES, fleetVariant} from '/car_core.mjs';
 import {PlayerVehicleController,chassisSpeed,chasePitch} from '/driving_core.mjs';
 import {TireFX,FootprintFX} from '/tire_fx3d.js';
@@ -25,6 +25,7 @@ import {mappedAmbientVenue} from './ambient_stops.mjs';
 import {makeBike,poseBike} from './cyclist3d.js';
 import {Nav, Companion, Missions, roadGraph, footGraph, CrowdBudget, Traffic, CITY_SERVICE, serviceGreeting, Arsenal, wheelPick, Loadout, WHEEL, DRIVABLE, ROAD_HALF, LANE} from '/gameplay.js';
 import {createPolice} from '/police_world.js';
+import {EmergencyCalls,sprayContacts} from '/emergency_core.mjs';
 import {wantedHUD} from '/police.js';
 import {Junctions3D} from '/junctions3d.js';
 import {makeSave, greeting, respawnSite, wakeLines} from '/world_sim.js';
@@ -237,7 +238,7 @@ export function createOpenWorld(api) {
   // The player's car is a holder group, so the body can change when Connor borrows a traffic car (E).
   const carMesh = new THREE.Group(); root.add(carMesh);
   let carBody = null, occupant = null;
-  function setCarBody(kind, color, variant = 0) {
+  function setCarBody(kind, color, variant = 0, service = null) {
     tireFX.breakTrail();
     if(occupant){
       // An abandoned, not-yet-completed transfer returns a still-valid original
@@ -246,8 +247,9 @@ export function createOpenWorld(api) {
       if(old.e&&old.kind&&Number.isFinite(old.x)&&Math.hypot(old.x-me.x,old.y-me.y)<90&&!traffic.cars.some(c=>c.id===old.id))traffic.cars.push({...old,speed:0,wait:0});
       root.remove(occupant.model);occupant.model.traverse(o=>o.skeleton?.dispose());occupant=null;delete car.occupantLook;
     }
-    if (carBody) { carBody.userData.disposeDoor?.();carBody.userData.disposeGroundContact?.(); carMesh.remove(carBody); }
-    carBody = vehicleModel(kind, color, variant, {driver: 'player'}); car.variant = variant; carMesh.add(carBody); carMesh.userData.wheels = carBody.userData.wheels; carMesh.userData.name = carBody.userData.name;
+    if (carBody) { carBody.userData.disposeDoor?.();carBody.userData.disposeService?.();carBody.userData.disposeGroundContact?.(); carMesh.remove(carBody); }
+    car.service=kind==='plow'&&service==='fire'?'fire':null;
+    carBody = car.service?serviceVehicleModel('fire','plow',variant):vehicleModel(kind, color, variant, {driver: 'player'}); car.variant = variant; carMesh.add(carBody); carMesh.userData.wheels = carBody.userData.wheels; carMesh.userData.name = carBody.userData.name;
     car.kind = CLASSES[kind] ? kind : 'sedan'; carDims = {...bodyDims(kind, variant)};
     const spec=BODIES[carBody.userData.body];
     carAudio.kind=vehicleSoundProfile(car.kind,spec);
@@ -800,16 +802,17 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     if(explorer.interact())return true;
     if (!me.swimming && !me.action && car.placed && Math.hypot(me.x - car.x, me.y - car.y) < Math.max(3.6,carDims.len/2+1.2)) { startApproach(); return true; }
     // The selected traffic driver remains visible until the fictional occupied-entry animation completes.
-    const tc = traffic.cars.filter(c => Math.hypot(me.x - c.x, me.y - c.y) < 3.6).sort((a, b) => Math.hypot(me.x - a.x, me.y - a.y) - Math.hypot(me.x - b.x, me.y - b.y))[0];
-    if(tc?.service&&!me.swimming&&!me.action){
+    const tc = traffic.cars.filter(c => Math.hypot(me.x - c.x, me.y - c.y) < (c.service==='fire'?4.8:3.6)).sort((a, b) => Math.hypot(me.x - a.x, me.y - a.y) - Math.hypot(me.x - b.x, me.y - b.y))[0];
+    if(tc?.service&&tc.service!=='fire'&&!me.swimming&&!me.action){
       if(tc.speed<.4&&me.grounded){if((tc.lastGreeting??-1000)+9>traffic.t)return true;tc.lastGreeting=traffic.t;if(!sideLayer.offerFromWorker?.(tc.service,{x:tc.x,y:tc.y,z:tc.z})&&!voicedPeds.say(spokenService(tc),pedRelative(tc)))say([CITY_SERVICE[tc.service].label+': '+serviceGreeting(tc.service)],5);}
       else toast('Wait for the service vehicle to stop before talking.');
       return true;
     }
     if (tc && !me.swimming && !me.action) {
+      if(tc.service==='fire'&&tc.speed>.5){toast('Wait until the fire truck is stopped.');return true;}
       archiveOwnedRide();traffic.cars.splice(traffic.cars.indexOf(tc), 1);
       Object.assign(car, {x: tc.x, y: tc.y, z: tc.z ?? vehicleGroundAt(tc.x, tc.y, me.z + .6), heading: tc.heading, speed: 0, steer: 0, vx: 0, vy: 0, r: 0, health: 100, placed: true}); wreckSaid = false;
-      carColor = tc.gregJob?0xdd8122:carColors[tc.color]; setCarBody(tc.kind || TRAFFIC_MIX[idNum(tc.id) % TRAFFIC_MIX.length], carColor, fleetVariant(tc.kind || TRAFFIC_MIX[idNum(tc.id) % TRAFFIC_MIX.length],idNum(tc.id)));
+      carColor = tc.gregJob?0xdd8122:carColors[tc.color]; setCarBody(tc.kind || TRAFFIC_MIX[idNum(tc.id) % TRAFFIC_MIX.length], carColor, fleetVariant(tc.kind || TRAFFIC_MIX[idNum(tc.id) % TRAFFIC_MIX.length],idNum(tc.id)),tc.service);
       car.fuelLitres=normalizedFuel(car.kind,tc.fuelLitres,'traffic:'+tc.id);car.fuelEmptyNotified=false;
       seatOccupant(idNum(tc.id)%128,tc);
       // Adopted holder is visible while walking up to the same car. Clear a
@@ -1522,8 +1525,8 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     // Ordinary parked saves must not spawn a solid car into a nearby player.
     if(!resume&&capsuleHitsPrism(me.x,me.y,me.z,vehiclePrism({...pc,heading},dims,origin.z)))return false;
     pendingCar=null;
-    if(kind!==car.kind||variant!==car.variant||(pc.color??carColor)!==carColor){
-      carColor=pc.color??carColor;setCarBody(kind,carColor,variant);
+    if(kind!==car.kind||variant!==car.variant||(pc.color??carColor)!==carColor||(pc.service||null)!==car.service){
+      carColor=pc.color??carColor;setCarBody(kind,carColor,variant,pc.service);
     }
     Object.assign(car,{x:pc.x,y:pc.y,z:origin.z,heading,garageId:pc.garageId??null,storyToken:pc.storyToken??null,health:pc.health??100,vx:0,vy:0,vz:0,r:0,speed:0,steer:0,pitch:0,roll:0,engine:false,placed:true,fuelLitres:normalizedFuel(kind,pc.fuelLitres,'saved:'+pc.x+':'+pc.y),fuelEmptyNotified:false});
     carMesh.visible=true;
@@ -1538,7 +1541,33 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     }
     return true;
   }
-  const storyLayer=createStory({root,store,gps,interior:api.storyInterior,personalProgression,explorer,say,toast,keys,loaded,sideMissions:sideLayer,previewMission:api.storyPreview,groundAt:walkGroundAt,makeActor:pedModel,humanoidReady,assignVehicle:assignStoryVehicle,vehicleLocation:()=>car.placed?{x:car.x,y:car.y}:null,storyWeather:api.storyWeather,storyTime:api.storyTime,storyStart:api.storyStart,saveNow:api.saveNow,claimReward:(id,amount)=>police.claimReward(id,amount),fightWalkable:(x,y)=>nav.walkable(x,y)&&api.sidewalkAt?.(x,y)!=='vehicle',encounterHurt:amount=>police.hurt(amount,'story encounter'),encounterHit:()=>{api.shake?.(.12);thump.thud(.3);},phoneHour:()=>api.world?.().hour,phoneWorld:()=>api.world?.(),socialBlocked:()=>!!(api.review||api.demoCar||api.busy?.()||api.failureActive?.()||!!sideLayer.core.mission||!!job),faceWork:t=>{if(Math.hypot(me.x-t.x,me.y-t.y)>.1)me.heading=Math.atan2(t.y-me.y,t.x-me.x);me.speed=0;me.vx=me.vy=0;},
+  // Closed-world fictional dispatch. Reuse the existing service traffic and
+  // rendering pools; only one incident is active and no real numbers/routes exist.
+  const emergency=new EmergencyCalls(),flameGroup=new THREE.Group();root.add(flameGroup);
+  const flameGeo=new THREE.ConeGeometry(.27,.85,7),flameMat=new THREE.MeshBasicMaterial({color:0xff8130,transparent:true,opacity:.84});
+  for(let i=0;i<7;i++){const m=new THREE.Mesh(flameGeo,flameMat);m.position.set(Math.sin(i*2.4)*.45,.3,Math.cos(i*2.4)*.45);flameGroup.add(m);}
+  const sprayGeo=new THREE.BufferGeometry(),sprayPositions=new Float32Array(42*3);
+  sprayGeo.setAttribute('position',new THREE.BufferAttribute(sprayPositions,3));const sprayMesh=new THREE.Points(sprayGeo,new THREE.PointsMaterial({color:0xc1e6ff,size:.095,transparent:true,opacity:.7,depthWrite:false}));root.add(sprayMesh);sprayMesh.frustumCulled=false;
+  flameGroup.visible=sprayMesh.visible=false;let splashT=0,touchSpray=false;
+  const sprayButton=document.createElement('button');sprayButton.type='button';sprayButton.textContent='Spray water';sprayButton.setAttribute('aria-label','Spray water');sprayButton.hidden=true;sprayButton.style.cssText='position:fixed;right:20px;bottom:128px;z-index:8;padding:13px;border-radius:14px;border:1px solid #b1e3fc;background:#244354ee;color:white;font:600 14px system-ui;touch-action:none';document.body.appendChild(sprayButton);
+  sprayButton.addEventListener('pointerdown',e=>{sprayButton.setPointerCapture?.(e.pointerId);touchSpray=true;});for(const ev of ['pointerup','pointercancel','lostpointercapture'])sprayButton.addEventListener(ev,()=>touchSpray=false);
+  function callEmergency(role){if(!me.ready||api.review||api.storyPreview||api.demoCar||!loaded(me.x,me.y)){toast('Emergency services are available outdoors in free roam.');return false;}
+    const ok=emergency.call(role,driving?car:me);toast(ok?'In-game dispatch: request received.':'An in-game response is already pending.');return ok;}
+  function emergencyVisuals(dt,now){
+    const a=emergency.active,unit=a&&traffic.cars.find(c=>c.id===a.unit),onScene=a?.state==='on scene';flameGroup.visible=a?.role==='fire'&&loaded(a.x,a.y);
+    if(flameGroup.visible){flameGroup.position.copy(V3(a.x,a.y,walkGroundAt(a.x,a.y)));const k=Math.max(.05,a.remaining/9);flameGroup.scale.setScalar(.5+.5*k);for(let i=0;i<flameGroup.children.length;i++)flameGroup.children[i].scale.y=k*(.75+.3*Math.sin(now*9+i));}
+    const fireDrive=driving&&car.service==='fire'&&!boarding;const modal=storyLayer.phoneOpen||gps?.opened||shopOpen||api.busy?.()||!menu.hidden;
+    sprayButton.hidden=!(fireDrive&&!modal);if(!fireDrive||modal)touchSpray=false;
+    const playerSpray=fireDrive&&!modal&&(keys.has('y')||touchSpray);const aiSpray=unit&&onScene&&a.role==='fire';
+    sprayMesh.visible=!!(playerSpray||aiSpray);splashT=Math.max(0,splashT-dt);
+    if(!sprayMesh.visible)return;
+    const source=playerSpray?car:unit,angle=playerSpray?car.heading:Math.atan2(a.y-unit.y,a.x-unit.x),dx=Math.cos(angle),dy=Math.sin(angle),z=vehicleGroundAt(source.x,source.y)+2.3;
+    for(let i=0;i<42;i++){const t=((i/42+now*.6)%1),side=Math.sin(i*2.4)*t*.7,j=i*3;const r=1.6+t*7;const p=V3(source.x+dx*r-dy*side,source.y+dy*r+dx*side,z+.7*Math.sin(t*Math.PI)-t*1.5);sprayPositions[j]=p.x;sprayPositions[j+1]=p.y;sprayPositions[j+2]=p.z;}
+    sprayGeo.attributes.position.needsUpdate=true;
+    if(playerSpray&&splashT===0){splashT=.7;for(const p of sprayContacts(car,traffic.peds,(x,y)=>[.25,.5,.75,1].some(t=>{const a=car.x+(x-car.x)*t,b=car.y+(y-car.y)*t;return colliderHit(a,b,walkGroundAt(a,b)+.5);})))traffic.knock(p,car.x,car.y,1.5);
+      if(a?.role==='fire'&&Math.hypot(a.x-car.x,a.y-car.y)<9)a.remaining=Math.max(0,a.remaining-.6);}
+  }
+  const storyLayer=createStory({root,store,gps,interior:api.storyInterior,personalProgression,explorer,say,toast,keys,loaded,sideMissions:sideLayer,emergencyCall:callEmergency,emergencyStatus:()=>emergency.status(),previewMission:api.storyPreview,groundAt:walkGroundAt,makeActor:pedModel,humanoidReady,assignVehicle:assignStoryVehicle,vehicleLocation:()=>car.placed?{x:car.x,y:car.y}:null,storyWeather:api.storyWeather,storyTime:api.storyTime,storyStart:api.storyStart,saveNow:api.saveNow,claimReward:(id,amount)=>police.claimReward(id,amount),fightWalkable:(x,y)=>nav.walkable(x,y)&&api.sidewalkAt?.(x,y)!=='vehicle',encounterHurt:amount=>police.hurt(amount,'story encounter'),encounterHit:()=>{api.shake?.(.12);thump.thud(.3);},phoneHour:()=>api.world?.().hour,phoneWorld:()=>api.world?.(),socialBlocked:()=>!!(api.review||api.demoCar||api.busy?.()||api.failureActive?.()||!!sideLayer.core.mission||!!job),faceWork:t=>{if(Math.hypot(me.x-t.x,me.y-t.y)>.1)me.heading=Math.atan2(t.y-me.y,t.x-me.x);me.speed=0;me.vx=me.vy=0;},
     resolveWalk:(x,y)=>{
       if(!loaded(x,y))return null;
       const a=nav.nearestWalkable(x,y,5);
@@ -1610,7 +1639,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     footprint(x,y,z,heading){if(!driving&&!boarding&&!api.storyInterior?.active)footprintFX.emit(x,y,z,heading);},
     get occupiedOnFoot(){return !!(boarding?.occupied||boarding?.reactionLeft>0);}, get occupiedEntry(){return {seated:!!occupant,active:!!boarding?.occupied,progress:boarding?.occupied?boarding.preT/OCCUPIED_ACTION_SECONDS:0};}, get driving() { return driving; }, get carLinearSpeed(){return chassisSpeed(car);}, get carCenterZ(){return (car.chassisZ??car.z??me.z)+(carDims.tune?.h??CLASSES[car.kind]?.h??.55);}, get carAction(){return boarding?.pose||storyLayer.workPose()||sideLayer.workPose()||null;}, get boardingView(){return boarding?{kind:boarding.kind,side:boarding.stand.side,x:car.x,y:car.y,z:car.z,heading:car.heading,progress:boarding.t/CAR_ACTION_SECONDS,occupantScene:boarding.landing||null}:null;}, get equipProgress(){return equipMotion>0?1-equipMotion/.52:null;}, cancelInteraction, get seat() { const e = carBody?.userData.eye; return e && [e[0], e[1] - .3, e[2]]; }, get aiming() { return !driving && !boarding && arsenal.current !== 'unarmed'; }, get timeScale() { return wheelOpen && slowmo ? .25 : 1; },
     weaponPose, viewWeapon, get sights(){return sights;}, get wheelOpen(){return wheelOpen;}, pistol, get pistolStance() { return pistol.stance; },
-    missionLanding,commitMissionLanding,requestMissionTravel,ringo, missions, story:storyLayer, npcVoices:voicedPeds, personalProgression, sideMissions:sideLayer, explorer, car, traffic, cyclists, arsenal, nav, targets, command, enterCar, exitCar, releaseAt, vehicleCollisionShapes, interact, fire, items, openWheel, closeWheel, police, junctions3d, graph: () => graph, punch, inReach, strike,
+    missionLanding,commitMissionLanding,requestMissionTravel,ringo, missions, emergency, story:storyLayer, npcVoices:voicedPeds, personalProgression, sideMissions:sideLayer, explorer, car, traffic, cyclists, arsenal, nav, targets, command, enterCar, exitCar, releaseAt, vehicleCollisionShapes, interact, fire, items, openWheel, closeWheel, police, junctions3d, graph: () => graph, punch, inReach, strike,
     hurt: (amount, why) => police.hurt(amount, why),
     save: clock => {ringo.persist();return makeSave({me:boarding?{...me,...boarding.safe}:me, car:car.placed?garageCurrent():pendingCar?{...pendingCar,placed:true}:garageCurrent(), driving:driving||(!car.placed&&pendingCar?.resumeDriving===true), clock, health:police.health, garage});},
     // Restore a save (play3d calls this once the world around the saved spot has loaded).
@@ -1901,7 +1930,8 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       const snowWorking=cycleWorld.season==='winter'&&cycleWeather==='snow'&&SNOW.value>.25;
       plowTrail.visible=snowWorking&&plowMarks>0;
       if(!snowWorking&&plowMarks){plowMarks=plowCursor=0;plowTrailGeo.setDrawRange(0,0);}
-      traffic.update(dt, {serviceFixtures:api.serviceFixtures,season:cycleWorld.season,weather:cycleWeather,snow:SNOW.value,gregCap:LOW?1:2,gregDriveAllowed,player: {x: me.x, y: me.y}, viewer:{...viewDir(),aspect:camera.aspect,fov:camera.fov}, pedCap:Math.max(LOW?12:26,basePeds-reduction*2)-cyclists.actors.length, carCap:Math.max(LOW?9:22,baseCars-reduction), obstacles, hidden, carMotionAllowed:trafficMotionAllowed, carPathAllowed:(x,y,h=0,bus=false)=>{
+      emergency.tick(dt,traffic.cars,me,!api.review&&!api.storyPreview&&!api.demoCar&&!storyLayer.working&&!sideLayer.working&&!police.wanted.stars);
+      traffic.update(dt, {emergencyRequest:emergency.pending,onEmergencySpawn:(unit,p)=>emergency.start(unit,p),serviceFixtures:api.serviceFixtures,season:cycleWorld.season,weather:cycleWeather,snow:SNOW.value,gregCap:LOW?1:2,gregDriveAllowed,player: {x: me.x, y: me.y}, viewer:{...viewDir(),aspect:camera.aspect,fov:camera.fov}, pedCap:Math.max(LOW?12:26,basePeds-reduction*2)-cyclists.actors.length, carCap:Math.max(LOW?9:22,baseCars-reduction), obstacles, hidden, carMotionAllowed:trafficMotionAllowed, carPathAllowed:(x,y,h=0,bus=false)=>{
         const clear=(a,b)=>{const surface=api.sidewalkAt?.(a,b);return loaded(a,b)&&(surface==='vehicle'||surface==null&&!!roadAt(a,b))&&!colliderHit(a,b,groundAt(a,b)+.6);};
         const w=bus?1.2:.85,s=Math.sin(h)*w,c=Math.cos(h)*w;return clear(x,y)&&clear(x+s,y-c)&&clear(x-s,y+c);
       }, carSpawnAllowed: (x,y) => loaded(x,y) && !colliderHit(x,y,groundAt(x,y)+.7), commotion: [...commotion, ...scared], blocked: (x,y)=>walkBlocked(x,y)||cyclists.actors.some(b=>Math.hypot(x-b.x,y-b.y)<.9), sidewalk:pedSidewalk, ambientShops:plaquesPlaced?SHOPS.filter(sh=>sh.kind!=='courier'&&sh.lit):[], sirens: police.sirens, ...(api.world ? {density: api.world().density, rain: api.world().rain, hour:api.world().hour, day:api.world().day} : {})});
@@ -1912,14 +1942,16 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
         highwayTraffic.update(dt,{player:{x:driving?car.x:me.x,y:driving?car.y:me.y},obstacles:block,hidden,loaded,ground:at,cap:Math.round(Math.max(3,(LOW?18:34)*Math.min(1,.25+density*.75)-city.length*.25)),rain:!!api.world?.().rain,allowed:trafficMotionAllowed,dimensions:c=>bodyDims(c.kind,fleetVariant(c.kind,idNum(c.id)))});
         traffic.cars=[...city,...highwayTraffic.cars]; }
       for (const ev of traffic.events.splice(0)) if(ev.type==='greg-plow'){markPlowedDrive(ev);const dx=ev.x-camera.position.x,dy=ev.y+camera.position.z,f=viewDir(),L=Math.hypot(f.x,f.y)||1;if(Math.hypot(dx,dy)<22)soundCue('engine-heavy-load',{gain:.10,cooldown:7,emitter:'greg-plow',rel:{x:dx*f.y/L-dy*f.x/L,y:dx*f.x/L+dy*f.y/L}});}else if(ev.type==='greg-job-complete'){try{store.setItem('roc.greg.plow.v1',JSON.stringify({day:traffic.gregDay,keys:[...traffic.gregDone]}));}catch{}}else if (ev.type === 'honk') { const d = camera.position, f = viewDir(), dx = ev.x - d.x, dy = ev.y + d.z, L = Math.hypot(f.x, f.y) || 1; blip('horn', {x: dx * f.y / L - dy * f.x / L, y: dx * f.x / L + dy * f.y / L}); }
+      emergencyVisuals(dt,now);
       npcAudioTick(dt);
       police.update(dt);
       junctions3d.update(dt, graph, traffic.t, me);
       const live = new Set();let closeContactBudget=3;
       for (const c of traffic.cars) {
-        live.add(c.id); const m = meshFor(carPool, c.id, () => c.gregJob?gregWorkerModel(c):c.service?serviceTrafficModel(c.service,c.kind,fleetVariant(c.kind,idNum(c.id)),LOW):trafficModel(c.kind || TRAFFIC_MIX[idNum(c.id) % TRAFFIC_MIX.length], carColors[c.color], fleetVariant(c.kind || TRAFFIC_MIX[idNum(c.id) % TRAFFIC_MIX.length],idNum(c.id)), LOW));
+        live.add(c.id); const m = meshFor(carPool, c.id, () => c.gregJob?gregWorkerModel(c):c.service==='police-assist'?vehicleModel('police',0xf6f5f2,0,{low:LOW}):c.service?serviceTrafficModel(c.service,c.kind,fleetVariant(c.kind,idNum(c.id)),LOW):trafficModel(c.kind || TRAFFIC_MIX[idNum(c.id) % TRAFFIC_MIX.length], carColors[c.color], fleetVariant(c.kind || TRAFFIC_MIX[idNum(c.id) % TRAFFIC_MIX.length],idNum(c.id)), LOW));
         m.position.copy(V3(c.x, c.y, rideZ(c))); m.rotation.y = c.heading + Math.PI / 2; m.visible = true;m.userData.servicePose?.(c,dt,traffic.t);
         const d2=m.position.distanceToSquared(camera.position);
+        if(c.service==='police-assist'&&m.userData.lightbar){const ph=Math.floor(now*5)%2;for(const b of m.userData.lightbar.red)b.emissiveIntensity=ph?2:.1;for(const b of m.userData.lightbar.blue)b.emissiveIntensity=ph?.1:2;}
         const close=m.userData.updateRange ? m.userData.updateRange(c.service?Math.min(d2,camera.position.distanceToSquared(m.position)):d2) : m;
         if (close && d2<3600) {
           close.rotation.x=c.pitch||0;close.rotation.z=c.roll||0;
@@ -1998,14 +2030,14 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       const explorerHud=explorer.hud();if(explorerHud)bits.push(explorerHud);
       if (obj) bits.push(`<b>${esc(obj.id === 'plate' ? DATA.missions.plate.title : DATA.missions.whitehot.title)}</b> · ${esc(obj.text)}`);
       if (ringo.mode !== 'follow' || ringo.task?.failed) bits.push(`Ringo: ${esc(ringo.status)}`);
-      if (driving) {bits.push('<kbd>E</kbd> exit vehicle');const station=nearbyFuel();if(station)bits.push('<kbd>G</kbd> refill · '+esc(station.name));}
+      if (driving) {bits.push('<kbd>E</kbd> exit vehicle');if(car.service==='fire')bits.push('<kbd>Y</kbd> spray water');const station=nearbyFuel();if(station)bits.push('<kbd>G</kbd> refill · '+esc(station.name));}
       else if (api.gregNear?.()) bits.push('<kbd>E</kbd> Greg’s Plow Palace workshop');
       else if (nearCar) bits.push('<kbd>E</kbd> drive');
       else if (!storyLayer.enabled && wh === 'available' && Math.hypot(me.x - S.stand.x, me.y - S.stand.y) < 6) bits.push('<kbd>E</kbd> talk to the white-hot stand');
       else if(!storyLayer.working&&!sideLayer.working){
         const worker=traffic.peds.find(p=>p.serviceRole&&Math.hypot(p.x-me.x,p.y-me.y)<2.4&&p.state==='service');
         const service=traffic.cars.find(c=>c.service&&c.speed<.4&&Math.hypot(c.x-me.x,c.y-me.y)<3.6);
-        if(worker||service){const role=worker?.serviceRole||service.service;bits.push('<kbd>E</kbd> talk · '+esc(CITY_SERVICE[role].label));}
+        if(worker||service){const role=worker?.serviceRole||service.service;bits.push(role==='fire'?'<kbd>E</kbd> enter fire truck':'<kbd>E</kbd> talk · '+esc(CITY_SERVICE[role].label));}
       }
       if (!driving&&!nearCar&&!shopOpen) { const sh = shopAt(SHOPS, me.x, me.y, 3.5); if (sh) bits.push(`<kbd>E</kbd> ${esc(sh.label)}${sh.lit ? '' : ' (closed)'}`); }
       if (job) bits.push(`<b>Delivery</b> · ${esc(job.offer.to.address)} · ${jobClock(job.remaining)}${job.remaining < 0 ? ' late' : ''} · $${job.value}`);
