@@ -4,7 +4,7 @@ Made by `python3 tools/photoreal/status.py`; do not edit by hand. The same mark 
 
 | Mark | Meaning | Count |
 |---|---|---|
-| Built from real pictures | At least the main front follows photographs or video of that building | 142 buildings, 0 homes |
+| Built from real pictures | At least the main front follows photographs or video of that building | 147 buildings, 0 homes |
 | Estimate | Real outline, style, year and size from public records; no picture was used for its looks | 9541 homes |
 | Invented | Made for the story | 1 |
 | Plain map shape | Not built yet | everything else |
@@ -927,6 +927,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | 740 Hudson Avenue (`stjacob`) | North and east sides are estimates. |
 | Academy Building (`academy`) | Carving is simplified. The sides, the rear tower and the roof of the back wing are estimates. |
 | Alliance Building (`alliance`) | nothing noted |
+| Andrews Terrace (`andrews`) | Which floors have balconies where is an estimate in the same pattern. |
 | Anthology (`anthology`) | The East Avenue front carries the corner’s pattern round and is an estimate, with no shop signs because no current shop was confirmed. The north end and back are estimates. |
 | Aqueduct Building (`aqueduct`) | The back of the Broad Street wing, low roofs and small sizes are estimates. Mercury is simplified. |
 | Atrium Building (`atrium`) | The sloping roof glass and the rear are estimates. |
@@ -1005,11 +1006,14 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | REDD, 24 Winthrop Street (`redd`) | The number of windows on the south wall, the north and east walls and the side wing are estimates. |
 | RG&E Building (`rge`) | The east side and rear are estimates. |
 | RSF Restaurant Supply (`rsf`) | The loading doors, the other sides, the roof and the parking stalls are estimates. |
+| RTS Transit Center (`rts`) | The Clinton Avenue end is drawn the same way and the long sides are estimates. |
 | Reynolds Arcade (`reynolds`) | The carved eagle and winged heads are simplified. Sides, back and roof are estimates. |
 | Riedman Tower (`riedman`) | The east side is an estimate and the skyway is missing. |
 | Riki's Family Restaurant (`rikis`) | The back is an estimate. |
 | Rochester City Hall (`newcityhall`) | Carved heads, the dragon and the eagle are simplified. The alley side, courts and roof are estimates. |
 | Rochester Contemporary Art Center (`roco`) | the rest is an estimate. |
+| Rochester Riverside Convention Center (`rrcc`) | The Water Street side is an estimate. |
+| Rochester Riverside Hotel (closed) (`riverside`) | East and north sides are estimates. |
 | Rochester Savings Bank (`savingsbank`) | Carving, medallions and the bronze scrollwork are simplified. The far bays, the west side beyond the bend, the back and the roof are estimates. |
 | Royal Cafe (`royalcafe`) | Sides and back are estimates. |
 | Rundel Memorial Library (`rundel`) | South side, roof parts, planting and steps are estimates. |
@@ -1049,6 +1053,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Welcome to Rochester arch (`welcome`) | Sizes are scaled estimates. |
 | Whiting Building (`whiting`) | Carving is simplified. Sides and back are estimates. |
 | Wilder Building (`wilder`) | The south and east walls and the roof are estimates. |
+| Wyndham Rochester Downtown (`wyndham`) | The other sides are estimates in the same grid. |
 
 ## Invented
 

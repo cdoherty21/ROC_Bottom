@@ -2915,6 +2915,97 @@
    ],
    "next_step": "Owner review.",
    "owner_reviewed": false
+  },
+  {
+   "id": "andrews",
+   "name": "Andrews Terrace",
+   "district": "downtown-core",
+   "osm_id": "osm-way-136783138",
+   "map_names": [
+    "Andrews Terrace"
+   ],
+   "model": "photographic model (photoreal/andrews)",
+   "published_height_m": null,
+   "current_status": "Andrews Terrace: open",
+   "sources": [
+    "https://coniferllc.com/properties/andrews-terrace/",
+    "https://commons.wikimedia.org/wiki/File:Andrews_Terrace_Apartments,_Rochester,_New_York_-_20201017.jpg"
+   ],
+   "next_step": "Owner review.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "riverside",
+   "name": "Rochester Riverside Hotel (closed)",
+   "district": "downtown-core",
+   "osm_id": "osm-way-108356307",
+   "map_names": [
+    "Rochester Riverside Hotel (closed)"
+   ],
+   "model": "photographic model (photoreal/riverside)",
+   "published_height_m": null,
+   "current_status": "Closed since 2020; rebuilding planned to finish in 2027.",
+   "sources": [
+    "https://rbj.net/2024/11/06/61-million-makeover-planned-for-rochesters-riverside-hotel/",
+    "https://www.swbr.com/design/120-east-main/",
+    "https://spectrumlocalnews.com/nys/rochester/community/2024/11/20/project-to-revamp-vacant-rochester-riverside-hotel-sees-movement"
+   ],
+   "next_step": "Owner review.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "rrcc",
+   "name": "Rochester Riverside Convention Center",
+   "district": "downtown-core",
+   "osm_id": "osm-way-108282591",
+   "map_names": [
+    "Rochester Riverside Convention Center"
+   ],
+   "model": "photographic model (photoreal/rrcc)",
+   "published_height_m": null,
+   "current_status": "Joseph A. Floreano Rochester Riverside Convention Center: open",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Joseph_A._Floreano_Rochester_Riverside_Convention_Center",
+    "https://rbj.net/2025/12/19/rochester-convention-center-59-6m-modernization/"
+   ],
+   "next_step": "Owner review.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "rts",
+   "name": "RTS Transit Center",
+   "district": "downtown-core",
+   "osm_id": "osm-way-298002688",
+   "map_names": [
+    "RTS Transit Center"
+   ],
+   "model": "photographic model (photoreal/rts)",
+   "published_height_m": null,
+   "current_status": "RTS Transit Center: open",
+   "sources": [
+    "https://pikecs.com/portfolio/transit-center-project/",
+    "https://www.myrts.com/RTS-Transit-Center"
+   ],
+   "next_step": "Owner review.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "wyndham",
+   "name": "Wyndham Rochester Downtown",
+   "district": "downtown-core",
+   "osm_id": "osm-way-108280724",
+   "map_names": [
+    "Wyndham Rochester Downtown"
+   ],
+   "model": "photographic model (photoreal/wyndham)",
+   "published_height_m": null,
+   "current_status": "Wyndham Rochester Downtown: open",
+   "sources": [
+    "https://www.rrcc.com/index.cfm?Page=About%20Rochester",
+    "https://www.wyndhamhotels.com/wyndham/rochester-new-york/wyndham-rochester-downtown/overview"
+   ],
+   "next_step": "Owner review.",
+   "owner_reviewed": false
   }
  ]
 }

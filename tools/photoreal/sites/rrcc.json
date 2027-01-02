@@ -1,0 +1,102 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2027-01-01",
+  "use": "Convention center",
+  "address": "123 East Main Street",
+  "built": "1985",
+  "about": "City convention center on the river.",
+  "tenants": [
+   {
+    "name": "Joseph A. Floreano Rochester Riverside Convention Center",
+    "kind": "Convention center",
+    "where": "whole building",
+    "status": "open"
+   }
+  ],
+  "evidence": "River side, drum and bridge end follow two photographs; roof from the aerial photograph. The Water Street side is an estimate. The addition under construction is not shown.",
+  "sources": [
+   "https://en.wikipedia.org/wiki/Joseph_A._Floreano_Rochester_Riverside_Convention_Center",
+   "https://rbj.net/2025/12/19/rochester-convention-center-59-6m-modernization/"
+  ],
+  "signs": {
+   "name": {
+    "text": "ROCHESTER RIVERSIDE CONVENTION CENTER",
+    "style": "letters",
+    "fg": "#33404c",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   }
+  }
+ },
+ "photos": [
+  {
+   "url": "https://en.wikipedia.org/wiki/Joseph_A._Floreano_Rochester_Riverside_Convention_Center",
+   "credit": "Wikimedia Commons (looked at only)",
+   "shows": "River side and south end"
+  },
+  {
+   "url": "https://rbj.net/2025/12/19/rochester-convention-center-59-6m-modernization/",
+   "credit": "Rochester Business Journal (looked at only)",
+   "shows": "Bridge end and galleria"
+  }
+ ],
+ "evidence": "Two photographs, OSM outline, LiDAR heights, aerial photograph.",
+ "views": {
+  "rrcc-river": {
+   "note": "From the Broad Street side",
+   "x": -1165,
+   "y": 235,
+   "h": 7,
+   "yaw": 305,
+   "pitch": 6,
+   "fov": 75,
+   "hour": 12,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "rrcc-bridge": {
+   "note": "From the Main Street bridge",
+   "x": -1165,
+   "y": 392,
+   "h": 14,
+   "yaw": 238,
+   "pitch": 4,
+   "fov": 80,
+   "hour": 12,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "rrcc-street": {
+   "note": "From East Main Street",
+   "x": -1075,
+   "y": 425,
+   "h": 1.7,
+   "yaw": 200,
+   "pitch": 14,
+   "fov": 95,
+   "hour": 12,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}
