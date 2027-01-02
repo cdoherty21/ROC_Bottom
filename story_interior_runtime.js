@@ -12,6 +12,7 @@ import {roomCompanionEligible} from './ringo_assist.mjs';
 // is saved separately and does not contaminate map/vehicle coordinates.
 export function createStoryInteriorRuntime(T,api){
  const {canvas,renderer,keys,hero,anim,world,story,toast}=api;
+ let prefetched=null,walkLatch=null,walkPrevious=null;
  let active=null,pending=null,pendingWake=false,padHeld=false,drag=null,saveT=0,stepDistance=0,mapT=0;
  const steps=new Footsteps(),camera=new T.PerspectiveCamera(65,1,.045,100);
  const hint=document.createElement('div');hint.id='roc-story-interior-hint';hint.hidden=true;hint.setAttribute('role','status');
@@ -46,7 +47,7 @@ export function createStoryInteriorRuntime(T,api){
   return done;
  }
  function updateItems(){if(!active)return;active.hidden=handled(active.layout);const items=active.art.userData.missionItems;if(items?.forEach)items.forEach((object,id)=>{object.visible=!active.hidden.has(id);});}
- function save(){if(!active)return null;const {layout,p}=active;return{v:1,id:layout.id,x:p.x,z:p.z,y:p.y,yaw:p.yaw,first:p.first};}
+ function save(){if(!active)return null;const {layout,p}=active;return{v:1,id:layout.id,x:p.x,z:p.z,y:p.y,yaw:p.yaw,first:p.first,walkThrough:!!active.walkThrough};}
  function disposeArt(a){
   const geos=new Set(),mats=new Set(),textures=new Set();
   a.traverse(o=>{if(o.geometry)geos.add(o.geometry);for(const m of [].concat(o.material||[])){if(!m)continue;mats.add(m);for(const v of Object.values(m))if(v?.isTexture)textures.add(v);}});
@@ -91,9 +92,24 @@ export function createStoryInteriorRuntime(T,api){
   else r=cat.command('come',null,w);
   if(r.ok)soundCue('cat',{gain:.36,cooldown:3});toast(r.message,1800);return true;
  }
- function enter(plan,anchor,raw=null,{wake=false}={}){
+ function prefetch(plan){
+   if(!plan?.layout||active||prefetched?.id===plan.layout.id)return;
+   if(prefetched){const a=prefetched.art;if(a.userData.dispose)a.userData.dispose();else disposeArt(a);}
+   prefetched={id:plan.layout.id,art:createStoryInteriorArt(T,plan.layout)};
+ }
+ function walkEntrance(plan,t,ctx){
+   if(!plan||!ctx?.ready||ctx.driving||ctx.busy||!api.canEnter?.()) {walkPrevious=null;return false;}
+   const d=Math.hypot(ctx.x-t.x,ctx.y-t.y);
+   if(walkLatch){if(Math.hypot(ctx.x-walkLatch.x,ctx.y-walkLatch.y)<2.6)return false;walkLatch=null;}
+   if(d<9)prefetch(plan);
+   const old=walkPrevious;walkPrevious={x:ctx.x,y:ctx.y,d,id:plan.id};
+   if(!old||old.id!==plan.id||!(old.d>d&&Math.hypot(old.x-ctx.x,old.y-ctx.y)>.004)||d>.88||ctx.speed<.18)return false;
+   return enter(plan,{x:ctx.x,y:ctx.y,z:ctx.z,heading:ctx.heading},null,{walkThrough:true});
+ }
+ function enter(plan,anchor,raw=null,{wake=false,walkThrough=false}={}){
   if(active||!plan?.layout||!api.canEnter?.()||!anchor||!api.validAnchor?.(anchor))return false;
-  const layout=plan.layout,art=createStoryInteriorArt(T,layout),room=new T.Scene();
+  const layout=plan.layout,art=prefetched?.id===layout.id?prefetched.art:createStoryInteriorArt(T,layout),room=new T.Scene();
+  if(prefetched?.id===layout.id)prefetched=null;
   room.background=new T.Color(0x22252a);room.add(art);
   // This room is independent of the exterior sky; the art supplies bounded fixtures
   // and surfaces. A modest hemisphere supports character materials in all themes.
@@ -103,20 +119,20 @@ export function createStoryInteriorRuntime(T,api){
   const p=restore||(startWake?{...layout.wake.spawn}:{...e,yaw:0,first:false});p.heading=Math.atan2(-Math.cos(p.yaw),Math.sin(p.yaw));p.speed=0;
   const root=hero().root,parent=root.parent;parent.remove(root);room.add(root);
   const status=document.getElementById('ow-status'),mini=document.getElementById('minimap');
-  active={layout,art,room,p,parent,anchor:{...anchor},hidden:new Set(),exitPending:false,waking:startWake?{elapsed:0}:null,woke:false,motion:{heading:p.heading,speed:0,turnRate:0,travelled:0},hud:{status,statusDisplay:status?.style.display??'',mini,miniLabel:mini?.getAttribute('aria-label')||'Minimap'}};
+  active={layout,art,room,p,parent,walkThrough:walkThrough||wake||!!raw?.walkThrough,anchor:{...anchor},hidden:new Set(),exitPending:false,waking:startWake?{elapsed:0}:null,woke:false,motion:{heading:p.heading,speed:0,turnRate:0,travelled:0},hud:{status,statusDisplay:status?.style.display??'',mini,miniLabel:mini?.getAttribute('aria-label')||'Minimap'}};
   if(status)status.style.display='none';if(mini)mini.setAttribute('aria-label','Interior minimap: '+layout.label);
   updateItems();roomCat();
   story()?.setInteriorRoot?.(room);story()?.route();reset();canvas.dataset.interior='story';
   header.hidden=false;header.textContent=layout.label;hint.hidden=false;saveT=stepDistance=mapT=0;localMap();
-  if(!startWake)soundCue('room-door',{gain:.75});fade();api.saveNow?.();return true;
+  if(!startWake)soundCue('room-door',{gain:.75});if(!walkThrough)fade();api.saveNow?.();return true;
  }
- function exit({saveNow=true,force=false,silent=false}={}){
+ function exit({saveNow=true,force=false,silent=false,walkThrough=false}={}){
   if(!active)return false;if(!force&&!atExit())return false;
   const a=active;a.waking?.voice?.stop();
   if(!force&&!api.restoreAnchor?.(a.anchor)){toast('The exit is momentarily blocked. Try again in a moment.');return false;}
   story()?.setInteriorRoot?.(null);const root=hero().root;a.room.remove(root);a.parent.add(root);if(a.cat){a.room.remove(a.cat.model);disposeArt(a.cat.model);a.cat=null;}
-  active=null;delete canvas.dataset.interior;hint.hidden=header.hidden=true;if(a.hud.status)a.hud.status.style.display=a.hud.statusDisplay;if(a.hud.mini)a.hud.mini.setAttribute('aria-label',a.hud.miniLabel);if(a.art.userData.dispose)a.art.userData.dispose();else disposeArt(a.art);
-  reset();api.resetExterior?.();if(!silent){story()?.route();soundCue('room-door',{gain:.70});fade();}
+  walkLatch={x:a.anchor.x,y:a.anchor.y};walkPrevious=null;active=null;delete canvas.dataset.interior;hint.hidden=header.hidden=true;if(a.hud.status)a.hud.status.style.display=a.hud.statusDisplay;if(a.hud.mini)a.hud.mini.setAttribute('aria-label',a.hud.miniLabel);if(a.art.userData.dispose)a.art.userData.dispose();else disposeArt(a.art);
+  reset();api.resetExterior?.();if(!silent){story()?.route();soundCue('room-door',{gain:.70});if(!walkThrough)fade();}
   if(saveNow)api.saveNow?.();return true;
  }
  const atExit=()=>active&&interiorNear(active.layout,active.p,active.layout.entry,1.55);
@@ -213,6 +229,7 @@ export function createStoryInteriorRuntime(T,api){
     const norm=Math.max(1,Math.hypot(f,side)),mag=Math.min(1,Math.hypot(f,side)),want=mag*(keys.has('shift')||val('sprint')>.55?3.5:keyboardWalkIntent(keys)?1.55:2.05);
     p.speed+=(want-p.speed)*Math.min(1,dt*12);
     if(mag>.001){const dx=(Math.sin(p.yaw)*f+Math.cos(p.yaw)*side)/norm, dz=(Math.cos(p.yaw)*f-Math.sin(p.yaw)*side)/norm;
+     if(a.walkThrough&&dz<-.2&&Math.abs(p.x-a.layout.entry.x)<.60&&p.z<.63&&atExit()){if(exit({walkThrough:true}))return false;}
      const move=moveInterior(a.layout,p,dx*p.speed*Math.min(.1,dt),dz*p.speed*Math.min(.1,dt),{hidden:a.hidden});
      const distance=Math.hypot(move.x-p.x,move.z-p.z);p.heading=Math.atan2(-dz,dx);Object.assign(p,move);if(distance<.0001)p.speed=0;
     }
@@ -243,7 +260,7 @@ export function createStoryInteriorRuntime(T,api){
   if((mapT+=dt)>.15){mapT=0;localMap();}
   if(!paused){
    const plan=l?.interiorPlan,h=l?.hud()||'',exit=atExit();
-   hint.innerHTML=(plan?.id===a.layout.id?h:'<b>Return to the entrance to continue outside</b>')+(exit?'<br><small>E · Exit at the entrance</small>':'')+'<br><small>WASD / stick · Move · V · View · E / Use · Interact'+(a.cat?' · C · Ringo assist':a.catOutside?' · C · Ringo outside':'')+' · P · Pause</small>';
+   hint.innerHTML=(plan?.id===a.layout.id?h:'<b>Return to the entrance to continue outside</b>')+(exit?(a.walkThrough?'<br><small>Walk out through the entrance · E also exits</small>':'<br><small>E · Exit at the entrance</small>'):'')+'<br><small>WASD / stick · Move · V · View · E / Use · Interact'+(a.cat?' · C · Ringo assist':a.catOutside?' · C · Ringo outside':'')+' · P · Pause</small>';
   }
   return true;
  }
@@ -263,5 +280,5 @@ export function createStoryInteriorRuntime(T,api){
  canvas.addEventListener('pointerdown',e=>{if(active&&e.pointerType!=='mouse'&&e.clientX>=innerWidth*.45)drag={id:e.pointerId,x:e.clientX,y:e.clientY};});
  canvas.addEventListener('pointermove',e=>{if(!active||drag?.id!==e.pointerId)return;active.p.yaw+=(e.clientX-drag.x)*.005;active.p.pitch=Math.max(-.55,Math.min(.65,(active.p.pitch||0)-(e.clientY-drag.y)*.004));drag.x=e.clientX;drag.y=e.clientY;});
  for(const k of ['pointercancel','pointerup'])canvas.addEventListener(k,e=>{if(drag?.id===e.pointerId)drag=null;});
- return{enter,exit,interact,roomCatCommand,context,loaded,ground,resolveWalk,faceWork,draw,save,restore,maybeRestore,atExit,requestWake,clearPending:()=>{pending=null;pendingWake=false;},get active(){return!!active;},get scene(){return active?.room??null;},get camera(){return camera;},get id(){return active?.layout.id??null;},get label(){return active?.layout.label??null;},get position(){return active?{...active.p}:null;},stats:()=>active?{id:active.layout.id,x:active.p.x,y:active.p.y,z:active.p.z,contacts:active.p.contacts||0,motion:active.motion,ringoOutside:!!active.catOutside,ringo:active.cat?{x:active.cat.cat.x,y:active.cat.cat.y,mode:active.cat.cat.mode,anim:active.cat.cat.anim,assist:active.cat.last??null}:null,waking:!!active.waking,wakeElapsed:active.waking?.elapsed??null,wakeVoice:active.waking?.voice?.debug??null,woke:active.woke,hidden:[...active.hidden],localMap:active.hud.mini?.getAttribute('aria-label')?.startsWith('Interior minimap:'),draws:renderer.info.render.calls,triangles:renderer.info.render.triangles}:null};
+ return{enter,exit,walkEntrance,interact,roomCatCommand,context,loaded,ground,resolveWalk,faceWork,draw,save,restore,maybeRestore,atExit,requestWake,clearPending:()=>{pending=null;pendingWake=false;},get active(){return!!active;},get scene(){return active?.room??null;},get camera(){return camera;},get id(){return active?.layout.id??null;},get label(){return active?.layout.label??null;},get position(){return active?{...active.p}:null;},stats:()=>active?{id:active.layout.id,x:active.p.x,y:active.p.y,z:active.p.z,contacts:active.p.contacts||0,motion:active.motion,ringoOutside:!!active.catOutside,ringo:active.cat?{x:active.cat.cat.x,y:active.cat.cat.y,mode:active.cat.cat.mode,anim:active.cat.cat.anim,assist:active.cat.last??null}:null,waking:!!active.waking,wakeElapsed:active.waking?.elapsed??null,wakeVoice:active.waking?.voice?.debug??null,woke:active.woke,hidden:[...active.hidden],localMap:active.hud.mini?.getAttribute('aria-label')?.startsWith('Interior minimap:'),draws:renderer.info.render.calls,triangles:renderer.info.render.triangles}:null};
 }

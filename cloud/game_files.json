@@ -1,4 +1,6 @@
 {
+  "/public_interior.mjs": "public_interior.mjs",
+  "/public_interior3d.js": "public_interior3d.js",
   "/ambient_stops.mjs": "ambient_stops.mjs",
   "/failure_state.mjs": "failure_state.mjs",
   "/failure_body.mjs": "failure_body.mjs",
@@ -143,6 +145,7 @@
   "/review_controls.mjs": "review_controls.mjs",
   "/review_location.mjs": "review_location.mjs",
   "/road_grade_core.mjs": "road_grade_core.mjs",
+  "/underpass_core.mjs": "underpass_core.mjs",
   "/roc_hdr.js": "roc_hdr.js",
   "/sfx.js": "sfx.js",
   "/shafts.js": "shafts.js",
