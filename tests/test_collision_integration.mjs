@@ -12,13 +12,17 @@ const car=vehiclePrism({x:8,y:0,heading:0,kind:'sedan'},{len:4.5,width:1.8,heigh
 let occupiedFlag=null;
 class Vector3{constructor(){this.x=this.y=this.z=0;}}
 const env=vm.createContext({physics:{isBroken:b=>!!b.broken,propSolid:()=>false},chunks:new Map([['one',c]]),SHARED:null,OW:{vehicleCollisionShapes:(_x,_y,_z,_ignore,include)=>{occupiedFlag=include;return [car];}},
- rail:{bodies:[]}, FLIGHT:{near:()=>true,airport:{cartBodies:[]}}, CHARACTER,COLLISION_GROUPS,capsuleHitsPrism,pointHitsPrism,polygonHitsPrism,ringBounds,insideRing,cellItems:()=>[],sibleyHall:{hit:()=>null},
+ rail:{bodies:[]}, FLIGHT:{near:()=>true,airport:{cartBodies:[]}}, CHARACTER,COLLISION_GROUPS,capsuleHitsPrism,pointHitsPrism,polygonHitsPrism,ringBounds,insideRing,cellItems:()=>[],sibleyHall:{hit:()=>null,local:()=>[0,0]},riversideHall:{hit:()=>null},
  THREE:{Vector3},camera:{getWorldDirection(v){v.x=1;v.z=0;}},me:{x:0,y:0}});
 vm.runInContext(between(play,'function* collisionCandidates(','function ringDistance('),env);
 vm.runInContext(between(play,'function pickBuilding()','function inspectorText()'),env);
 assert.equal(vm.runInContext('pickBuilding().f.id',env),'building','inspector skips circular props when selecting building');
 assert.equal(vm.runInContext('characterSolid(8,0,0,{includeOccupied:true})',env),true,'actual walking/exit adapter includes car');
-assert.equal(occupiedFlag,true);assert.equal(vm.runInContext('characterSolid(8,0,6)',env),false,'grade-separated live car');
+assert.equal(occupiedFlag,true);env.riversideHall.hit=()=>false;building.civic='osm-way-108282591';
+assert.equal(vm.runInContext('characterSolid(4,0,0)',env),false,'open public hall admits capsule');
+env.riversideHall.hit=()=>true;assert.equal(vm.runInContext('characterSolid(4,0,0)',env),true,'public hall wall blocks capsule');
+env.riversideHall.hit=()=>null;assert.equal(vm.runInContext('characterSolid(4,0,0)',env),true,'unready public hall keeps facade closed');delete building.civic;
+assert.equal(vm.runInContext('characterSolid(8,0,6)',env),false,'grade-separated live car');
 const asyncPost={x:12,y:0,r:.2,box:[11.8,-.2,12.2,.2],base:0,top:2};c.group.userData.runtimeColliders.push(asyncPost);
 assert.equal(vm.runInContext('characterSolid(12,0,0)',env),true,'loaded runtime prop queried by capsule');
 env.poly=hullRing(12,0,0,{len:4.5,width:1.8});assert.equal(vm.runInContext('vehicleHullHit(poly,0,1.5)',env),true,'loaded runtime prop queried by chassis');

@@ -7,6 +7,8 @@ import {lens,grain} from '/lens.js';
 import {coat,air,coatScene,wear,setSunlight} from '/surface.js';
 import {ShaftPass} from '/shafts.js';
 import {SnowVolumePass} from '/weather_volume.js';
+import {mountRiverside,maskRiversideGround} from './public_interior3d.js';
+import {localRiverside,insideRiverside,RIVERSIDE} from './public_interior.mjs';
 import {mountSibley,mercantileDoor} from './sibley.js';
 import {interiors} from '/interiors.js';
 import {GREG_DEPOT,depotCleared,gregDoorNear,buildGregDepot} from '/greg_depot.mjs';
@@ -486,6 +488,7 @@ function prepareStreaming() {
   tickGrass(scene,camera,{low:LOW,dt:camDt,season:WEATHER?.season,enabled:QUALITY.trees});
   tickCrops(scene,camera,{low:LOW,season:WEATHER?.season,enabled:QUALITY.trees});
   sibleyHall.tick(camera,me);
+  riversideHall.tick(camera,me);
   tickPhotoreal(camera); tickProps(camera); tickSurveyObjects(camera,{low:LOW}); tickPlace(performance.now());
 }
 function present() {
@@ -1315,7 +1318,7 @@ function buildChunk(id, features, d, streets) {
     if (!LOW) addPuddles(photo, .5);
     disposables.push(photo, d.texture);
   }
-  const surface = photo || (terrain ? lawnMaterial(features, d.data?.trees || [], x0, y0, size, disposables, d.data?.landcover,!!d.data?.crops) : GROUND_PLAIN);
+  let surface = photo || (terrain ? lawnMaterial(features, d.data?.trees || [], x0, y0, size, disposables, d.data?.landcover,!!d.data?.crops) : GROUND_PLAIN);
   // What the ground is made of comes from public-domain aerial photographs (groundcover3d.js): lawn, lots and streets of this square.
   const seen = !photo && d.ground, made = (m, kind) => { if (!seen) return m; const c = m.clone(); c.color = m.color; c.map = m.map; c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; c.userData = {...m.userData}; disposables.push(c); return groundCover(c, seen, kind); };
   // Weather and late textures change the shared material; its copies follow.
@@ -1325,6 +1328,13 @@ function buildChunk(id, features, d, streets) {
   const cropTile=terrain&&d.data?.crops?registerCrops(group,x0,y0,d.data.crops,(x,y)=>meshHeight(x,y)):null;
   if(cropTile&&surface!==GROUND_PLAIN)cropGroundMaterial(surface,cropTile,disposables);
   if (seen) { disposables.push(seen.texture); if (cropTile) disposables.push(seen.farm = farmland(cropTile.raw)); if (surface !== GROUND_PLAIN) groundCover(surface, seen, 'lawn'); }
+  // Only the tile(s) intersecting the mapped Riverside public hall get a
+  // local visual terrain mask. Sampling, support mesh, roads and exterior
+  // elevations are untouched.
+  if(x0<-1020&&x1>-1110&&y0<405&&y1>345){
+    if(surface===GROUND_PLAIN){const base=surface;surface=base.clone();surface.color=base.color;surface.onBeforeCompile=base.onBeforeCompile;surface.customProgramCacheKey=base.customProgramCacheKey;disposables.push(surface);}
+    maskRiversideGround(surface);
+  }
   const uvOf = (x, y) => [(x - x0) / size, (y - y0) / size];
   // Ground
   if (terrain) {
@@ -2832,8 +2842,8 @@ function colliderHit(x, y, z, radius=RADIUS) {
       if(Number.isFinite(b.r)||b.group===COLLISION_GROUPS.VEHICLE||b.group===COLLISION_GROUPS.WORLD){if(pointHitsPrism(x,y,z,b,radius))return true;continue;}
       const [a, bb, cc, d] = b.box;
       if (x < a - radius || x > cc + radius || y < bb - radius || y > d + radius || z > b.top - (b.barrier ? .02 : .2) || Number.isFinite(b.base) && z < b.base - .2) continue;
-      if (b.civic==='osm-way-108356292' && z<36.73 && z>10 && !OW?.driving) {
-        const hit=sibleyHall.hit(x,y,z);
+      {
+        const hit=roomHit(b,x,y,z);
         if(hit===true) return true;
         if(hit===false) continue;
       }
@@ -2853,9 +2863,16 @@ function* collisionCandidates(x,y){
  for(const c of chunks.values())if(c.colliders){yield* (c.collisionCells?cellItems(c.collisionCells,x,y):c.colliders);yield* (c.group?.userData.runtimeColliders||[]);}
  if(SHARED?.colliders)yield* SHARED.colliders;
 }
+function roomHit(b,x,y,z){if(OW?.driving)return null;if(b.civic==='osm-way-108282591')return riversideHall.hit(x,y,z);if(b.civic==='osm-way-108356292'&&z<36.73&&z>10){
+ const [u,v]=sibleyHall.local(x,y);
+ // Exact authored Mercantile lintel B(10,0,3.96,4.3,.24,3.12):
+ // walking capsule passes below, orbit camera cannot clip into the soffit.
+ if(Math.abs(u-10)<2.15&&Math.abs(v)<.20&&z>11.98+2.4&&z<11.98+5.52)return true;
+ return sibleyHall.hit(x,y,z);
+}return null;}
 function interiorDecision(b,x,y,feet,height=CHARACTER.height){
- if(b.civic!=='osm-way-108356292'||feet>=36.73||feet<=10||OW?.driving)return null;
- const q=[feet+.35,feet+height*.5,feet+height-.35].map(z=>sibleyHall.hit(x,y,z));
+ if(OW?.driving||!["osm-way-108282591","osm-way-108356292"].includes(b.civic))return null;
+ const q=[feet+.35,feet+height*.5,feet+height-.35].map(z=>roomHit(b,x,y,z));
  return q.includes(true)?true:q.every(v=>v===false)?false:null;
 }
 function characterSolid(x,y,z,{ignoreVehicle=null,includeOccupied=false}={}){
@@ -2869,7 +2886,7 @@ function characterSolid(x,y,z,{ignoreVehicle=null,includeOccupied=false}={}){
 function characterPointSolid(x,y,z){
  for(const b of collisionCandidates(x,y)){
   if(physics.isBroken(b)||!pointHitsPrism(x,y,z,b))continue;
-  if(b.civic==='osm-way-108356292'&&z<36.73&&z>10&&!OW?.driving&&sibleyHall.hit(x,y,z)===false)continue;
+  if(roomHit(b,x,y,z)===false)continue;
   return true;
  }
  return !!OW?.vehicleCollisionShapes?.(x,y,z).some(b=>pointHitsPrism(x,y,z,b));
@@ -2894,7 +2911,7 @@ function vehicleHullHit(poly,base,top){
 function preparePhysics(actor,driving=false){
  const x=actor.x,y=actor.y,z=actor.z, radius=driving?42:30, seen=new Set();
  if(!Number.isFinite(z))return;
- const staticKey=[driving,Math.floor(x/8),Math.floor(y/8),physicsSceneRevision,SHARED?.colliders?.length??0,sibleyHall.height(x,y,z)!==null].join(':');
+ const staticKey=[driving,Math.floor(x/8),Math.floor(y/8),physicsSceneRevision,SHARED?.colliders?.length??0,interiorFloorAt(x,y,z)!==null].join(':');
  if(staticKey!==physicsStaticKey){
   physicsStaticKey=staticKey;
  for(const c of chunks.values()){
@@ -3106,7 +3123,7 @@ function supportFaces(support,i,j){
 }
 function renderedGroundFaces(i,j,z,mode){
  const x=i*8+4,y=j*8+4;
- if(!world||!loaded(x,y)||Water.nearDeck(x,y,7)!==null||FLIGHT?.near(x,y,7)||sibleyHall.height(x,y,z)!==null)return null;
+ if(!world||!loaded(x,y)||Water.nearDeck(x,y,7)!==null||FLIGHT?.near(x,y,7)||interiorFloorAt(x,y,z)!==null)return null;
  const size=world.size,ids=new Set();
  for(const dx of [-4,3.99999])for(const dy of [-4,3.99999])ids.add(size+':'+Math.floor((x+dx)/size)+':'+Math.floor((y+dy)/size));
  const faces=[];for(const id of ids){const r=renderedSupport(chunks.get(id));if(!r)return null;faces.push(...supportFaces(r,i,j));}
@@ -3162,6 +3179,7 @@ function groundSurfaceAt(x,y,kindOnly=false){
 Water.setRailGround((x,y)=>Water.waterAt(x,y)||!loaded(x,y)?null:groundSurfaceAt(x,y));
 function walkGroundAt(x,y,z){
   const ground=groundSurfaceAt(x,y), ref=Number.isFinite(z)?z:(Water.waterAt(x,y)?Infinity:ground+.65);
+  const riverside=riversideHall.height(x,y,Number.isFinite(z)?z:ground+.65);if(riverside!==null)return riverside;
   if(x>-855&&x<-716&&y>505&&y<615){
     const floor=sibleyHall.height(x,y,Number.isFinite(z)?z:ground+.65);
     if(floor!==null)return floor;
@@ -3211,7 +3229,10 @@ const steps = new Footsteps();let previousSwim=false,swimDistance=0,swimXY=null;
 // Solid for the mover: buildings, parked cars and walls (colliderHit), and bridge rails.
 const moveEnv = {exactGround:true,solid: characterPointSolid, capsuleSolid: characterSolid, physicsMove: (m,dx,dy,dz)=>{
  if(!loaded(m.x+dx,m.y+dy)||Water.railBlocks(m.x,m.y,m.x+dx,m.y+dy,m.z))return {x:m.x,y:m.y,z:m.z,dx:0,dy:0,dz:0,blocked:true,grounded:m.grounded};
- if(sibleyHall.height(m.x,m.y,m.z)!==null||sibleyHall.height(m.x+dx,m.y+dy,m.z)!==null)return null; // authored interior/elevator
+ // A capsule reaches a doorway before its centre reaches the indoor floor.
+ // In that narrow approach use the same precise public hall capsule tests,
+ // rather than a cached whole-building Rapier prism.
+ if(sibleyThreshold(m.x,m.y,m.z)||sibleyThreshold(m.x+dx,m.y+dy,m.z)||interiorFloorAt(m.x,m.y,m.z)!==null||interiorFloorAt(m.x+dx,m.y+dy,m.z)!==null)return null; // authored interior/elevator
  return physics.moveCharacter(m,dx,dy,dz,m.grounded,true);
 }, rail: (x,y,nx,ny,z)=>Water.railBlocks(x,y,nx,ny,z), ground: (x, y, z) => walkGroundAt(x, y, z), loaded: (x, y) => loaded(x, y)};
 let lookTarget = null; // where Connor's head turns (play3d sets it from points of interest)
@@ -3219,7 +3240,7 @@ let lookTarget = null; // where Connor's head turns (play3d sets it from points 
 // coarse street-strip fallback, without changing collision or nav surfaces.
 function surfaceAt(x,y,z=me.z){
   const w=Water.waterAt(x,y),deck=Water.deckAt(x,y,z+.35);
-  if(sibleyHall.height(x,y,z)!==null)return 'concrete';
+  if(interiorFloorAt(x,y,z)!==null)return 'concrete';
   const damp=WEATHER&&WET.value>.4?'-wet':'',covered=base=>snowFootstepSurface(base+damp,SNOW.value);
   if(deck!==null&&Math.abs(z-deck)<.45){const rd=Water.roadDeckAt(x,y,z+.35);return (rd!==null&&Math.abs(z-rd)<.45?'asphalt':'concrete')+damp;}
   if(w&&z<w.level+.15)return 'water';
@@ -3390,7 +3411,7 @@ function placeCamera() {
   const v = rig.update(Math.min(.1, camDt), {x: me.x, y: me.y, z: OW?.driving ? me.z : (me.drawZ ?? me.z), heading: me.heading, speed: me.speed, grounded: me.grounded, driving: !!OW?.driving,
     carSpeed: OW?.car?.speed, carLinearSpeed:OW?.carLinearSpeed, carCenterZ:OW?.carCenterZ, carHeading: OW?.car?.heading, seat: OW?.seat, boarding: OW?.boardingView, aiming: !!OW?.aiming, zoomAim: !!me.aimZoom && !OW?.driving, shoulder: OW?.shoulder || 0, now: performance.now(),
     sprint: me.gait === 'sprint' && me.speed > 5, headHeight: OW?.carAction ? 1.55 - .63*OW.carAction.seat - .18*OW.carAction.bend : me.gait === 'crouch' ? 1.05 : 1.55, eyeHeight: OW?.carAction ? 1.62 - .52*OW.carAction.seat - .18*OW.carAction.bend : me.gait === 'crouch' ? 1.1 : 1.62,
-    solid: (x, y, z) => colliderHit(x, y, z), ground: (x, y) => OW?.driving?vehicleGroundAt(x,y,(OW.car.z??me.z)+.6):groundAt(x, y)});
+    solid: (x, y, z) => colliderHit(x, y, z), ground: (x, y) => OW?.driving?vehicleGroundAt(x,y,(OW.car.z??me.z)+.6):(interiorFloorAt(x,y,me.z)??groundAt(x, y))});
   camera.position.copy(v.position); camera.lookAt(v.lookAt); SIGHT.value.copy(rig.pivot);
   if (Math.abs(camera.fov - v.fov) > .01) { camera.fov = v.fov; camera.updateProjectionMatrix(); }
   hero.root.visible = !OW?.driving && (!v.hideBody||!!impactBody);
@@ -3454,6 +3475,12 @@ function respawn(home = true) {
     cam.yaw=Math.atan2(nx,-ny);cam.pitch=0;rig.mode='first';
     Object.assign(me,{x,y,z:walkGroundAt(x,y)+.08,heading:cam.yaw+Math.PI/2,vz:0,ready:true});
     return true;
+  }
+  // Whilst the exact source facade is unpacking, keep initial save restoration
+  // pending instead of mistakenly treating its still-solid envelope as permanent.
+  // This is normal game startup only, never a doorway transition.
+  if(!home&&SAVE&&!SAVE.driving&&insideRiverside(...localRiverside(SAVE.player.x,SAVE.player.y))&&Math.abs((SAVE.player.z??RIVERSIDE.floor)-RIVERSIDE.floor)<.7&&!riversideHall.ready()&&loadWait<14){
+    camera.position.set(SAVE.player.x,RIVERSIDE.floor+1.7,-SAVE.player.y);return false;
   }
   const target = !home && SAVE ? [SAVE.player.x, SAVE.player.y] : spawnPoint;
   const s = findSpawn(target); if (!s) return false;
@@ -3529,7 +3556,7 @@ function safeWaypointSpawn(tx,ty) {
         if(best&&score>=best.score)continue;
         const z=walkGroundAt(x,y);
         if(!Number.isFinite(z)||(typeof characterSolid==='function'?characterSolid(x,y,z,{includeOccupied:true}):[.15,.9,1.65].some(h=>colliderHit(x,y,z+h,.45))))continue;
-        if(x>-855&&x<-716&&y>505&&y<615&&sibleyHall.height(x,y,z)!==null)continue;
+        if(x>-855&&x<-716&&y>505&&y<615&&interiorFloorAt(x,y,z)!==null)continue;
         best={x,y,z,score,heading:Math.atan2(dy,dx)};
       }
     }
@@ -3694,6 +3721,16 @@ function reviewFrame(now,dt){
   requestAnimationFrame(loop);
 }
 const sibleyHall = mountSibley(THREE,scene,LOW);
+const riversideHall=mountRiverside(THREE,scene,()=>{const e=photoreal('osm-way-108282591');return !!(e?.level>0&&e.publicDoor);});
+const interiorFloorAt=(x,y,z)=>riversideHall.height(x,y,z)??sibleyHall.height(x,y,z);
+function sibleyThreshold(x,y,z){
+ if(x< -855||x> -716||y<505||y>615||z<10.8||z>13.2)return false;
+ const [u,v]=sibleyHall.local(x,y);
+ return (v>=-5.8&&v<=.4&&(Math.abs(u-10)<1.3||Math.abs(u-34.6)<1.3))||
+        (u>=-2.6&&u<=.4&&Math.abs(v-42.075)<1.1);
+}
+
+
 const missionInteriorSites={home:'a1Home',depot:'a1Depot',freight:'a1Freight',pittsford:'a1Pittsford',estate:'a1Irondequoit',casino:'a1Casino'};
 const storyInterior=createStoryInteriorRuntime(THREE,{canvas,renderer,keys,hero:()=>hero,anim:()=>heroAnim,world:scene,story:()=>OW?.story,companion:()=>OW?.ringo,toast,
   saveNow:writeSave,input:()=>input,paused:()=>!SHELL?.playing||!!SHELL?.paused,wakeVisible:()=>!TRAVEL&&travelEl.style.opacity==='0'&&travelEl.style.pointerEvents==='none',
@@ -4514,6 +4551,6 @@ function setView(v) {
   if (v?.hero) { [me.x, me.y] = v.hero; me.z = groundAt(me.x, me.y); hero.root.visible = true; } // pictures with the player in them
 }
 let lowCeiling = 9;
-window.roc3d = {rail,storyInterior:()=>storyInterior,crops:cropStats,setCropsEnabled,get flight(){return FLIGHT;},audio:audioDiagnostics,audioSurfaceAt:surfaceAt,streetDetailStats:surveyDetailStats,utilityStreetscape:()=>utilityStreetscape.stats(),sewer:()=>sewers,physics:()=>physics.stats(),failure:()=>failure.sample(),failureAudio,buildings: photorealStats, place: placeAround, kit: () => KIT, pavement: () => PAVE, relief: () => STREET_RELIEF, travel: () => TRAVEL, respawnAt, ow: () => OW, gps: () => gps, weather: () => WEATHER, radio: () => RADIO, shell: () => SHELL, shared: () => SHARED, build: () => BUILD, quality: qualityMode, search: q => SHARED?.search(q) || [], markTarget, gotoTarget, frameStats, me, cam, keys, tapped, rig, anim: () => heroAnim, clock: () => CLOCK, writeSave, step: update, setView, renderReview:present, horizon:()=>streetHorizon, water: Water, hydroFx, camera, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, vehicleGroundAt, characterSolid, vehicleHullHit, effects: want => { if (want && 'shafts' in want && shafts) shafts.wanted = !!want.shafts; if(want&&'snowVolume' in want&&snowVolume)snowVolume.wanted=!!want.snowVolume; return {snowVolume:!!snowVolume?.enabled,snowVolumeSize:snowVolume?[snowVolume.volume.width,snowVolume.volume.height]:null,ao: !!ao?.enabled, shafts: !!shafts?.enabled, mirror: REFLECT_ON, pixelRatio: currentPixelRatio}; }, walkGround: walkGroundAt, colliderHit, QUALITY, pickBuilding, lookFor, placeProps, windowRects};
+window.roc3d = {riverside:()=>riversideHall,rail,storyInterior:()=>storyInterior,crops:cropStats,setCropsEnabled,get flight(){return FLIGHT;},audio:audioDiagnostics,audioSurfaceAt:surfaceAt,streetDetailStats:surveyDetailStats,utilityStreetscape:()=>utilityStreetscape.stats(),sewer:()=>sewers,physics:()=>physics.stats(),failure:()=>failure.sample(),failureAudio,buildings: photorealStats, place: placeAround, kit: () => KIT, pavement: () => PAVE, relief: () => STREET_RELIEF, travel: () => TRAVEL, respawnAt, ow: () => OW, gps: () => gps, weather: () => WEATHER, radio: () => RADIO, shell: () => SHELL, shared: () => SHARED, build: () => BUILD, quality: qualityMode, search: q => SHARED?.search(q) || [], markTarget, gotoTarget, frameStats, me, cam, keys, tapped, rig, anim: () => heroAnim, clock: () => CLOCK, writeSave, step: update, setView, renderReview:present, horizon:()=>streetHorizon, water: Water, hydroFx, camera, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, vehicleGroundAt, characterSolid, vehicleHullHit, effects: want => { if (want && 'shafts' in want && shafts) shafts.wanted = !!want.shafts; if(want&&'snowVolume' in want&&snowVolume)snowVolume.wanted=!!want.snowVolume; return {snowVolume:!!snowVolume?.enabled,snowVolumeSize:snowVolume?[snowVolume.volume.width,snowVolume.volume.height]:null,ao: !!ao?.enabled, shafts: !!shafts?.enabled, mirror: REFLECT_ON, pixelRatio: currentPixelRatio}; }, walkGround: walkGroundAt, colliderHit, QUALITY, pickBuilding, lookFor, placeProps, windowRects};
 start().catch(e => { if(SHELL)SHELL.bootFailed?.(String(e.message||e));else $('loading').textContent='3D view failed to start: '+String(e.message||e);console.error(e); });
 
