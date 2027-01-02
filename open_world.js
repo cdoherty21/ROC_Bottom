@@ -1628,23 +1628,28 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     if(!loaded(x,y)||!api.sidewalkAt||Water.waterAt(x,y)||Water.nearDeck(x,y,.6)!==null)return null;
     const g=walkGroundAt(x,y),kind=api.sidewalkAt(x,y);
     if(!Number.isFinite(g)||!['sidewalk','other'].includes(kind))return null;
+    // Cheap pavement/sidewalk gate first. The expensive physics checks
+    // below only run at a plausible verge or sidewalk edge.
+    let roadside=false;
+    for(let i=0;i<8;i++){
+      const a=i*Math.PI/4,dx=Math.cos(a),dy=Math.sin(a);
+      if(![.55,.8,1.15,1.45].some(r=>api.sidewalkAt(x+dx*r,y+dy*r)==='vehicle'))continue;
+      if(kind==='other'||[-.30,0,.30].every(s=>api.sidewalkAt(x-dx*.83-dy*s,y-dy*.83+dx*s)==='sidewalk')){roadside=true;break;}
+    }
+    if(!roadside)return null;
+    // Small bounded collision-cell queries cover the plate span without
+    // forcing a full streamed collider scan at every corner candidate.
+    for(let i=0;i<8;i++){
+      const a=i*Math.PI/4,px=x+Math.cos(a)*.68,py=y+Math.sin(a)*.68;
+      if(!loaded(px,py)||colliderHit(px,py,g+2.80,.29)||colliderHit(px,py,g+3.20,.29))return null;
+    }
     const footprint=[[0,0],[.30,0],[-.30,0],[0,.30],[0,-.30],[.21,.21],[-.21,.21],[.21,-.21],[-.21,-.21]];
     for(const [dx,dy] of footprint){
       const a=x+dx,b=y+dy,z=walkGroundAt(a,b);
       if(!loaded(a,b)||api.sidewalkAt(a,b)==='vehicle'||Water.waterAt(a,b)||!Number.isFinite(z)||Math.abs(z-g)>.11||
          [z+.20,z+1.25,z+2.6].some(h=>colliderHit(a,b,h,.08)))return null;
     }
-    // A post can be at the street edge of a sidewalk or on an adjoining
-    // natural verge. Do not claim a verge on unknown/unbuilt pavement.
-    // The measured walk polygon must continue away from the curb where
-    // applicable, so a new thin post doesn't consume a whole sidewalk.
-    for(let i=0;i<8;i++){
-      const a=i*Math.PI/4,dx=Math.cos(a),dy=Math.sin(a);
-      if(![.55,.8,1.15,1.45].some(r=>api.sidewalkAt(x+dx*r,y+dy*r)==='vehicle'))continue;
-      const clear=kind==='other'||[-.30,0,.30].every(s=>api.sidewalkAt(x-dx*.83-dy*s,y-dy*.83+dx*s)==='sidewalk');
-      if(clear&&!colliderHit(x,y,g+2.8,.92))return g;
-    }
-    return null;
+    return g;
   }
   const junctions3d = new Junctions3D(root, {groundAt:walkGroundAt, low: LOW, signSupport:localSignSupport});
   { const award = missions.award.bind(missions); missions.award = (id, text) => { const ok = award(id, text); if (ok) { police.addCash(50); toast('+$50'); } return ok; }; }

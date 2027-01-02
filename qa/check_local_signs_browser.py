@@ -2,11 +2,11 @@
 Only the existing game is booted; no synthetic street geometry replaces it.
 The representative sign batch is toggled for a same-camera baseline capture.
 """
-import base64,gzip,json,math,pathlib,threading,http.server,shutil,re,io
+import base64,gzip,json,math,pathlib,threading,http.server,shutil,re,io,sys
 from functools import partial
 from PIL import Image,ImageChops
-from playwright.sync_api import sync_playwright
-root=pathlib.Path('work/main-fixture').resolve();out=pathlib.Path('qa-local-signs');out.mkdir(exist_ok=True)
+from playwright.sync_api import sync_playwright,TimeoutError as PWTimeout
+root=pathlib.Path('work/main-fixture').resolve();quality_arg=sys.argv[1] if len(sys.argv)>1 else 'low';assert quality_arg in ('low','auto');out=pathlib.Path('qa-local-signs-'+quality_arg);out.mkdir(exist_ok=True)
 version=json.loads((root/'release.json').read_text())['version']
 ordinary={'primary','secondary','tertiary','residential','unclassified','living_street'}
 deny={'private','no','customers','permit','destination'}
@@ -67,15 +67,19 @@ report={'sourceAudit':audit,'reviews':[],'errors':[]}
 with sync_playwright() as pw:
  browser=pw.chromium.launch(executable_path=shutil.which('google-chrome') or shutil.which('chromium'),headless=True,args=['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'])
  try:
-  for quality in ('low','auto'):
+  for quality in (quality_arg,):
    page=browser.new_page(viewport={'width':1080,'height':700},device_scale_factor=1)
    errors=[];page.on('pageerror',lambda e:errors.append(str(e)));page.on('console',lambda m:errors.append(m.text) if m.type=='error' and ('Shader Error' in m.text or 'WebGLProgram' in m.text) else None)
+   page.goto(f'http://127.0.0.1:{server.server_port}/?quality={quality}&hold=1&fresh=1',wait_until='domcontentloaded',timeout=120000)
+   page.wait_for_selector('#gs-start:not(.gs-hide)',timeout=240000);page.locator('#gs-free-roam').click()
+   page.wait_for_function("window.roc3d?.me?.ready&&roc3d.ow()?.car?.placed&&!roc3d.shell()?.opaqueMenu",timeout=240000)
    names_seen=set();kinds_seen=set();count=0
    for i,(label,x,y) in enumerate(locations):
     if count>=3 and 'street-name' in kinds_seen and ('regulatory' in kinds_seen or i>=8):break
     try:
-     page.goto(f'http://127.0.0.1:{server.server_port}/?quality={quality}&hold=1&fresh=1&review={x:.5f},{y:.5f}',wait_until='domcontentloaded',timeout=120000)
-     page.wait_for_function("window.roc3d?.me?.ready&&window.roc3d.ow()?.junctions3d&&window.roc3d.ow()?.graph()?.nodes?.size>30",timeout=100000)
+     page.evaluate('p=>roc3d.respawnAt({x:p[0],y:p[1],name:p[2]},[p[2]])',[x,y,label])
+     page.wait_for_function("p=>roc3d.me.ready&&!roc3d.travel()&&roc3d.chunks.get('256:'+Math.floor(p[0]/256)+':'+Math.floor(p[1]/256))?.group&&[...roc3d.ow().graph().nodes.values()].some(n=>Math.hypot(n.x-p[0],n.y-p[1])<150)",arg=[x,y],timeout=180000)
+     page.wait_for_timeout(1300)
      # Directly use production Junctions3D update with the actual streamed
      # graph and the same loaded-map support callback used on a normal walk.
      review=page.evaluate("""({x,y,quality,need})=>{const R=roc3d,O=R.ow(),J=O.junctions3d,G=O.graph(),at={x,y};
@@ -88,9 +92,9 @@ with sync_playwright() as pw:
        const supports=posts.map(p=>{const z=J.signSupport(p.x,p.y);return Number.isFinite(z)?Math.abs(z-p.z):Infinity;});
        if(supports.some(e=>!Number.isFinite(e)||e>.015))throw Error('unsupported post');
        const count=posts.length,limit=quality==='low'?12:24;
-       if(count>limit||J.signBatch.children.length!==2||posts.some(p=>R.colliderHit(p.x,p.y,p.z+.2,.08)))throw Error('budget or collision');
-       const signature=J.signSignature;J.t=0;J.update(.01,G,0,origin);
-       if(J.signSignature!==signature)throw Error('unstable post selection');
+       if(count>limit||J.signBatch.children.length!==2||J.signBatch.userData.atlasPixels>512*1024||J.signStats.supportChecks>J.signStats.supportBudget||posts.some(p=>R.colliderHit(p.x,p.y,p.z+.2,.08)))throw Error('budget or collision');
+       const signature=J.signSignature,batch=J.signBatch;J.t=0;J.update(.01,G,0,origin);
+       if(J.signSignature!==signature||J.signBatch!==batch)throw Error('unstable post selection or atlas churn');
        const h=pick.kind==='street-name'?pick.names[0].heading:pick.heading,
           dx=Math.sin(h),dy=-Math.cos(h),cx=pick.x+dx*6.2,cy=pick.y+dy*6.2,
           z=pick.z+1.68,C=R.camera;
@@ -99,7 +103,7 @@ with sync_playwright() as pw:
        const cap=visible=>{J.signBatch.visible=visible;R.renderer.info.reset();R.renderer.render(R.scene,C);
          return {image:R.renderer.domElement.toDataURL('image/png').split(',')[1],draws:R.renderer.info.render.calls,triangles:R.renderer.info.render.triangles};};
        const before=cap(false),after=cap(true),parts=J.signBatch.children.map(o=>({name:o.name,triangles:(o.geometry.index?.count||o.geometry.attributes.position.count)/3}));
-       return {pick,posts:count,stats:J.signStats,parts,before,after};
+       return {pick,posts:count,stats:J.signStats,atlasPixels:J.signBatch.userData.atlasPixels,parts,before,after};
      }""",dict(x=x,y=y,quality=quality,need='street-name' if not names_seen else 'regulatory'))
      if 'reason' in review:
       print(quality,label,review,flush=True);continue
@@ -118,7 +122,7 @@ with sync_playwright() as pw:
      review['label']=label;review['quality']=quality;review['pixelDelta']=delta
      report['reviews'].append(review);names_seen.add(key);kinds_seen.add(pick['kind']);count+=1
      print('Actual paired review',quality,label,pick['kind'],review['posts'],review['stats'],'pixel delta',delta,'draw/tri delta',review['after']['draws']-review['before']['draws'],increase,flush=True)
-    except Exception as exc:
+    except PWTimeout as exc:
      if errors:raise
      print('Mapped scene readiness/placement unavailable',quality,label,type(exc).__name__,str(exc)[:250],flush=True)
    assert count>=2 and 'street-name' in kinds_seen,(quality,count,kinds_seen)

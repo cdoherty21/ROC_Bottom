@@ -64,5 +64,10 @@ assert.equal(planLocalSigns({graph,at,support:()=>null}).posts.length,0,'unsuppo
 assert.equal(planLocalSigns({graph,at,support,existing:()=>true}).posts.length,0,'source/other sign takes priority');
 assert.equal(planLocalSigns({graph:{nodes:new Map(intersection(0,0,'signal').map(n=>[n.k,n]))},at,support}).posts.some(p=>p.kind==='street-name'),false);
 const dense={nodes:new Map(Array.from({length:30},(_,i)=>intersection((i%6-3)*16,Math.floor(i/6-2)*16)).flat().map(n=>[n.k,n]))};
-for(const low of [true,false])assert.ok(planLocalSigns({graph:dense,at,low,support:()=>3}).posts.length<=LOCAL_SIGN_BUDGET[low?'low':'auto']);
+for(const low of [true,false]){
+ let supportCalls=0;
+ const p=planLocalSigns({graph:dense,at,low,support:()=>{supportCalls++;return 3;}});
+ assert.ok(p.posts.length<=LOCAL_SIGN_BUDGET[low?'low':'auto']);
+ assert.equal(supportCalls,p.stats.supportChecks);assert.ok(supportCalls<=p.stats.supportBudget);
+}
 console.log('source-aware local signage placement and budgets ok');

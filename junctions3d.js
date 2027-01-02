@@ -298,7 +298,7 @@ const release = o => o.traverse(m => { if (m.userData.own) m.geometry.dispose();
 // Original US-style local wayfinding as two small batches (metal + atlas).
 // Neither the chosen post position nor the individual plate appearance is a
 // surveyed sign. Only the map's street names and explicit road tags supply text.
-const LOCAL_SIGN_ATLAS_CELL=[256,192],LOCAL_SIGN_ATLAS_WIDTH=1024;
+const LOCAL_SIGN_ATLAS_WIDTH=512,LOCAL_SIGN_PIXELS_PER_METRE=136;
 function buildLocalSignBatch(posts){
  const group=new THREE.Group();group.name='mapped-local-signage';group.userData.posts=posts;
  if(!posts.length)return group;
@@ -324,7 +324,16 @@ function buildLocalSignBatch(posts){
   }
  }
  const metalMesh=kit.mesh();metalMesh.name='local-sign-metal';metalMesh.castShadow=false;group.add(metalMesh);
- const [cw,ch]=LOCAL_SIGN_ATLAS_CELL,W=LOCAL_SIGN_ATLAS_WIDTH,H=2**Math.ceil(Math.log2(Math.ceil(boards.length/4)*ch));
+ // Pack close-size text and hardware cards without wasting a tall grid
+ // cell on every narrow street blade. This keeps the new atlas small.
+ const W=LOCAL_SIGN_ATLAS_WIDTH,ppm=LOCAL_SIGN_PIXELS_PER_METRE,rects=new Array(boards.length);
+ let ax=4,ay=4,row=0;
+ for(const q of boards.map((b,i)=>({i,w:Math.max(20,Math.ceil(b.w*ppm)),h:Math.max(20,Math.ceil(b.h*ppm))})).sort((a,b)=>b.h-a.h||a.i-b.i)){
+  if(ax+q.w+4>W){ax=4;ay+=row+6;row=0;}
+  rects[q.i]={x:ax,y:ay,w:q.w,h:q.h};ax+=q.w+6;row=Math.max(row,q.h);
+ }
+ const H=2**Math.ceil(Math.log2(ay+row+4));
+ group.userData.atlasPixels=W*H;
  const canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;const c=canvas.getContext('2d'),pos=[],nor=[],uv=[],index=[];
  const face=(b,r,heading)=>{
   const co=Math.cos(heading),si=Math.sin(heading),n=[si,0,co],start=pos.length/3;
@@ -335,7 +344,7 @@ function buildLocalSignBatch(posts){
   index.push(start,start+1,start+2,start,start+2,start+3);
  };
  boards.forEach((b,i)=>{
-  const k=Math.min((cw-8)/b.w,(ch-8)/b.h),r={x:(i%4)*cw+4,y:Math.floor(i/4)*ch+4,w:Math.floor(k*b.w),h:Math.floor(k*b.h)};
+  const r=rects[i];
   c.save();c.translate(r.x,r.y);c.scale(r.w,r.h);
   c.fillStyle=b.kind==='name-blue'?'#1b4e9b':b.kind==='name-green'?'#0c6b45':'#f4f4ed';c.fillRect(0,0,1,1);
   c.lineWidth=.018;c.strokeStyle=b.kind.startsWith('name')?'#f2f5f0':b.kind==='no-parking'?'#b5232d':'#151515';
@@ -366,15 +375,16 @@ function buildLocalSignBatch(posts){
 }
 
 export class Junctions3D {
-  constructor(root, {groundAt, low = false, signSupport=()=>null} = {}) { this.root = root; this.groundAt = groundAt; this.low = low; this.pool = new Map(); this.t = 0; this.graph = null; this.signSupport=signSupport;this.signAt=null;this.signBatch=null;this.signSignature='';this.signStats={}; }
+  constructor(root, {groundAt, low = false, signSupport=()=>null} = {}) { this.root = root; this.groundAt = groundAt; this.low = low; this.pool = new Map(); this.t = 0; this.graph = null; this.signSupport=signSupport;this.signAt=null;this.signBatch=null;this.signSignature='';this.signStats={};this.signRetry=0; }
   // graph: the traffic road graph; clock: Traffic.t (seconds); at: {x, y} of the player.
   update(dt, graph, clock, at) {
-    this.t -= dt;
+    this.t -= dt;this.signRetry-=dt;
     if (this.t <= 0) { // rebuild the set near the player twice a second
       this.t = .5;
       // Tiny static batch is rebuilt only after a meaningful position or
       // graph revision, never every frame. Revalidate source collision.
-      if(this.graph!==graph||!this.signAt||Math.hypot(this.signAt.x-at.x,this.signAt.y-at.y)>8||!this.signBatch){
+      if(this.graph!==graph||!this.signAt||Math.hypot(this.signAt.x-at.x,this.signAt.y-at.y)>8||!this.signBatch||(!this.signBatch.userData.posts.length&&this.signRetry<=0)){
+        this.signRetry=2.5;
         const sourceExisting=(x,y,r)=>PROPS.some(p=>p.kind==='street_sign'&&Math.hypot(p.x-x,p.y-y)<r)||observedAt(x,y,r).some(p=>p.k==='stop_sign'||r<=4&&['meter','power_pole','lamp','utility_box'].includes(p.k));
         const {posts,stats}=planLocalSigns({graph,at,low:this.low,support:this.signSupport,existing:sourceExisting});
         this.signStats=stats;this.signAt={x:at.x,y:at.y};

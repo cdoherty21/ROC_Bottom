@@ -110,7 +110,8 @@ function atDistance(e,s){
 export function planLocalSigns({graph,at,low=true,support=()=>null,existing=()=>false}){
  const cap=LOCAL_SIGN_BUDGET[low?'low':'auto'],R=low?65:105,rr=R*R,dist2=p=>(p.x-at.x)**2+(p.y-at.y)**2;
  const nodes=[...graph.nodes.values()].filter(n=>dist2(n)<=rr).sort((a,b)=>dist2(a)-dist2(b)||cmp(a.k,b.k));
- const results=[],claimed=[],stats={priorityNamed:0,priorityPlaced:0,explicitMPH:0,explicitNoParking:0,regulatoryPlaced:0};
+ const results=[],claimed=[],stats={priorityNamed:0,priorityPlaced:0,explicitMPH:0,explicitNoParking:0,regulatoryPlaced:0,supportChecks:0,supportBudget:low?104:208};
+ const supported=(x,y,limit)=>{if(stats.supportChecks>=limit)return null;stats.supportChecks++;return nearSurface(x,y,support);};
  // Keep one post per ordinary named intersection. Existing signal/stop
  // blades are untouched; don't add a new post at intersections with a
  // mapped control or an authored/mapped sign already nearby.
@@ -129,7 +130,7 @@ export function planLocalSigns({graph,at,low=true,support=()=>null,existing=()=>
   }
   if(!pairs.length)continue;
   stats.priorityNamed++;
-  if(corners.length>=cap)continue;
+  if(corners.length>=cap||stats.supportChecks>=Math.floor(stats.supportBudget*.65))continue;
   pairs.sort((a,b)=>Math.abs(a.dot)-Math.abs(b.dot)||cmp(a.a.e.name,b.a.e.name)||cmp(a.b.e.name,b.b.e.name));
   let got=null;
   for(const {a,b,c} of pairs){
@@ -137,7 +138,7 @@ export function planLocalSigns({graph,at,low=true,support=()=>null,existing=()=>
     const u=(b.half+m)/c,v=(a.half+m)/c,
       x=n.x+a.d[0]*u+b.d[0]*v,y=n.y+a.d[1]*u+b.d[1]*v;
     if(Math.hypot(x-n.x,y-n.y)>15||dist2({x,y})>rr||existing(x,y,3)||nearExisting(x,y,claimed))continue;
-    const z=nearSurface(x,y,support);if(z===null)continue;
+    const z=supported(x,y,Math.floor(stats.supportBudget*.65));if(z===null)continue;
     // Keep each blade's true mapped road name and bearing. Name
     // abbreviations are applied only by the renderer.
     got={key:'street:'+n.k,kind:'street-name',x,y,z,source:'osm-names-estimated-post',names:[
@@ -167,7 +168,7 @@ export function planLocalSigns({graph,at,low=true,support=()=>null,existing=()=>
   const cand=options[0];
   if(cand.mph)stats.explicitMPH++;
   if(cand.noParking)stats.explicitNoParking++;
-  if(reg.length>=cap)continue;
+  if(reg.length>=cap||stats.supportChecks>=stats.supportBudget)continue;
   let got=null;
   for(const {e,mph,noParking} of options.sort((a,b)=>cmp(a.e.from.k,b.e.from.k)||a.e.id-b.e.id)){
    for(const d of [22,30,16,39,51,62]){
@@ -177,7 +178,7 @@ export function planLocalSigns({graph,at,low=true,support=()=>null,existing=()=>
      const side=publicHalf(e)+m,x=p.x+p.dy*side,y=p.y-p.dx*side;
      if(dist2({x,y})>rr||existing(x,y,3.0)||nearExisting(x,y,claimed,4)||
         nodes.some(n=>n!==e.from&&n.ctl&&Math.hypot(n.x-x,n.y-y)<9))continue;
-     const z=nearSurface(x,y,support);if(z===null)continue;
+     const z=supported(x,y,stats.supportBudget);if(z===null)continue;
      got={key:'rule:'+key,kind:'regulatory',x,y,z,source:'osm-explicit-tags-estimated-post',
        road:e.name,sourceRoad:e.road,heading:Math.atan2(-p.dx,p.dy),mph,noParking};break;
     }
