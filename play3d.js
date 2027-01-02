@@ -3185,6 +3185,14 @@ gps.setDestinations([
   {id:'bay',name:'Irondequoit Bay',area:'Smith Road public approach',point:[6650.326,3911.350]},
   {id:'greg',name:'Greg’s Plow Palace',area:'Fairport',point:[11327.799,-5278.105]}
 ]);
+// The atlas uses live game state, never invented missions or landmarks.
+gps.contextProvider=()=>{
+  const story=OW?.story,active=story?.enabled&&story.story.stage&&!story.story.state.failed;
+  if(active){const t=story.story.target,q=story.story.stage;return {title:story.story.mission.title,detail:q.text,point:t?[t.x,t.y]:null,kind:'mission'};}
+  const side=OW?.sideMissions?.core;if(side?.mission&&side.step?.at)return {title:side.mission.title,detail:side.step.text,point:side.step.at,kind:'mission'};
+  const job=OW?.jobs?.active;if(job?.offer?.to)return {title:'Delivery',detail:job.offer.to.address,point:[job.offer.to.x,job.offer.to.y],kind:'mission'};
+  return null;
+};
 // Fictional heritage entrance anchors are resolved only against already
 // built public approaches, with a small collision-free footprint. No old
 // subway access coordinates or actual private entrance are used.

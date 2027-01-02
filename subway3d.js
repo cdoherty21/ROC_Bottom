@@ -25,6 +25,7 @@ export function createSubway(T,renderer,canvas,gps,api){
  $('destination').onchange=()=>{chosen=Number($('destination').value);refresh();};
  const button=document.createElement('button');button.id='gps-subway';button.textContent='Find Heritage Subway';button.title='Navigate to a fictional heritage station entrance';gps.box.querySelector('header').insertBefore(button,gps.box.querySelector('#gps-close'));button.onclick=()=>{const p=api.position(),s=STATIONS[closestStop(p.x,p.y)];gps.navigate(s.point,s.name+' · Heritage entrance');};
  // Mark only broad fictional service zones, never historic access points.
+ gps.transitStops=STATIONS.map(s=>({id:'heritage:'+s.id,name:s.name+' · Heritage Subway',area:'Fictional heritage line',point:s.point,kind:'subway'}));
  gps.subwayOverlay=(ctx,project,scale)=>{if(scale<.016)return;ctx.save();ctx.fillStyle='#edc47d';ctx.strokeStyle='#203536';ctx.font='11px system-ui';ctx.lineWidth=2;STATIONS.forEach(s=>{const [x,y]=project(s.point);ctx.beginPath();ctx.arc(x,y,5,0,Math.PI*2);ctx.fill();ctx.stroke();if(scale>.065){ctx.strokeText(s.name,x+8,y+4);ctx.fillText(s.name,x+8,y+4);}});ctx.restore();};
  function resetMotion(){held.clear();yaw=0;look=0;drag=null;api.reset();}
  function disposePortal(){if(!portal)return;portal.group.removeFromParent();const gs=new Set(),ms=new Set();portal.group.traverse(o=>{if(o.geometry)gs.add(o.geometry);if(o.material)ms.add(o.material);});for(const g of gs)g.dispose();for(const m of ms){m.map?.dispose();m.dispose();}portal=null;priorDoor=null;}

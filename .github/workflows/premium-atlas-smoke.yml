@@ -1,0 +1,55 @@
+name: Actual premium Rochester atlas
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+concurrency:
+  group: roc-premium-atlas-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  actual:
+    if: github.head_ref == 'dot/roc-premium-atlas'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [baseline, desktop, mobile, controller, active]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/checkout@v4
+        with:
+          ref: 7b764ca66356d8b0eb86e97436920edb3aaba0f0
+          path: work/live
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install playwright pillow
+      - name: Stage exact baseline or candidate against complete world pack
+        run: |
+          if [[ "${{ matrix.case }}" == "baseline" ]]; then
+            git worktree add --detach work/baseline f81090502b271a91277c1c782b7d2039d9cbe91f
+            mkdir -p work/baseline/work
+            ln -s "$(pwd)/work/live" work/baseline/work/live
+            (cd work/baseline && python qa/stage_published_runtime.py)
+          else
+            python qa/stage_published_runtime.py
+          fi
+      - name: Verify actual map input and screenshots
+        run: |
+          if [[ "${{ matrix.case }}" == "baseline" ]]; then
+            python -u qa/check_premium_atlas.py work/baseline/work/main-fixture qa-atlas baseline
+          else
+            python -u qa/check_premium_atlas.py work/main-fixture qa-atlas "${{ matrix.case }}"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: actual-atlas-${{ matrix.case }}
+          path: qa-atlas
+          retention-days: 1
