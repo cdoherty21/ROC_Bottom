@@ -76,7 +76,7 @@ export function signedGroundSpeed(a){
   return (a.v[0]*f[0]+a.v[1]*f[1])/l;
 }
 export const PUSHBACK_SPEED=2.0;
-export function groundPower(a,{forward=0,backward=0,reverse=false,brake=0,steer=0}={},dt){
+export function groundPower(a,{forward=0,backward=0,reverse=false,brake=0,steer=0,taxiLimit=false}={},dt){
   forward=clamp(forward,0,1);backward=clamp(backward,0,1);
   const speed=signedGroundSpeed(a),grounded=a.onGround&&a.gear>.9;
   const taxi=grounded&&Math.hypot(a.v[0],a.v[1])<8;
@@ -90,6 +90,12 @@ export function groundPower(a,{forward=0,backward=0,reverse=false,brake=0,steer=
     const cap=TYPES[a.type].kind==='prop'?.35:.42;
     throttle=Math.min(throttle,cap+(1-cap)*Math.max(0,1-Math.abs(steer)*2));
   }
+  // Assisted airport taxi is a bounded speed request, not a position change.
+  // A clear runway retains full takeoff power; raw controls never set this limit.
+  if(grounded&&taxiLimit&&!backing&&!reverse){
+    if(forward>.03){const goal=7.5*forward;throttle=Math.min(throttle,clamp(.14+(goal-Math.max(0,speed))*.13,0,1));if(speed>goal+1.5)brake=Math.max(brake,clamp((speed-goal-1.5)*.17,0,.55));}
+    else if(speed>1.4)brake=Math.max(brake,.18);
+  }
   // S doubles as the brake. Only the dedicated reverse key skips its hold delay.
   const ready=backing&&brake<.05&&(a.pushback||Math.hypot(a.v[0],a.v[1])<.5);
   a.pushbackHold=ready?Math.min(.35,(a.pushbackHold||0)+dt):0;
@@ -97,6 +103,29 @@ export function groundPower(a,{forward=0,backward=0,reverse=false,brake=0,steer=
   if(backing&&!pushback)brake=1;
   if(grounded&&speed<-.12&&!pushback)brake=1;
   return {throttle,brake,pushback,taxi};
+}
+// Optional player comfort layer. Normal aircraft convert the stick to game-like
+// bank and climb/descent requests, still through the original aerodynamic servo.
+// Air traffic, raw mode and the aerobatic aircraft retain the existing inputs.
+export function gameFlightAssist(a,inp,{agl=Infinity}={}){
+  const T=TYPES[a.type];
+  if(!T||inp.assist===false||T.wild||a.onGround)return inp;
+  const e=angles(a.q),v=Math.max(a.airspeed,1),r=clamp(inp.roll||0,-1,1),p=clamp(inp.pitch||0,-1,1);
+  const targetBank=.59*r,roll=clamp((targetBank-e.bank)*2.15-a.w[0]*.62,-1,1);
+  let target=p*clamp(v*.115,3.6,11.5);
+  // Give a departing aircraft a brief gentle climb when the player releases
+  // the rotate control instead of immediately trying to hold runway height.
+  if(Math.abs(p)<.04&&inp.throttle>.65&&agl<16&&a.v[2]>0)target=Math.min(3.2,Math.max(1.3,a.v[2]));
+  // A gentle flare request near the ground, only while the player commands
+  // descent at low power with landing gear extended; there is no automatic
+  // approach, teleportation, collision bypass, or artificial lift.
+  const flare=p<-.05&&a.gear>.9&&agl<22&&inp.throttle<.52&&a.stall<.16;
+  if(flare)target=Math.max(target,-Math.max(.65,Math.min(8,agl*.18+.4)));
+  let pitch=clamp((target-a.v[2])*.14+a.w[1]*.7,-.72,.72);
+  const safe=stallSpeed(T,a.flaps,1,a.z);
+  if(a.stall>.25||v<safe*1.04&&!flare)pitch=Math.min(pitch,-.10);
+  else if(v<safe*1.16&&!flare)pitch=Math.min(pitch,.15);
+  return {...inp,pitch,roll};
 }
 // inp: {pitch (+ = pull), roll (+ = right), yaw (+ = right), throttle (0..1), brake 0..1, flaps 0..1, gear bool, assist (default on)}
 // env: {ground(x, y) -> z, water(x, y) -> bool, wind [x, y, z], gust [x, y, z] (turbulence, m/s), solid(x, y, z) -> bool, rough(x, y) -> bool (grass)}

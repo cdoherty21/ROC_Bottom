@@ -87,3 +87,24 @@ for(const id of ids){
  assert.ok(blocked.x>-.65&&blocked.onGround&&blocked.health===100,id+' obstacle-safe reverse '+blocked.x);
 }
 console.log('Taxi, brake, steering, stationary pushback, obstacle inhibition and airborne rejection passed for all 11 types.');
+
+// Player comfort layer: commands remain forces through the same native sim.
+for(const id of ['skylark','envoy','narrow738']){
+ const T=F.TYPES[id],a=F.createAircraft(id,0,0,600,0,{speed:T.vs*1.7,throttle:.62,gear:0});
+ const assisted=(seconds,inp,plane=a,rec)=>{
+   let impact=0;for(let t=0;t<seconds;t+=dt){const cmd=typeof inp==='function'?inp(plane):inp;
+     const o=F.stepAircraft(plane,F.gameFlightAssist(plane,cmd,{agl:plane.z-T.h}),dt,env);
+     impact=Math.max(impact,o.touchdown||0);assert.ok(!o.crash,id+' assisted crash: '+o.crash);if(rec)rec(plane);
+   }return impact;
+ };
+ assisted(4,{roll:1,throttle:.62,gear:false});const bank=F.angles(a.q).bank;
+ assert.ok(bank>.40&&bank<.67,id+' bounded bank');
+ assisted(5,{throttle:.62,gear:false});assert.ok(Math.abs(F.angles(a.q).bank)<.08&&Math.abs(a.z-600)<25,id+' released bank and climb level');
+ const l=F.createAircraft(id,0,0,18+T.h,0,{speed:T.vapp*1.1,throttle:.24,flaps:1,gear:1});l.v[2]=-2;
+ const impact=assisted(30,p=>p.onGround?{throttle:0,brake:1,gear:true,flaps:1}:{throttle:.24,pitch:-1,gear:true,flaps:1},l);
+ assert.ok(l.onGround&&!l.crashed&&l.health===100&&impact>0&&impact<2.4,id+' bounded assisted touchdown '+impact);
+ const direct={pitch:1,roll:1,assist:false};assert.equal(F.gameFlightAssist(a,direct),direct,'raw controls remain unchanged');
+}
+{const T=F.TYPES.comet,a=F.createAircraft('comet',0,0,700,0,{speed:T.vapp,throttle:.5});const cmd={pitch:1,roll:1,assist:true};assert.equal(F.gameFlightAssist(a,cmd),cmd,'aerobatic response unchanged');}
+{const a=F.createAircraft('skylark',0,0,0,0);for(let t=0;t<20;t+=dt){const c=F.groundPower(a,{forward:1,taxiLimit:true},dt);F.stepAircraft(a,c,dt,env);}
+ assert.ok(F.signedGroundSpeed(a)>3&&F.signedGroundSpeed(a)<10&&a.health===100&&a.onGround,'taxi governor');}
