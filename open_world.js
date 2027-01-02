@@ -108,7 +108,7 @@ export function officerModel(i, agency='city') {
     outfit:{top:state?'statePatrol':'cityPatrol',bottom:'slacks',feet:'boots',hat:state?'campaign':i%4===0?'police':null}};
   if(humanoidReady()){
     const rig=makeSkinned(look,{height:base.height,shadows:false}),g=new THREE.Group();
-    g.add(rig.root);g.userData.anim=new ClipAnimator(rig,{seed:i*2.3});g.userData.patrolAgency=state?'state':'city';return g;
+    g.add(rig.root);g.userData.anim=new ClipAnimator(rig,{seed:i*2.3});rig.mixer.update(0);g.userData.patrolAgency=state?'state':'city';return g;
   }
   const rig=makeHuman(look,{shadows:false,detail:false});rig.root.userData.anim=new Animator(rig,{seed:i*2.3,walk:1.4,run:5});rig.root.userData.patrolAgency=state?'state':'city';return rig.root;
 }

@@ -99,7 +99,14 @@ SPECS.pickupB = {...SPECS.pickup, label: 'full-size pickup, dark trim', len: 5.9
 Object.assign(SPECS.pickup, {chrome: true}); Object.assign(SPECS.suv3, {chrome: true}); Object.assign(SPECS.sedanM, {chrome: true}); Object.assign(SPECS.minivan, {chrome: true});
 SPECS.sedanM.face = 'sedan';
 for (const S of Object.values(SPECS)) if (S.windows[0][0] > .02 && !S.slab) S.windows = [[.014, S.windows[0][1]], ...S.windows.slice(1)]; // slim windscreen pillars
-SPECS.police = {...SPECS.suv3, label: 'patrol SUV', rails: false, steel: true};
+SPECS.police = {...SPECS.suv3, label: 'patrol SUV', rails: false, steel: true, chrome:false};
+// Match the police sim's existing footprint, axles, wheel contact and collision class.
+// A long-hood four-door sedan body is visually distinct; the roof is lower.
+SPECS.policeSedan = {...SPECS.sedanM, label:'patrol sedan', len:4.98,width:1.99,height:1.53,wb:2.96,over:.92,
+  wheelR:.385,tyre:.255,rim:.27,steel:true,chrome:false,rails:false,sill:.235,
+  top:[[0,.81],[.25,.86],[1.34,1.025],[2.15,1.035],[3.65,1.06],[4.48,1.08],[4.98,1.045]],
+  cowl:1.34,header:2.11,tail:3.66,glassEnd:4.43,seams:[1.45,2.58,3.67],face:'slim',tailStyle:'bar',
+  windows:[[.014,.40],[.435,.79],[.82,.95]]};
 SPECS.taxi = {...SPECS.sedanM, label: 'taxi sedan'};
 // Original unbadged designs. Longitudinal stations are measured from the nose.
 // Power and handling are game tuning, not manufacturer specifications.
@@ -247,7 +254,7 @@ SPECS.plow = {label: 'plow truck', len: 6.60, width: 2.36, height: 2.72, wb: 3.9
 // Game kind -> bodies with relative weights (an estimate inside each DMV body type).
 export const STYLES = {suv: [['crossover', 5], ['crossoverB', 5], ['crossCoupe', 2], ['suv3', 3], ['wagon', 2], ['suvXL', 1], ['offroad', 1], ['minivan', 1]], sedan: [['sedanM',4585],['sedanC',4010],['regent',620],['summit',500],
     ['summitR',105],['regentS',80],['seneca',65],['senecaRS',25],['strada',7],['stradaSV',3]], hatch: [['hatch', 20]],
-  pickup: [['pickup', 8], ['pickupB', 7], ['midpickup', 5]], van: [['van', 20]], police: [['police', 20]], taxi: [['taxi', 20]]};
+  pickup: [['pickup', 8], ['pickupB', 7], ['midpickup', 5]], van: [['van', 20]], police: [['police', 10],['policeSedan',10]], taxi: [['taxi', 20]]};
 // Mix the entire spawn id so adjacent traffic slots don't share trims.
 export function trafficVariant(id) {
   let x=Math.imul(id ^ (id>>>16),0x7feb352d);
@@ -256,6 +263,7 @@ export function trafficVariant(id) {
 }
 const weights=Object.fromEntries(Object.entries(STYLES).map(([k,l])=>[k,l.reduce((n,[,w])=>n+w,0)]));
 export function bodyFor(kind, variant = 0) {
+  if(kind==='police')return (variant>>>0)&1?'policeSedan':'police';
   if(variant>=4294967296){
     const id=keyed.get(Math.floor((variant-4294967296)/256));
     if(id&&SPECS[id].kind===kind)return id;
@@ -367,7 +375,10 @@ export const HAND_CAR_ART = Object.freeze({
   hatch:{plan:[.27,.23,.143,.095,.068,.043],tumble:.011,waist:.035,shoulder:.010,hood:.026,crease:.014,roof:.031,
     face:{hx:.47,out:.54,mid:[.77,.87],h:.162,sq:.20,grille:[.43,.65,.81,.05,2],intake:[.65,.13,.49,.11]},trim:'sport',wheels:5,upholstery:[.038,.045,.050]}
 });
-export const VEHICLE_ART=Object.freeze({...INDIVIDUAL_CAR_ART,...HAND_CAR_ART});
+export const VEHICLE_ART=Object.freeze({...INDIVIDUAL_CAR_ART,...HAND_CAR_ART,
+  policeSedan:{plan:[.31,.24,.144,.083,.062,.047],tumble:.021,waist:.029,shoulder:.019,hood:.046,crease:.018,roof:.032,
+    face:{hx:.52,out:.59,mid:[.77,.89],h:.132,sq:.52,grille:[.45,.39,.77,.045,4],intake:[.62,.09,.28,.10]},trim:'sport',wheels:5,upholstery:[.055,.058,.063]}
+});
 function artFor(name) { return VEHICLE_ART[name] || null; }
 
 // Interior is a closed and curved, cross-sectioned dash with layered switches,

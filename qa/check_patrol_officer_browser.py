@@ -17,23 +17,23 @@ with sync_playwright() as p:
   page.wait_for_function("""async v=>{const H=await import('./humanoid.js?v='+v);return roc3d?.me?.ready&&H.humanoidReady()&&roc3d.ow()?.car?.placed&&!!roc3d.clock()&&!!roc3d.weather()&&!roc3d.shell()?.opaqueMenu}""",arg=version,timeout=300000)
   result=page.evaluate("""async v=>{
     const R=roc3d,T=await import('./vendor/three.module.min.js'),O=await import('./open_world.js?v='+v);
-    R.clock().running=false;
-    const w=R.weather();w.set({...R.shell().settings,weather:'sun',time:'day',season:'summer'});w.setSky({a:'day',b:'day',t:0});
-    const origin=R.camera.position.clone(),g=new T.Group();g.position.copy(origin);g.position.y-=1.5;
+    const scene=new T.Scene();scene.background=new T.Color(0x687681);const g=new T.Group();scene.add(g);
+    scene.add(new T.HemisphereLight(0xf2f5ff,0x46494d,2.2));const key=new T.DirectionalLight(0xfff2da,3);key.position.set(-3,5,-4);scene.add(key);const fill=new T.DirectionalLight(0xcbdfff,1.5);fill.position.set(3,3,4);scene.add(fill);
+    const floor=new T.Mesh(new T.PlaneGeometry(12,12),new T.MeshStandardMaterial({color:0x535e68,roughness:.9}));floor.rotation.x=-Math.PI/2;floor.position.y=-.04;scene.add(floor);
     const actors=[];
     for(let i=0;i<4;i++){
       const agency=i<2?'city':'state',model=O.officerModel(i,agency);g.add(model);
-      model.position.set((i-1.5)*.78,0,0);model.rotation.y=Math.PI;
+      model.position.set((i-1.5)*.78,0,0);model.rotation.y=0;
       const names=[];let skins=0;model.traverse(x=>{if(x.name)names.push(x.name);if(x.isSkinnedMesh)skins++});
       actors.push({agency:model.userData.patrolAgency,names,skins});
       model.userData.anim.update(.1,{speed:0,grounded:true,vz:0,heading:0});
     }
-    R.scene.add(g);R.camera.position.copy(g.position).add(new T.Vector3(0,1.1,-4.5));R.camera.lookAt(g.position.clone().add(new T.Vector3(0,1,0)));
-    R.camera.fov=48;R.camera.updateProjectionMatrix();R.camera.updateMatrixWorld();
-    R.renderer.setRenderTarget(null);R.renderer.render(R.scene,R.camera);
-    return {actors,png:R.renderer.domElement.toDataURL('image/png').split(',')[1]};
+    const cam=new T.PerspectiveCamera(36,1120/700,.05,50);cam.position.set(0,1,-4.2);cam.lookAt(0,.95,0);cam.updateProjectionMatrix();cam.updateMatrixWorld();
+    const snap=()=>{R.renderer.setRenderTarget(null);R.renderer.render(scene,cam);return R.renderer.domElement.toDataURL('image/png').split(',')[1]};
+    const front=snap();g.children.forEach(a=>a.rotation.y=Math.PI);const back=snap();g.children.forEach(a=>a.rotation.y=.75);const side=snap();
+    return {actors,front,back,side};
   }""",version)
-  (out/'officers.png').write_bytes(base64.b64decode(result.pop('png')))
+  for k in ('front','back','side'):(out/(k+'.png')).write_bytes(base64.b64decode(result.pop(k)))
   print(result,errors,flush=True)
   assert all(a['skins']>0 for a in result['actors']) and not errors
   for i,a in enumerate(result['actors']):

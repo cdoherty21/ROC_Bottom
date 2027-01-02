@@ -47,7 +47,7 @@ with sync_playwright() as p:
       if(cars.length!==4)throw Error('failed to spawn all four visual variants');
       // Exercise actual game crew-model construction and verify agency inheritance.
       for(const c of cars)c.v.health=0;fixture.update(1/60);
-      const officers=fixture.foot.slice();const people=officers.map(f=>({agency:f.agency,anim:!!f.mesh.userData.anim,skinned:!!f.mesh.getObjectByProperty('isSkinnedMesh',true)}));
+      const officers=fixture.foot.slice();const people=officers.map(f=>({agency:f.agency,meshAgency:f.mesh.userData.patrolAgency,anim:!!f.mesh.userData.anim,skinned:!!f.mesh.getObjectByProperty('isSkinnedMesh',true)}));
       // Render actual spawned meshes under a shared neutral display light.
       const renderer=roc3d.renderer,previousSize=renderer.getSize(new T.Vector2()),previousPixel=renderer.getPixelRatio();
       renderer.setPixelRatio(1);renderer.setSize(1024,640,false);
@@ -55,8 +55,8 @@ with sync_playwright() as p:
       for(let i=0;i<4;i++){
         for(const c of cars)c.mesh.visible=false;for(const f of officers)f.mesh.visible=false;
         const c=cars[i];c.mesh.visible=true;c.mesh.position.set(0,0,0);c.mesh.rotation.set(0,0,0);
-        const f=officers[i*2];if(f){f.mesh.visible=true;f.mesh.position.set(1.65,0,.9);f.mesh.rotation.set(0,Math.PI,0);}
-        const cam=new T.PerspectiveCamera(42,1024/640,.1,100);cam.position.set(6.8,3.4,7.5);cam.lookAt(.45,.95,0);renderer.render(scene,cam);
+        const f=officers[i*2];if(f){f.mesh.visible=true;f.mesh.position.set(1.7,0,.7);f.mesh.rotation.set(0,.65,0);for(let j=0;j<20;j++)f.mesh.userData.anim.update(1/30,{speed:0,grounded:true,vz:0,heading:0,action:null});}
+        const cam=new T.PerspectiveCamera(39,1024/640,.1,100);cam.position.set(4.6,2.65,5.5);cam.lookAt(.45,.9,0);renderer.render(scene,cam);
         images.push({png:renderer.domElement.toDataURL('image/png').split(',')[1],calls:renderer.info.render.calls,triangles:renderer.info.render.triangles});
       }
       renderer.setPixelRatio(previousPixel);renderer.setSize(previousSize.x,previousSize.y,false);
@@ -73,7 +73,7 @@ with sync_playwright() as p:
   assert all(c['kind']=='police' and c['wheelCount']==4 and c['bar'][0]>0 and c['bar'][1]>0 for c in data['cars'])
   assert all(c['dimensions']['len']==4.98 and c['dimensions']['width']==1.99 for c in data['cars'])
   assert [x['agency'] for x in data['people']]==['city']*4+['state']*4
-  assert all(x['anim'] and x['skinned'] for x in data['people'])
+  assert all(x['anim'] and x['skinned'] and x['agency']==x['meshAgency'] for x in data['people'])
   assert data['clean'] and not errors,errors
   sheet=Image.new('RGB',(1024,2*344),'#181d26');draw=ImageDraw.Draw(sheet)
   for i,name in enumerate(['City SUV','City sedan','State-inspired SUV','State-inspired sedan']):
