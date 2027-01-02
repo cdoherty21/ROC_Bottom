@@ -127,20 +127,28 @@ with sync_playwright() as p:
                     r.renderer.render(r.scene,r.camera);
                     return r.renderer.domElement.toDataURL('image/png');
                 };
+                // Warm the actual shadow map in this exact camera/weather before
+                // comparing raw renders. Shadow update cost is not a sky mesh
+                // cost and must be identical across both arms.
+                const shadowAuto=r.renderer.shadowMap.autoUpdate;
+                capture(window.qaOldSky);
+                r.renderer.shadowMap.autoUpdate=false;
+                r.renderer.shadowMap.needsUpdate=false;
                 const old=capture(window.qaOldSky);
                 const beforeStats={calls:r.renderer.info.render.calls,triangles:r.renderer.info.render.triangles};
                 const updated=capture(proposed);
+                const afterStats={calls:r.renderer.info.render.calls,triangles:r.renderer.info.render.triangles};
                 if(w.kind==='sun'&&w.time==='day'){
                     mat.uniforms.cloudReady.value=0;capture(proposed);
                     mat.uniforms.cloudReady.value=1;capture(proposed);
                 }
-                const afterStats={calls:r.renderer.info.render.calls,triangles:r.renderer.info.render.triangles};
                 // True sky visibility mask: identical city geometry with solid
                 // white vs black sky. It measures sky behind the actual 3D
                 // skyline rather than applying an arbitrary full-frame score.
                 const white=capture('void main(){gl_FragColor=vec4(1.0);}');
                 const black=capture('void main(){gl_FragColor=vec4(0.,0.,0.,1.);}');
                 mat.fragmentShader=proposed;mat.needsUpdate=true;
+                r.renderer.shadowMap.autoUpdate=shadowAuto;
                 return {old,updated,white,black,beforeStats,afterStats};
             }""", {"proposed": proposed})
             a,b,white,black=[Image.open(io.BytesIO(base64.b64decode(images[k].split(",",1)[1]))).convert("RGB") for k in ("old","updated","white","black")]
