@@ -4,7 +4,7 @@ import * as THREE from '/vendor/three.module.min.js';
 import {GLTFLoader} from '/vendor/three_addons.js';
 import {breakawayKey} from '/collision_core.mjs';
 import {poleProfile} from './utility_visual_core.mjs';
-import {closeFixtureSelection} from './street_fixture_style.mjs';
+import {closeFixtureSelection,transitLocal} from './street_fixture_style.mjs';
 
 // GameAssets.co CC0 LOD2 PBR art, used only for the ordinary near fixtures.
 // It must not replace the corridor-specific stone benches, lamps or poles.
@@ -375,4 +375,118 @@ export function addSurveyObjects(group, records, height) {
     detailSets.add({group,kind,items:rows,meshes,baseMeshes:baseMeshes.get(kind),farMeshes:imported?baseMeshes.get(kind):null,live:false});dirty=true;
   }
   return accepted.length;
+}
+
+
+// Original public-facing street shelter art. It is not a copy of an
+// individual real shelter; dimensions follow the accepted source footprint
+// when available. Batched opaque, glass, sign and support-pad draws only.
+const TRANSIT_BOX=new THREE.BoxGeometry(1,1,1),TRANSIT_FACE=new THREE.PlaneGeometry(1,1);
+const TRANSIT_FRAME=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.63,metalness:.25});
+const TRANSIT_WINDOW=new THREE.MeshStandardMaterial({color:0xafd0d7,roughness:.31,metalness:.08,transparent:true,opacity:.30,depthWrite:false,side:THREE.DoubleSide});
+const TRANSIT_PAD=new THREE.MeshStandardMaterial({color:0xb5b5aa,roughness:.96});
+let transitLabel;
+function transitLabelMat(){
+ if(transitLabel)return transitLabel;
+ const cv=document.createElement('canvas');cv.width=384;cv.height=128;const c=cv.getContext('2d');
+ c.fillStyle='#234958';c.fillRect(0,0,384,128);c.fillStyle='#73a35f';c.fillRect(0,0,384,9);
+ c.fillStyle='#f1eeee';c.textAlign='center';c.textBaseline='middle';c.font='700 45px Arial, sans-serif';c.fillText('BUS STOP',192,52);c.font='600 20px Arial, sans-serif';c.fillText('ROC TRANSIT',192,94);
+ const map=new THREE.CanvasTexture(cv);map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=4;
+ return transitLabel=new THREE.MeshStandardMaterial({map,roughness:.53,metalness:.06});
+}
+export function addTransitFurniture(group,plans,{low=false,addSupport=()=>{},disposables=[]}={}){
+ if(!plans.length)return {colliders:[],built:[]};
+ const opaque=[],glass=[],faces=[],colliders=[],padP=[],padN=[],built=[];
+ const transformer=new THREE.Object3D(),colour=new THREE.Color();
+ const matrix=(p,u,y,v,w,h,d)=>{const [x,Y]=transitLocal(p,u,v);transformer.position.set(x,p.z+y,-Y);
+  transformer.rotation.set(0,p.rot,0);transformer.scale.set(w,h,d);transformer.updateMatrix();return transformer.matrix.clone();};
+ function solid(p,u,y,v,w,h,d,kind){
+  const ring=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>transitLocal(p,u+a*w/2,v+b*d/2));
+  const xs=ring.map(q=>q[0]),ys=ring.map(q=>q[1]);
+  colliders.push({id:p.id+':'+kind+':'+u.toFixed(3)+':'+v.toFixed(3)+':'+y.toFixed(3),rings:[ring],box:[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)],base:p.z+y-h/2,top:p.z+y+h/2});
+ }
+ const boxPart=(p,u,y,v,w,h,d,color,physical=null,isGlass=false)=>{
+  (isGlass?glass:opaque).push({m:matrix(p,u,y,v,w,h,d),color});
+  if(physical)solid(p,u,y,v,w,h,d,physical);
+ };
+ for(const p of plans){
+  if(p.role==='stop'){
+   boxPart(p,0,1.31,0,.062,2.62,.062,0x798183,'pole');
+   boxPart(p,0,.035,0,.16,.07,.16,0x9b9d8f);
+   boxPart(p,0,2.35,.055,.66,.27,.025,0xa9adb3);
+   faces.push({m:matrix(p,0,2.35,.07,.64,.25,1)});
+   built.push(p);continue;
+  }
+  const {w,d,h}=p,edge=w/2-.055,depth=d/2-.055,frame=0x364b50,trim=0x6f8589,roof=0x485d64,kick=0x788687;
+  // Full source support, floor top registered with the normal pavement/
+  // capsule height sampler. No floating or hidden collision floor.
+  const thick=Math.max(.025,p.z-p.minZ+.012),pad=new THREE.BoxGeometry(w,thick,d),flat=pad.toNonIndexed();pad.dispose();
+  flat.applyMatrix4(matrix(p,0,-thick/2,0,1,1,1));
+  const P=flat.attributes.position.array,N=flat.attributes.normal.array;for(const x of P)padP.push(x);for(const x of N)padN.push(x);flat.dispose();
+  if(p.apron){
+   // Terrain-verified connecting apron, sloping from the shared shelter
+   // slab to the measured sidewalk. Top and sides share physical vertices.
+   const {xs,steps,ends,under,length}=p.apron;
+   const A=(i,j,lower=false)=>{const [x,y]=transitLocal(p,xs[i],d/2+steps[j]);return [x,lower?under[i][j]-.01:p.z+(ends[i]-p.z)*steps[j]/length,-y];};
+   const tri=(a,b,c,up=false)=>{let va=new THREE.Vector3(...a),vb=new THREE.Vector3(...b),vc=new THREE.Vector3(...c),n=vb.clone().sub(va).cross(vc.clone().sub(va)).normalize();if(up&&n.y<0){[b,c]=[c,b];n.negate();}padP.push(...a,...b,...c);for(let i=0;i<3;i++)padN.push(n.x,n.y,n.z);};
+   for(let i=0;i<xs.length-1;i++)for(let j=0;j<steps.length-1;j++){const a=A(i,j),b=A(i+1,j),c=A(i+1,j+1),d0=A(i,j+1);tri(a,b,c,true);tri(a,c,d0,true);}
+   // Visible tapered sides are rendering only; the physical index consumes
+   // the same upward-facing surface triangles, not a buried collision wall.
+   for(let j=0;j<steps.length-1;j++)for(const i of [0,xs.length-1]){const a=A(i,j),b=A(i,j+1),c=A(i,j+1,true),e=A(i,j,true);tri(a,b,c);tri(a,c,e);}
+  }
+  // Slender frames and flashing, one fully open face toward the public
+  // walkway, one side opening, two translucent weather-shield sections.
+  for(const u of [-edge,edge])for(const v of [-depth,depth]){
+   boxPart(p,u,(h-.18)/2,v,.075,h-.18,.075,frame,'column');
+   boxPart(p,u,.045,v,.16,.09,.16,kick);
+  }
+  for(const v of [-depth,depth]){
+   boxPart(p,0,h-.20,v,w-.04,.105,.08,frame);
+   boxPart(p,0,h-.255,v,w-.10,.025,.088,trim);
+  }
+  for(const u of [-edge,edge])boxPart(p,u,h-.20,0,.08,.105,d-.04,frame);
+  boxPart(p,0,h-.115,0,w,.12,d,roof,'roof');
+  boxPart(p,0,h-.045,0,w-.12,.065,d-.11,0x77888e);
+  // Back wall, divided with mullions, glazed but physically solid.
+  const paneH=h-.53,paneY=.23+paneH/2;
+  boxPart(p,0,paneY,-depth,w-.18,paneH,.035,0xffffff,'back-glass',true);
+  boxPart(p,0,.12,-depth,w-.16,.18,.055,kick,'rear-kick');
+  boxPart(p,0,h-.29,-depth,w-.16,.055,.06,trim);
+  for(const u of [-w/6,w/6])boxPart(p,u,paneY,-depth,.040,paneH,.065,frame);
+  // One short end keeps wind out but the opposite end and whole front
+  // remain physically open. An accessible passage is verified by the plan.
+  const sideD=d*.73,sideV=-d*.11;
+  boxPart(p,-edge,paneY,sideV,.036,paneH,sideD,0xffffff,'side-glass',true);
+  boxPart(p,-edge,.12,sideV,.055,.18,sideD,kick,'side-kick');
+  boxPart(p,-edge,paneY,sideV,.052,paneH,.043,frame);
+  // Slim seating on the rear only; no obstruction across the opening.
+  if(p.bench){
+   const W=Math.min(2.05,w-.55),v=-d/2+.31;
+   for(const u of [-W*.34,W*.34])boxPart(p,u,.235,v,.07,.43,.29,frame,'seat-leg');
+   for(const offset of [-.11,0,.11])boxPart(p,0,.48,v+offset,W,.052,.105,0x746556);
+   solid(p,0,.47,v,W,.08,.34,'seat');
+   for(const y of [.74,.86])boxPart(p,0,y,-d/2+.11,W,.09,.045,0x746556);
+  }
+  const badgeW=Math.min(.92,w-.24),badgeH=.20,badgeY=h-.27;
+  boxPart(p,0,badgeY,depth,badgeW+.03,badgeH+.02,.045,frame);
+  faces.push({m:matrix(p,0,badgeY,depth+.026,badgeW,badgeH,1)});
+  built.push(p);
+ }
+ if(padP.length){
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(padP,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(padN,3));g.computeBoundingSphere();
+  const m=new THREE.Mesh(g,TRANSIT_PAD);m.name='Mapped transit shelter pavement support';m.receiveShadow=true;group.add(m);disposables.push(g);addSupport(m,'sidewalk');
+ }
+ function batch(rows,geometry,material,name,coloured=false){
+  if(!rows.length)return;
+  const mesh=new THREE.InstancedMesh(geometry,material,rows.length);rows.forEach((r,i)=>{mesh.setMatrixAt(i,r.m);if(coloured)mesh.setColorAt(i,colour.set(r.color));});
+  mesh.name=name;mesh.computeBoundingSphere();mesh.receiveShadow=true;mesh.castShadow=!low&&coloured;group.add(mesh);
+ }
+ batch(opaque,TRANSIT_BOX,TRANSIT_FRAME,'Mapped transit shelter frame and seating',true);
+ batch(glass,TRANSIT_BOX,TRANSIT_WINDOW,'Mapped transit shelter glazing');
+ batch(faces,TRANSIT_FACE,transitLabelMat(),'Mapped transit shelter original signage');
+ group.userData.transitShelters=(group.userData.transitShelters||[]).concat(built.map(({sourceRing,...p})=>p));
+ group.userData.transitShelterDraws=(padP.length?1:0)+(opaque.length?1:0)+(glass.length?1:0)+(faces.length?1:0);
+ group.userData.transitShelterTriangles=padP.length/9+12*(opaque.length+glass.length)+2*faces.length;
+ group.userData.transitShelterColliders=colliders;
+ return {colliders,built};
 }
