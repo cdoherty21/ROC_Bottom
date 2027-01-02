@@ -185,12 +185,60 @@ def assess_static_candidate(original, candidate):
                 acceptance="Matched views, silhouette, UV seams, texel density, material maps, pivots, collision and lighting must be reviewed before promotion")
 
 
+
+# Only licensed, generic public cast files that are already in the deployment
+# manifest. Never scan private inputs, arbitrary GLBs or optional likeness rigs.
+CAST_FILES = tuple(f"human-{part}-{sex}.glb" for part in ("body", "head")
+                   for sex in ("male", "female"))
+
+
+def pack_cast(source, staged):
+    """Compact the staged deployment copies; preserve every source file."""
+    source, staged = Path(source), Path(staged)
+    if source.resolve() == staged.resolve():
+        raise ValueError("refusing in-place source packing")
+    manifest = json.loads((source / "manifest.json").read_text(encoding="utf-8"))
+    prepared = []
+    for name in CAST_FILES:
+        a, b = source / name, staged / name
+        if b.is_symlink() or b.resolve().parent != staged.resolve():
+            raise ValueError(f"unsafe staged asset: {b}")
+        original = a.read_bytes()
+        sha = hashlib.sha256(original).hexdigest()
+        record = manifest[name]
+        if record["bytes"] != len(original) or record["sha256"] != sha:
+            raise ValueError(f"source cast manifest mismatch: {name}")
+        if b.read_bytes() != original:
+            raise ValueError(f"expected exact original staging copy: {name}")
+        candidate, changes = compact(original)
+        if changes:
+            verify(original, candidate, changes)
+        elif candidate != original:
+            raise ValueError(f"unexpected candidate change: {name}")
+        prepared.append((b, candidate, len(original)))
+    # Validate all four before modifying any staged bytes.
+    summary = {}
+    for path, candidate, old_bytes in prepared:
+        if len(candidate) < old_bytes:
+            path.write_bytes(candidate)
+        summary[path.name] = {"source_bytes": old_bytes, "published_bytes": len(candidate),
+                              "bytes_saved": old_bytes - len(candidate),
+                              "published_sha256": hashlib.sha256(candidate).hexdigest()}
+    return summary
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("input", type=Path)
+    p.add_argument("--pack-cast", type=Path, help="stage-only directory; input is original cast directory")
     p.add_argument("--candidate", type=Path, help="optional new file, never overwritten")
     p.add_argument("--compare-lod", type=Path, help="audit a previously authored static LOD candidate")
     args = p.parse_args()
+    if args.pack_cast:
+        if args.candidate or args.compare_lod:
+            p.error("choose --pack-cast alone")
+        print(json.dumps(pack_cast(args.input, args.pack_cast), indent=2))
+        return
     blob = args.input.read_bytes()
     if args.compare_lod:
         if args.candidate:

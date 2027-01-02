@@ -51,16 +51,23 @@ no triangles; every decoded index in original order, every unaffected binary
 buffer view (including UVs, normal maps, morphs and bind weights), and all
 other JSON values are verified exactly. It does not change external textures
 or rewrite compressed/extension assets. This is storage savings, not claimed
-frame-time improvement or triangle decimation. Candidate verification is
-automatic; publication and actual matched browser screenshots remain separate
-promotion gates.
+frame-time improvement or triangle decimation. Candidate verification is automatic. The production static-site build calls
+`--pack-cast` on the already-copied four approved generic head/body meshes,
+checks source manifest hashes and exact staging copies, validates all four
+before overwriting any staged file, and preserves every source asset. The
+existing Pages workflow already creates a new root commit for each release,
+so this adds no duplicate tracked source GLBs or retained Pages branch history.
 
 Actual pinned generic male body: 1,155,432 -> 994,896 bytes (160,536 bytes
 saved), 26,756 triangles still exact. Male head: 1,269,468 -> 1,156,252 bytes
 (113,216 bytes saved), seven primitives, 20 face morphs; every decoded index
 unchanged. Bench 71,608 -> 71,608 bytes; its existing compression is retained.
-No game GLBs were replaced in this pass. No real likeness references used and
-no laptop performance claim.
+Female body 1,155,332 -> 994,796 bytes (160,536 saved); female head
+1,276,820 -> 1,162,456 bytes (114,364 saved). Total raw asset bytes saved:
+548,652 in the assembled browser release, not repository history or installed
+memory. No source game GLBs were replaced in this pass. Published packing is
+subject to CI's actual game load and exact matched head-render tests. No real
+likeness references used and no laptop performance claim.
 
 Run `python -m unittest tests.test_model_budget` against the checked-out
 licensed public assets. It audits the separate generic heads and bodies,

@@ -1,7 +1,9 @@
 """Offline candidate packing gate: geometry, skin, morphs and UV bytes stay exact."""
 from pathlib import Path
+import shutil
+import tempfile
 import unittest
-from tools.characters.asset_budget import compact, report, pack_json, assess_static_candidate, verify
+from tools.characters.asset_budget import compact, report, pack_json, assess_static_candidate, pack_cast, CAST_FILES, verify
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -28,6 +30,27 @@ class AssetBudget(unittest.TestCase):
             self.assertGreaterEqual(len(head), len(candidate_head))
             if changes_head:
                 verify(head, candidate_head, changes_head)
+
+    def test_deployment_pack_only_staged_copies(self):
+        source = ROOT / "models/cast"
+        original = {name:(source/name).read_bytes() for name in CAST_FILES}
+        with tempfile.TemporaryDirectory() as path:
+            staged = Path(path)
+            for name in CAST_FILES:
+                shutil.copyfile(source/name, staged/name)
+            result = pack_cast(source, staged)
+            expected = sum(len(blob)-len(compact(blob)[0]) for blob in original.values())
+            self.assertEqual(sum(v["bytes_saved"] for v in result.values()), expected)
+            for name in CAST_FILES:
+                self.assertEqual((source/name).read_bytes(), original[name])
+                candidate, changes = compact(original[name])
+                self.assertEqual((staged/name).read_bytes(), candidate)
+                verify(original[name], candidate, changes)
+            if expected:
+                with self.assertRaises(ValueError):
+                    pack_cast(source, staged)
+        with self.assertRaises(ValueError):
+            pack_cast(source, source)
 
     def test_static_candidate_requires_review(self):
         def fixture(triangles, uv=True):
