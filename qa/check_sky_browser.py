@@ -3,6 +3,7 @@ A new browser context keeps test storage separate. We do not publish a preview
 or change the live site: only swap the in-memory shader material in this test.
 """
 import base64
+import os
 import io
 import re
 from pathlib import Path
@@ -13,7 +14,8 @@ from playwright.sync_api import sync_playwright
 
 SOURCE = Path("play3d.js").read_text(encoding="utf-8")
 proposed = re.search(r"fragmentShader: `(.*?)`", SOURCE[SOURCE.index("// Sky dome:"):], re.S).group(1)
-out = Path("qa-sky-output"); out.mkdir(exist_ok=True)
+quality=os.environ.get("ROC_SKY_QUALITY","low")
+out = Path("qa-sky-output-"+quality); out.mkdir(exist_ok=True)
 with sync_playwright() as p:
     chrome = shutil.which("google-chrome") or shutil.which("chromium")
     browser = p.chromium.launch(executable_path=chrome, headless=True,
@@ -24,12 +26,12 @@ with sync_playwright() as p:
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.on("console", lambda m: errors.append(m.text) if m.type == "error" and ("Shader Error" in m.text or "WebGLProgram" in m.text) else None)
     try:
-        page.goto("https://cdoherty21.github.io/ROC_Bottom/?quality=low&fresh=1&start=0",
+        page.goto(f"https://cdoherty21.github.io/ROC_Bottom/?quality={quality}&fresh=1&start=0",
                   wait_until="domcontentloaded", timeout=120_000)
         page.wait_for_function("window.roc3d?.me?.ready && !!roc3d.weather()", timeout=240_000)
         page.wait_for_function("Array.from(roc3d.chunks.values()).filter(c=>c.group).length>=3", timeout=120_000)
         release = page.locator("meta[name=roc-release]").get_attribute("content")
-        assert page.evaluate("roc3d.quality") == "low"
+        assert page.evaluate("roc3d.quality") == quality
         setup = page.evaluate("""()=>{
             const r=roc3d;
             const sky=r.scene.children.find(o=>o.material?.uniforms?.cover&&o.material?.uniforms?.cloudDark&&o.material?.uniforms?.sunDir);
@@ -43,7 +45,8 @@ with sync_playwright() as p:
             r.setView({x,y,altitude:h,yaw:qaView.yaw,pitch:qaView.pitch,fov:qaView.fov});
             return {detail:sky.material.uniforms.detail.value,x:r.me.x,y:r.me.y,renderer:r.renderer.getContext().getParameter(r.renderer.getContext().RENDERER)};
         }""")
-        assert setup["detail"] == 0, setup
+        assert setup["detail"] == (0 if quality=="low" else 1), setup
+        assert release == "cc7a9300ca", release
         print("Live release", release, setup, flush=True)
         # Wait for nearby detailed facades, not merely terrain/spawn. Gray
         # temporary building silhouettes would obscure the visual comparison.
@@ -54,7 +57,7 @@ with sync_playwright() as p:
         }""",timeout=210_000)
         print("Detailed facades ready", page.evaluate("roc3d.buildings()"), flush=True)
         results = []
-        for kind, clock in [("sun","day"),("wet","dusk"),("rain","day"),("snow","day"),("sun","night")]:
+        for kind, clock in [("sun","day"),("sun","golden"),("wet","dusk"),("gloom","day"),("rain","day"),("snow","day"),("sun","night")]:
             # Weather is existing runtime logic. Capture both shaders in one task,
             # no changing camera/tick/scene/light/materials between renders.
             page.evaluate("""({kind,clock})=>{
@@ -106,7 +109,7 @@ with sync_playwright() as p:
         # A small matched contact sheet of actual game renders for review.
         w,h=560,350; sheet=Image.new("RGB",(w*2,(h+26)*len(results)), "#12181c");draw=ImageDraw.Draw(sheet)
         for i,(name,a,b) in enumerate(results):
-            y=i*(h+26);draw.text((8,y+8),name+" / live Low before",fill="white");draw.text((w+8,y+8),name+" / candidate Low",fill="white")
+            y=i*(h+26);draw.text((8,y+8),name+" / live "+quality+" before",fill="white");draw.text((w+8,y+8),name+" / candidate "+quality,fill="white")
             sheet.paste(a.resize((w,h)),(0,y+26));sheet.paste(b.resize((w,h)),(w,y+26))
         sheet.save(out/"matched-scenes.jpg",quality=93)
         assert not errors, errors

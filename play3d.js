@@ -280,35 +280,51 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(streetViewDistance + 200, 48
     }
     const mat2 turn=mat2(.8,.6,-.6,.8);
     void main(){
-      vec3 d=normalize(p);float t=clamp(d.y*1.6+.05,0.,1.);
-      vec3 col=mix(bottom,top,pow(t,.7));
+      vec3 d=normalize(p);float e=max(0.,d.y);
+      // Match the distance fog exactly at the horizon; the first 30 degrees
+      // retain a pale atmospheric bank instead of an abruptly saturated dome.
+      float t=pow(smoothstep(0.,.92,e),.62);
+      vec3 col=mix(bottom,top,t);
       vec3 s=normalize(sunDir);float mu=max(dot(d,s),0.),up=smoothstep(-.05,.1,s.y);
       // Preserve the clock/weather's sun colour, bright disc and broad haze.
-      col+=sunCol*(pow(mu,8.)*.18+pow(mu,64.)*.35)*up*(1.-night*.8)*(1.-cover*.6);
-      float disc=smoothstep(.999980,.999995,mu)*up*(1.-night)*(1.-smoothstep(.55,.9,cover));
+      float daylight=1.-smoothstep(.40,.98,night);
+      col+=sunCol*(pow(mu,8.)*.13+pow(mu,64.)*.30)*up*daylight*(1.-cover*.65);
+      float disc=smoothstep(.999980,.999995,mu)*up*daylight*(1.-smoothstep(.55,.9,cover));
       col=mix(col,sunCol*8.,disc);
       if(night>.01&&d.y>0.){
-        vec2 g=d.xz/(d.y+.35)*180.;float st=step(.9965,h(floor(g)))*(.6+.4*sin(time*3.+h(floor(g)+7.)*40.));
-        col+=vec3(st)*night*smoothstep(0.,.25,d.y)*(1.-cover);
+        // Tiny, irregular point stars rather than bright grid-cell squares.
+        // Moon is an artistic sky-clock cue, not a simulated lunar ephemeris.
+        vec2 g=d.xz/(d.y+.42)*210., cell=floor(g);
+        float star=h(cell), seed=h(cell+7.);
+        vec2 center=vec2(.23+.54*seed,.23+.54*fract(seed*17.13));
+        float r=length(fract(g)-center);
+        float st=step(.9945,star)*(1.-smoothstep(.055,.25,r))*(.62+.38*seed);
+        float visibleNight=smoothstep(.70,1.,night)*(1.-smoothstep(.55,.97,cover));
+        col+=vec3(.66,.79,1.)*st*visibleNight*smoothstep(.05,.32,e);
+        float moon=smoothstep(.999973,.999993,mu)*up*visibleNight;
+        col+=vec3(.38,.47,.64)*pow(mu,180.)*.04*visibleNight;
+        col=mix(col,vec3(.78,.84,.94)*2.4,moon);
       }
       // Both quality modes render clouds. The Low path uses only five 2D
       // noise samples, two projected layers, no texture fetch or ray marches.
       // Extra fine edge shape is restricted to Auto. Layer offsets/rotation
       // and non-integer scale avoid mirrored or visibly tiled formations.
       if(d.y>-.025){
-        vec2 ray=d.xz/(max(0.,d.y)+.13);
+        // Curved projection widens distant cloud bands without pinching
+        // the whole sky into a singularity at the horizon.
+        vec2 ray=d.xz/(e+.105+sqrt(e*e+.010)*.085);
         vec2 wind=vec2(time*.0055,time*.0018);
-        float distanceFade=smoothstep(-.025,.15,d.y);
-        float lightAir=smoothstep(.015,.36,d.y);
+        float distanceFade=smoothstep(-.025,.11,d.y);
+        float lightAir=smoothstep(.005,.28,d.y);
         float nightBlend=night*(.7+.3*night);
         // High, wispy cirrus drift independently above the deeper banks.
         vec2 hi=turn*ray*.95+vec2(81.7,-42.9)+wind*.38;
-        hi.y*=2.6;
+        hi.y*=3.4;
         float wisps=n(hi);
         if(detail>.5)wisps=.67*wisps+.33*n(turn*hi*2.31+vec2(-7.3,15.1));
-        float veil=smoothstep(.58-.09*cover,.78-.09*cover,wisps)*.28;
+        float veil=smoothstep(.52-.07*cover,.80-.07*cover,wisps)*.34;
         veil*=smoothstep(.015,.21,d.y)*(1.-.75*smoothstep(.65,1.,cover));
-        vec3 highDay=mix(vec3(.74,.83,.96),sunCol,.28*up);
+        vec3 highDay=mix(vec3(.80,.87,.98),sunCol,.38*up*daylight);
         vec3 highNight=mix(top,bottom,.25)*.58+vec3(.007,.009,.014);
         vec3 highCloud=mix(highDay,highNight,nightBlend);
         col=mix(col,mix(bottom,highCloud,lightAir),veil);
@@ -321,21 +337,33 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(streetViewDistance + 200, 48
         vec3 sampleCloud=nSlope(q);float shape=sampleCloud.x;
         vec2 q2=turn*q*2.11+vec2(17.2,8.9);
         vec2 q3=turn*q2*2.67+vec2(-8.4,11.5);
-        float density=.47*shape+.29*n(q2)+.24*n(q3);
+        vec3 secondary=nSlope(q2);
+        float fine=n(q3);
+        float density=.46*shape+.34*secondary.x+.20*fine;
         if(detail>.5){ density=.93*density+.07*n(turn*q3*2.31+vec2(2.7,29.4)); }
         density+=(broad-.5)*.09;
         float threshold=mix(.725,.235,cover);
-        float alpha=smoothstep(threshold-.044,threshold+.065,density)*distanceFade;
-        float core=smoothstep(threshold+.025,threshold+.23,density);
-        float light=clamp(.77-dot(sampleCloud.yz,s.xz)*.55-core*.40+pow(mu,12.)*.10,0.,1.);
-        vec3 shade=mix(vec3(.25,.31,.40),top*.66,cloudDark);
-        vec3 lit=mix(vec3(.98,1.0,1.04),sunCol*.98+vec3(.02),.43*up);
-        lit=mix(lit,mix(top,bottom,.6)+vec3(.05),cloudDark*.90);
+        float alpha=smoothstep(threshold-.035,threshold+.055,density)*distanceFade;
+        float core=smoothstep(threshold+.025,threshold+.22,density);
+        // Two analytic gradients use the existing noise corners. Their
+        // combined normal gives the billows broad shadow and small highlights.
+        vec2 slope=.46*sampleCloud.yz+.34*2.11*(mat2(.8,-.6,.6,.8)*secondary.yz);
+        vec3 normal=normalize(vec3(-slope.x,.78,-slope.y));
+        float lambert=clamp(dot(normal,s),0.,1.);
+        float rim=(1.-core)*pow(mu,16.)*daylight;
+        float light=clamp(.36+lambert*.53-core*.23+rim*.22,0.,1.);
+        vec3 shade=mix(vec3(.20,.25,.33),mix(top,bottom,.35)*.48,cloudDark);
+        vec3 lit=mix(vec3(1.02,1.04,1.06),sunCol*1.10+vec3(.03),.48*up*daylight);
+        lit=mix(lit,mix(top,bottom,.6)+vec3(.072),cloudDark*.75);
         vec3 cloud=mix(shade,lit,light);
-        cloud+=sunCol*pow(mu,32.)*.13*up*(1.-cloudDark);
+        cloud+=sunCol*rim*.24*up*(1.-cloudDark);
         // distant cloud bases melt into the same fog/horizon colour;
         // nights keep deep blue cloud silhouettes with restrained city glow.
-        vec3 nightCloud=mix(top*.65,bottom*.62,.38)+vec3(.009,.012,.018)*(1.-cloudDark*.4);
+        vec3 nightCloud=mix(top*.55,bottom*.88,.40)
+          +vec3(.012,.014,.019)*(1.-cloudDark*.38)*(.42+.58*light);
+        // Restrained warm city glow on the underside of low cloud near the
+        // horizon; no extra light or geometry is emitted into the world.
+        nightCloud+=vec3(.020,.012,.006)*(1.-lightAir)*(.3+.7*cover);
         cloud=mix(cloud,nightCloud,nightBlend);
         cloud=mix(bottom,cloud,lightAir);
         col=mix(col,cloud,alpha*.96);
