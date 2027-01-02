@@ -67,7 +67,7 @@ test('actual open-world hooks charge once, repaint shared shell by replacement, 
   let saveOk=true,calls=0;
   const o={restoreWardrobe:()=>false,api:{saveNow:()=>{calls++;return saveOk}},sideLayer:{core:{mission:null}},job:null,storyLayer:{enabled:false,working:false,story:{state:{}}},police:{wanted:{stars:0},get cash(){return w.cash},hasPersonal:id=>w.hasPersonal(id),unlockPersonal:(id,p)=>w.unlockPersonal(id,p),spendPersonal:p=>w.spend(p),refundPersonal:p=>w.refund(p)},
     car:{placed:true,x:10,y:10,z:2,health:40,kind:'hatch'},
-    carColor:123,carMesh:{userData:{name:'Test hatch'}},wreckSaid:true,me:{x:11,y:12,z:2,swimming:false},driving:false,boarding:null,entering:null,loaded:()=>true,chassisSpeed:()=>0,
+    carColor:123,carMesh:{userData:{name:'Test hatch'}},wreckSaid:true,me:{x:11,y:12,z:2,swimming:false},driving:false,coast:null,boarding:null,entering:null,loaded:()=>true,chassisSpeed:()=>0,
     PALETTES,canPaintKind,serviceReason,repairQuote,renderPersonalGarage,
     carBody:{traverse:f=>[mesh,inner].forEach(f)},THREE:{Color},toast:t=>messages.push(t),uiSound(){}};
   const ctx=vm.createContext(o);
@@ -83,7 +83,7 @@ test('actual open-world hooks charge once, repaint shared shell by replacement, 
   saveOk=false;
   assert.equal(act('personal-repair','patch'),false);assert.equal(o.car.health,60);assert.equal(w.cash,53);assert.match(messages.at(-1),/refunded/);
   o.driving=true;assert.equal(act('personal-repair','patch'),false);
-  o.driving=false;o.sideLayer.core.mission={id:'SM01'};assert.equal(act('personal-repair','patch'),false);o.sideLayer.core.mission=null;o.api.storyPreview=true;
+  o.driving=false;o.coast={t:1};assert.equal(act('personal-repair','patch'),false);o.coast=null;o.sideLayer.core.mission={id:'SM01'};assert.equal(act('personal-repair','patch'),false);o.sideLayer.core.mission=null;o.api.storyPreview=true;
   assert.equal(act('personal-repair','patch'),false);
   assert.equal(calls,5);
 });
