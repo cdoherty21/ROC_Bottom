@@ -4,6 +4,10 @@ or change the live site: only swap the in-memory shader material in this test.
 """
 import base64
 import os
+import http.server
+import threading
+import json
+from functools import partial
 import io
 import re
 from pathlib import Path
@@ -16,6 +20,12 @@ SOURCE = Path("play3d.js").read_text(encoding="utf-8")
 proposed = re.search(r"fragmentShader: `(.*?)`", SOURCE[SOURCE.index("// Sky dome:"):], re.S).group(1)
 quality=os.environ.get("ROC_SKY_QUALITY","low")
 out = Path("qa-sky-output-"+quality); out.mkdir(exist_ok=True)
+live=Path("work/live").resolve()
+assert json.loads((live/"release.json").read_text())["version"]=="cc7a9300ca"
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self,*args): pass
+server=http.server.ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory=str(live)))
+threading.Thread(target=server.serve_forever,daemon=True).start()
 with sync_playwright() as p:
     chrome = shutil.which("google-chrome") or shutil.which("chromium")
     browser = p.chromium.launch(executable_path=chrome, headless=True,
@@ -26,9 +36,18 @@ with sync_playwright() as p:
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.on("console", lambda m: errors.append(m.text) if m.type == "error" and ("Shader Error" in m.text or "WebGLProgram" in m.text) else None)
     try:
-        page.goto(f"https://cdoherty21.github.io/ROC_Bottom/?quality={quality}&fresh=1&start=0",
+        page.goto(f"http://127.0.0.1:{server.server_port}/?quality={quality}&fresh=1&hold=1",
                   wait_until="domcontentloaded", timeout=120_000)
-        page.wait_for_function("window.roc3d?.me?.ready && !!roc3d.weather()", timeout=240_000)
+        page.wait_for_selector("#gs-start:not(.gs-hide)",timeout=240_000)
+        page.locator("#gs-free-roam").click()
+        page.wait_for_function("window.roc3d?.me?.ready && !!roc3d.weather() && roc3d.ow()?.car?.placed && !roc3d.shell()?.opaqueMenu", timeout=300_000)
+        # The software renderer cannot sustain the full Auto regional stream
+        # during review; cap fixture radius only, retaining actual Auto sky,
+        # materials and renderer. Both arms use the identical 9 chunks.
+        if quality=="auto":
+            page.evaluate("()=>{const S=roc3d.stream();S.profile.radius=1;S.profile.max_chunks=9;}")
+        page.evaluate("()=>roc3d.respawnAt({x:-703,y:530,name:'Liberty Pole sky review'},[])")
+        page.wait_for_function("()=>{const R=roc3d,S=R.stream();return R.me.ready&&!R.travel()&&S.target.size>=Math.min(9,R.QUALITY.max_chunks)&&[...S.target].every(t=>S.cache.has(t)&&R.chunks.get(t)?.group)&&S.pending.size===0}",timeout=360_000)
         page.wait_for_function("Array.from(roc3d.chunks.values()).filter(c=>c.group).length>=3", timeout=120_000)
         release = page.locator("meta[name=roc-release]").get_attribute("content")
         assert page.evaluate("roc3d.quality") == quality
@@ -41,7 +60,7 @@ with sync_playwright() as p:
             // Same public Liberty Pole plaza reference view for every condition,
             // aimed above the skyline so cloud detail occupies useful pixels.
             const x=-703,y=530,h=r.groundAt(x,y)+3.2;
-            window.qaView={x,y,h,yaw:20*Math.PI/180,pitch:22*Math.PI/180,fov:76};
+            window.qaView={x,y,h,yaw:20*Math.PI/180,pitch:42*Math.PI/180,fov:76};
             r.setView({x,y,altitude:h,yaw:qaView.yaw,pitch:qaView.pitch,fov:qaView.fov});
             return {detail:sky.material.uniforms.detail.value,x:r.me.x,y:r.me.y,renderer:r.renderer.getContext().getParameter(r.renderer.getContext().RENDERER)};
         }""")
@@ -83,14 +102,17 @@ with sync_playwright() as p:
                     r.renderer.render(r.scene,r.camera);
                     return r.renderer.domElement.toDataURL('image/png');
                 };
-                const old=capture(window.qaOldSky),updated=capture(proposed);
+                const old=capture(window.qaOldSky);
+                const beforeStats={calls:r.renderer.info.render.calls,triangles:r.renderer.info.render.triangles};
+                const updated=capture(proposed);
+                const afterStats={calls:r.renderer.info.render.calls,triangles:r.renderer.info.render.triangles};
                 // True sky visibility mask: identical city geometry with solid
                 // white vs black sky. It measures sky behind the actual 3D
                 // skyline rather than applying an arbitrary full-frame score.
                 const white=capture('void main(){gl_FragColor=vec4(1.0);}');
                 const black=capture('void main(){gl_FragColor=vec4(0.,0.,0.,1.);}');
                 mat.fragmentShader=proposed;mat.needsUpdate=true;
-                return {old,updated,white,black};
+                return {old,updated,white,black,beforeStats,afterStats};
             }""", {"proposed": proposed})
             a,b,white,black=[Image.open(io.BytesIO(base64.b64decode(images[k].split(",",1)[1]))).convert("RGB") for k in ("old","updated","white","black")]
             assert a.size == b.size == white.size == black.size
@@ -102,10 +124,11 @@ with sync_playwright() as p:
             name=f"{kind}-{clock}"
             a.save(out/(name+"-before.png")); b.save(out/(name+"-after.png"))
             mask.save(out/(name+"-sky-mask.png"))
-            assert coverage>.035, f"Sky obscured by skyline: {kind} {clock} {coverage}"
+            assert images["beforeStats"]==images["afterStats"], (name,images["beforeStats"],images["afterStats"])
+            assert coverage>.15, f"Sky obscured by skyline: {kind} {clock} {coverage}"
             assert max(sky_delta)>1.5, f"Shader did not change visible sky: {kind} {clock} {sky_delta}"
             results.append((name,a,b))
-            print(name,"visible sky fraction",round(coverage,3),"sky-only mean absolute RGB change",sky_delta,"full frame",delta,flush=True)
+            print(name,"same draw stats",images["afterStats"],"visible sky fraction",round(coverage,3),"sky-only mean absolute RGB change",sky_delta,"full frame",delta,flush=True)
         # A small matched contact sheet of actual game renders for review.
         w,h=560,350; sheet=Image.new("RGB",(w*2,(h+26)*len(results)), "#12181c");draw=ImageDraw.Draw(sheet)
         for i,(name,a,b) in enumerate(results):
@@ -119,4 +142,4 @@ with sync_playwright() as p:
         except Exception:pass
         raise
     finally:
-        browser.close()
+        browser.close(); server.shutdown()

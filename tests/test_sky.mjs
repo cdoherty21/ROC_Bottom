@@ -24,7 +24,7 @@ test('preserve actual sun, stars, weather and fog-uniform inputs',()=>{
   assert.match(source,/#include <colorspace_fragment>/);
 });
 test('horizon and dark sky are weather-matched, no solar disc at night',()=>{
-  assert.match(source,/float t=pow\(smoothstep\(0\.,\.92,e\),\.62\)/);
+  assert.match(source,/float t=pow\(clamp\(e\*1\.38,0\.,1\.\),\.78\)/);
   assert.match(source,/daylight=1\.-smoothstep\(\.40,\.98,night\)/);
   assert.match(source,/disc=.*\*daylight\*/);
   assert.match(source,/moon=.*visibleNight/);

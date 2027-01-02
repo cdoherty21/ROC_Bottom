@@ -11,13 +11,17 @@ jobs:
   actual-webgl:
     if: github.head_ref == 'dot/sky-weather-depth'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         quality: [low, auto]
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: 45d23bca5c09e71cde5d7ceab64b8032c9a2b335
+          path: work/live
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'

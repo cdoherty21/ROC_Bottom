@@ -283,7 +283,7 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(streetViewDistance + 200, 48
       vec3 d=normalize(p);float e=max(0.,d.y);
       // Match the distance fog exactly at the horizon; the first 30 degrees
       // retain a pale atmospheric bank instead of an abruptly saturated dome.
-      float t=pow(smoothstep(0.,.92,e),.62);
+      float t=pow(clamp(e*1.38,0.,1.),.78);
       vec3 col=mix(bottom,top,t);
       vec3 s=normalize(sunDir);float mu=max(dot(d,s),0.),up=smoothstep(-.05,.1,s.y);
       // Preserve the clock/weather's sun colour, bright disc and broad haze.
@@ -336,14 +336,17 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(streetViewDistance + 200, 48
         q+=(broad-.5)*vec2(1.3,-.95);
         vec3 sampleCloud=nSlope(q);float shape=sampleCloud.x;
         vec2 q2=turn*q*2.11+vec2(17.2,8.9);
-        vec2 q3=turn*q2*2.67+vec2(-8.4,11.5);
+        vec2 q3=turn*q2*3.73+vec2(-8.4,11.5);
         vec3 secondary=nSlope(q2);
         float fine=n(q3);
-        float density=.46*shape+.34*secondary.x+.20*fine;
+        float density=.46*shape+.32*secondary.x+.22*fine;
+        // Fine billows break up the otherwise rounded, liquid-like outline;
+        // keep the broad formation coherent rather than adding random specks.
+        density+=(fine-.5)*.065*smoothstep(.25,.65,shape);
         if(detail>.5){ density=.93*density+.07*n(turn*q3*2.31+vec2(2.7,29.4)); }
         density+=(broad-.5)*.09;
         float threshold=mix(.725,.235,cover);
-        float alpha=smoothstep(threshold-.035,threshold+.055,density)*distanceFade;
+        float alpha=smoothstep(threshold-.032,threshold+.047,density)*distanceFade;
         float core=smoothstep(threshold+.025,threshold+.22,density);
         // Two analytic gradients use the existing noise corners. Their
         // combined normal gives the billows broad shadow and small highlights.
@@ -351,10 +354,11 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(streetViewDistance + 200, 48
         vec3 normal=normalize(vec3(-slope.x,.78,-slope.y));
         float lambert=clamp(dot(normal,s),0.,1.);
         float rim=(1.-core)*pow(mu,16.)*daylight;
-        float light=clamp(.36+lambert*.53-core*.23+rim*.22,0.,1.);
+        float light=clamp(.32+lambert*.58-core*.20+rim*.26+(fine-.5)*.12,0.,1.);
         vec3 shade=mix(vec3(.20,.25,.33),mix(top,bottom,.35)*.48,cloudDark);
         vec3 lit=mix(vec3(1.02,1.04,1.06),sunCol*1.10+vec3(.03),.48*up*daylight);
-        lit=mix(lit,mix(top,bottom,.6)+vec3(.072),cloudDark*.75);
+        lit=mix(lit,mix(top,bottom,.70)+vec3(.04),cloudDark*.93);
+        lit*=1.-.32*smoothstep(.60,.9,cloudDark);
         vec3 cloud=mix(shade,lit,light);
         cloud+=sunCol*rim*.24*up*(1.-cloudDark);
         // distant cloud bases melt into the same fog/horizon colour;
