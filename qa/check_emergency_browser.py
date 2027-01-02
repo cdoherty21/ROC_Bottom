@@ -63,9 +63,17 @@ with sync_playwright() as pw:
   p.keyboard.down('y')
   try:
    p.wait_for_function("roc3d.scene.getObjectByName('fictional-fire-water')?.visible===true",timeout=30000)
-   image=p.evaluate("()=>{const r=roc3d;r.renderer.render(r.scene,r.camera);return r.renderer.domElement.toDataURL('image/png')}")
+   images=p.evaluate("""()=>{const r=roc3d,c=r.ow().car,w=r.scene.getObjectByName('fictional-fire-water'),dx=Math.cos(c.heading),dy=Math.sin(c.heading),cam=r.camera;
+      const pos=cam.position.clone(),q=cam.quaternion.clone(),fov=cam.fov;
+      cam.position.set(c.x-dx*3-dy*10,c.z+5,-(c.y-dy*3+dx*10));cam.lookAt(c.x+dx*2.1,c.z+1.3,-(c.y+dy*2.1));cam.fov=65;cam.updateProjectionMatrix();cam.updateMatrixWorld(true);
+      r.renderer.render(r.scene,cam);const on=r.renderer.domElement.toDataURL('image/png');
+      w.visible=false;r.renderer.render(r.scene,cam);const off=r.renderer.domElement.toDataURL('image/png');w.visible=true;
+      cam.position.copy(pos);cam.quaternion.copy(q);cam.fov=fov;cam.updateProjectionMatrix();return [on,off];}""")
    import base64
-   (out/'truck-spray.png').write_bytes(base64.b64decode(image.split(',',1)[1]))
+   from PIL import Image,ImageChops
+   for i,name in enumerate(['truck-spray.png','truck-spray-off.png']):(out/name).write_bytes(base64.b64decode(images[i].split(',',1)[1]))
+   delta=ImageChops.difference(Image.open(out/'truck-spray.png').convert('RGB'),Image.open(out/'truck-spray-off.png').convert('RGB'))
+   changed=sum(1 for rgb in delta.getdata() if max(rgb)>4);print('visible water pixels:',changed,flush=True);assert changed>=20,changed
   finally:p.keyboard.up('y')
   p.wait_for_function("!roc3d.scene.getObjectByName('fictional-fire-water')?.visible",timeout=30000)
   saved=p.evaluate("""async v=>{const r=roc3d,o=r.ow(),S=await import('./world_sim.js?v='+v),s=o.save(r.clock()),back=S.readSave(JSON.stringify(s),null);return {service:s.car.service,kind:s.car.kind,driving:s.driving,reloadService:back.car.service,health:s.car.health};}""",v)
