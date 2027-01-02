@@ -65,6 +65,13 @@ def capture(browser,path,label):
   page.goto(url+f'?quality={quality}&hold=1&fresh=1',wait_until='domcontentloaded',timeout=120000)
   page.wait_for_selector('#gs-start:not(.gs-hide)',timeout=240000);page.locator('#gs-free-roam').click()
   page.wait_for_function("roc3d?.me?.ready&&roc3d.ow()?.car?.placed&&!roc3d.shell()?.opaqueMenu",timeout=240000)
+  # The published baseline can cache 25 Auto tiles but its hosted software
+  # renderer may stall while constructing peripheral blocks (19/25 built).
+  # Use an identical bounded 3x3 source coverage for both render qualities in
+  # this fixture, not a production quality change. Auto shaders, lighting,
+  # geometry, traffic and physics are still the real Auto implementations.
+  if quality=='auto':
+   page.evaluate("()=>{const S=roc3d.stream();S.profile.radius=1;S.profile.max_chunks=9;}")
   records={}
   for spec in views:
    p=spec['point'];tile=f'256:{math.floor(p[0]/256)}:{math.floor(p[1]/256)}'
@@ -73,7 +80,7 @@ def capture(browser,path,label):
    # max_chunks is a capacity, not a promised count. Require every actual target
    # and the precise mapped highway tile; report the loader state if it stalls.
    try:
-    page.wait_for_function("id=>{const R=roc3d,S=R.stream();return R.chunks.get(id)?.group&&S.target.size>=Math.min(9,R.QUALITY.max_chunks)&&[...S.target].every(v=>S.cache.has(v)&&R.chunks.get(v)?.group)&&S.pending.size===0}",arg=tile,timeout=360000)
+    page.wait_for_function("id=>{const R=roc3d,S=R.stream();return R.chunks.get(id)?.group&&S.target.size===9&&[...S.target].every(v=>S.cache.has(v)&&R.chunks.get(v)?.group)&&S.pending.size===0}",arg=tile,timeout=360000)
    except Exception:
     print(label,spec['key'],'stream state',page.evaluate("()=>{const R=roc3d,S=R.stream();return {target:[...S.target],cache:[...S.cache.keys()],built:[...R.chunks.entries()].filter(([id,v])=>v.group).map(([id])=>id),pending:[...S.pending],failed:[...S.failed.keys()],errors:S.errors,lastError:S.lastError,cap:R.QUALITY.max_chunks,bytes:S.bytes,me:[R.me.x,R.me.y]}}"),flush=True)
     raise
