@@ -42,9 +42,17 @@ try:
   exit=move(page,'s','!roc3d.subway().active',timeout=240000);assert not exit['active'] and not exit['travel'],exit
   assert math.hypot(exit['world']['x']+200,exit['world']['y']+600)<125,exit
   page.wait_for_timeout(500);shot(page,'07-actual-arrival-street')
+  # Continue walking out in the actual city under the restored chase camera.
+  page.keyboard.down('w')
+  try:page.wait_for_function('p=>Math.hypot(roc3d.me.x-p.x,roc3d.me.y-p.y)>1.35',arg=exit['world'],timeout=120000)
+  finally:page.keyboard.up('w')
+  page.wait_for_timeout(400);outside=state(page);shot(page,'08-continued-street-walk')
+  assert not outside['active'] and not outside['travel'] and math.hypot(outside['world']['x']-exit['world']['x'],outside['world']['y']-exit['world']['y'])>1.35,outside
+  camera=page.evaluate("""()=>{const r=roc3d,c=r.camera.position;return {position:[c.x,c.y,-c.z],blocked:r.colliderHit(c.x,-c.z,c.y,.08),boom:r.rig.boom}}""")
+  assert not camera['blocked'],camera
   assert page.evaluate('qaLoading.length')==0,'loading overlay or teleport pipeline triggered'
   page.evaluate('clearInterval(qaObserve)')
   assert page.evaluate('roc3d.writeSave()'), 'street save did not resume'
   assert not errors,errors
-  (out/'review.json').write_text(json.dumps(dict(start=start,entry=entry,stairs=stairs,platform=platform,board=board,ride=ride,off=off,top=top,exit=exit),indent=2));b.close()
+  (out/'review.json').write_text(json.dumps(dict(start=start,entry=entry,stairs=stairs,platform=platform,board=board,ride=ride,off=off,top=top,exit=exit,outside=outside,camera=camera),indent=2));b.close()
 finally:server.terminate()

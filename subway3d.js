@@ -30,18 +30,62 @@ export function createSubway(T,renderer,canvas,gps,api){
  function disposePortal(){if(!portal)return;portal.group.removeFromParent();const gs=new Set(),ms=new Set();portal.group.traverse(o=>{if(o.geometry)gs.add(o.geometry);if(o.material)ms.add(o.material);});for(const g of gs)g.dispose();for(const m of ms){m.map?.dispose();m.dispose();}portal=null;priorDoor=null;}
  function createPortal(index,a){
    const group=new T.Group(),box=new T.BoxGeometry(1,1,1);
-   const brick=new T.MeshStandardMaterial({color:0x9c7458,roughness:.82}),green=new T.MeshStandardMaterial({color:0x254943,roughness:.49}),stone=new T.MeshStandardMaterial({color:0xb6ad92,roughness:.74}),dark=new T.MeshStandardMaterial({color:0x15201e,roughness:.9});
+   const mat=(color,roughness=.82,metalness=0)=>new T.MeshStandardMaterial({color,roughness,metalness});
+   const brick=mat(0x9c7458),green=mat(0x254943,.46,.18),stone=mat(0xb6ad92,.72),bronze=mat(0xa78b57,.46,.55),tile=mat(0xd4c6a9),slab=mat(0x8d8b7e),roof=mat(0x314a45,.57,.15);
+   const glow=new T.MeshStandardMaterial({color:0xffebba,emissive:0xe9bf80,emissiveIntensity:.62,roughness:.62});
+   function detail(m,base,kind){const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');g.fillStyle=base;g.fillRect(0,0,128,128);let seed=343;
+     for(let i=0;i<2300;i++){seed=Math.imul(seed,1664525)+1013904223|0;const n=(seed>>>0)/4294967296;seed=Math.imul(seed,1664525)+1013904223|0;g.fillStyle=i%2?'#ffffff13':'#0000000f';g.fillRect(n*128,(seed>>>0)/4294967296*128,1+i%3,1+i%2);}
+     const h=kind==='brick'?16:32,w=32;g.lineWidth=1.3;g.strokeStyle=kind==='brick'?'#6a5042ba':'#817967a0';
+     for(let y=0;y<128;y+=h)for(let x=kind==='brick'&&y/h%2?-w/2:0;x<128;x+=w)g.strokeRect(x,y,w,h);
+     const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.anisotropy=3;m.color.set(0xffffff);m.map=tex;
+   }
+   detail(brick,'#987051','brick');detail(tile,'#cfbf9d','tile');
    const add=(mat,x,y,z,w,h,d)=>{const m=new T.Mesh(box,mat);m.position.set(x,y,z);m.scale.set(w,h,d);group.add(m);return m;};
-   // A compact, original public-facing heritage pavilion, matching the local
-   // top vestibule. No photos, actual restricted entrance or underground survey.
-   for(const x of [-1.18,1.18]){add(brick,x,1.30,-1.06,.20,2.6,2.12);add(green,x,1.30,-.02,.22,2.6,.20);}
-   add(dark,0,1.27,-2.12,2.5,2.54,.13);add(stone,0,.04,-1.05,2.38,.08,2.1);add(green,0,2.65,-1.03,2.65,.16,2.35);add(stone,0,2.75,-1.03,2.75,.07,2.43);
-   const c=document.createElement('canvas');c.width=768;c.height=144;const g=c.getContext('2d');g.fillStyle='#254943';g.fillRect(0,0,768,144);g.strokeStyle='#c5aa70';g.lineWidth=7;g.strokeRect(8,8,752,128);g.fillStyle='#f5e5bd';g.textAlign='center';g.font='bold 48px serif';g.fillText(STATIONS[index].name.toUpperCase(),384,63,730);g.font='24px sans-serif';g.fillText('HERITAGE SUBWAY · PUBLIC GAME ENTRANCE',384,109,700);const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;
-   const sign=new T.Mesh(new T.PlaneGeometry(2.43,.46),new T.MeshBasicMaterial({map:tex}));sign.position.set(0,2.4,.095);group.add(sign);
+   const beam=(mat,P,Q,width=.045)=>{const A=new T.Vector3(...P),B=new T.Vector3(...Q),q=add(mat,0,0,0,width,width,A.distanceTo(B));q.position.copy(A).add(B).multiplyScalar(.5);q.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),B.sub(A).normalize());return q;};
+   // Original period-inspired little station house: brick pilasters, stone
+   // plinth, enameled green framing, warm glazed tile and a shallow pitched
+   // metal roof. The open vestibule shows its landing and sloping handrails.
+   for(const sign of [-1,1]){
+     const x=sign*1.18;
+     add(brick,x,1.17,-1.06,.20,2.34,2.12);
+     add(stone,x,.19,-1.06,.28,.38,2.18);
+     add(tile,sign*1.075,1.24,-1.04,.025,2.25,1.95);
+     add(green,x,1.30,-.02,.25,2.60,.23);
+     add(brick,x,1.21,.035,.31,2.30,.12);
+     add(stone,x,.25,.07,.37,.47,.18);add(stone,x,2.15,.06,.37,.13,.18);
+     for(const y of [.52,1.12,1.72])add(stone,x,y,.102,.31,.035,.025);
+     beam(bronze,[sign*.97,1.12,-.18],[sign*.97,.78,-1.80],.055);
+     for(const z of [-.3,-1.06,-1.78])add(bronze,sign*.97,.61,z,.045,.72,.045);
+     add(glow,sign*.99,2.18,-.88,.10,.25,.19);
+   }
+   // Warm back wall and visible tiered vestibule threshold. The full descent
+   // begins in the matching local room immediately beyond the street threshold.
+   add(tile,0,1.28,-2.12,2.26,2.53,.13);
+   add(brick,0,.22,-2.04,2.25,.44,.10);
+   add(green,0,2.31,-2.025,2.25,.14,.10);
+   add(slab,0,.035,-.45,2.17,.07,.90);
+   for(let i=0;i<4;i++){const top=.066-i*.013;add(slab,0,top/2,-1.01-i*.27,2.15,top,.272);add(bronze,0,Math.max(.01,top),-0.88-i*.27,2.14,.008,.025);}
+   add(glow,0,2.37,-1.26,.82,.045,.27);
+   add(green,0,2.51,-1.03,2.65,.16,2.35);add(stone,0,2.63,-1.03,2.76,.075,2.44);
+   for(const sign of [-1,1]){const pitch=add(roof,sign*.67,2.82,-1.03,1.48,.12,2.46);pitch.rotation.z=-sign*.16;add(green,sign*1.33,2.64,-1.03,.10,.14,2.5);}
+   add(roof,0,2.96,-1.03,.12,.12,2.50);
+   add(stone,0,2.34,.045,2.77,.09,.23);add(green,0,2.49,.05,2.58,.26,.19);
+   for(const x of [-.83,.83]){add(bronze,x,2.33,.18,.075,.20,.07);add(stone,x,2.18,.156,.12,.075,.12);}
+   const c=document.createElement('canvas');c.width=768;c.height=144;const g=c.getContext('2d');g.fillStyle='#254943';g.fillRect(0,0,768,144);g.strokeStyle='#c5aa70';g.lineWidth=7;g.strokeRect(8,8,752,128);g.fillStyle='#f5e5bd';g.textAlign='center';g.font='bold 50px serif';g.fillText(STATIONS[index].name.toUpperCase(),384,64,730);g.font='26px serif';g.fillText('HERITAGE LINE · STAIRS TO TRAINS',384,111,700);const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;
+   const sign=new T.Mesh(new T.PlaneGeometry(2.35,.36),new T.MeshBasicMaterial({map:tex}));sign.position.set(0,2.48,.158);group.add(sign);
+   const c2=document.createElement('canvas');c2.width=384;c2.height=256;const q=c2.getContext('2d');q.fillStyle='#254943';q.fillRect(0,0,384,256);q.strokeStyle='#ceb782';q.lineWidth=6;q.strokeRect(7,7,370,242);q.fillStyle='#f5e5bd';q.textAlign='center';q.font='bold 38px serif';q.fillText('TO TRAINS',192,61);q.lineWidth=18;q.strokeStyle='#f5e5bd';q.beginPath();q.moveTo(192,86);q.lineTo(192,202);q.lineTo(145,158);q.moveTo(192,202);q.lineTo(239,158);q.stroke();const t2=new T.CanvasTexture(c2);t2.colorSpace=T.SRGBColorSpace;const q2=new T.Mesh(new T.PlaneGeometry(1.05,.70),new T.MeshBasicMaterial({map:t2}));q2.position.set(0,1.48,-2.035);group.add(q2);
    group.position.set(a.x,a.z,-a.y);group.rotation.y=a.heading-Math.PI/2;api.worldScene.add(group);portal={index,a,group};priorDoor=null;
  }
  function portalLocal(a,x,y){const dx=x-a.x,dy=y-a.y;return {along:dx*Math.cos(a.heading)+dy*Math.sin(a.heading),side:-dx*Math.sin(a.heading)+dy*Math.cos(a.heading)};}
  function worldSolid(x,y,z){if(!portal||z<portal.a.z-.25||z>portal.a.z+2.6)return false;const p=portalLocal(portal.a,x,y),w=Math.abs(p.side);return p.along>=-.1&&p.along<2.45&&(w>.88&&w<1.65||p.along>1.95&&w<1.55);}
+ // Camera rays use the body's real wall/roof envelope, not a visual-only
+ // pavilion that can swallow the third-person boom at the arrival threshold.
+ function worldPointSolid(x,y,z,r=.0){
+   if(!portal)return false;
+   const p=portalLocal(portal.a,x,y),w=Math.abs(p.side),h=z-portal.a.z;
+   if(h<-.07-r||h>3.02+r||p.along<-.24-r||p.along>2.24+r||w>1.44+r)return false;
+   return (w>1.06-r&&h<2.64+r)||(p.along>2.04-r&&h<2.56+r)||(h>2.34-r&&p.along<.10+r)||(h>2.56-r);
+ }
  function worldTick(dt){
    if(trip)return;
    portalRetry=Math.max(0,portalRetry-dt);const p=api.position();if(!p.ready)return;
@@ -173,8 +217,10 @@ export function createSubway(T,renderer,canvas,gps,api){
  const high=STAIR.base+STAIR.count*STAIR.rise,landLen=STAIR.entry-STAIR.end+.20;
  surface(stairs,stone,STAIR.x,high-.08,STAIR.end+landLen*.5,2.30,.16,landLen,.72);
  for(const x of [STAIR.x-1.18,STAIR.x+1.18]){surface(stairs,brick,x,high+1.30,STAIR.end+landLen*.5,.20,2.60,landLen,.7);solid(stairs,trim,x,high+1.3,STAIR.entry,.22,2.6,.20);}
- solid(stairs,trim,STAIR.x,high+2.65,STAIR.end+landLen*.5,2.65,.16,landLen+.25);
- solid(stairs,light,STAIR.x,high+2.42,STAIR.end+.5,.7,.04,.22);
+ solid(stairs,trim,STAIR.x,high+2.51,STAIR.end+landLen*.5,2.65,.16,landLen+.25);
+ solid(stairs,stone,STAIR.x,high+2.64,STAIR.end+landLen*.5,2.76,.075,landLen+.36);
+ solid(stairs,light,STAIR.x,high+2.37,STAIR.end+.5,.82,.045,.27);
+ for(const sign of [-1,1]){surface(stairs,tile,STAIR.x+sign*1.075,high+1.24,STAIR.end+landLen*.5,.025,2.25,landLen-.12,.65);solid(stairs,light,STAIR.x+sign*.99,high+2.18,STAIR.end+.88,.10,.25,.19);solid(stairs,brass,STAIR.x+sign*.97,high+1.05,STAIR.end+landLen*.5,.045,.045,landLen-.15);}
  label(stairs,'STREET LEVEL',STAIR.x,high+2.30,STAIR.entry-.030,1.85,.34,Math.PI,'#254943','#e9dbb7');
  // 1916 Car 60 inspired dimensions: 2.56m exterior width, 14.83m across
  // dashes, 0.89m wheels, 8.13m truck centres. Rounded ends and roof are
@@ -279,5 +325,5 @@ export function createSubway(T,renderer,canvas,gps,api){
  camera.aspect=Math.max(.2,canvas.clientWidth/Math.max(1,canvas.clientHeight));camera.updateProjectionMatrix();
  camera.position.set(px,py,pz);camera.rotation.set(look,yaw,0,'YXZ');renderer.render(room,camera);return true;
  }
- return {get active(){return !!trip;},draw,worldTick,worldSolid,sample:()=>({active:!!trip,station:trip?.station??portal?.index,phase:trip?.phase??'street',x:px,z:pz,height:subwayFloor(px,pz),yaw,portal:portal?{...portal.a,index:portal.index}:null})};
+ return {get active(){return !!trip;},draw,worldTick,worldSolid,worldPointSolid,sample:()=>({active:!!trip,station:trip?.station??portal?.index,phase:trip?.phase??'street',x:px,z:pz,height:subwayFloor(px,pz),yaw,portal:portal?{...portal.a,index:portal.index}:null})};
 }

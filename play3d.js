@@ -2799,7 +2799,9 @@ function settleStartupActor(now){
 const RADIUS = 0.35;
 physics.onBreakaway=(b,angle)=>{if(b.breakawayKind==='sapling'){tipTree(b.x,b.y,angle);soundCue('sapling-snap',{gain:.48,cooldown:.13});}else if(b.breakawayKind==='meter'){tipMeter(b.x,b.y,angle);soundCue('meter-fall',{gain:.55,cooldown:.13});}physicsSceneRevision++;};
 
+let subwayPortalSolid=null,subwayPortalPointSolid=null;
 function colliderHit(x, y, z, radius=RADIUS) {
+  if(subwayPortalPointSolid?.(x,y,z,radius))return true;
   if (SHARED?.hit(x, y, z, radius)) return true;
   for(const b of rail.bodies)if(pointHitsPrism(x,y,z,b,radius))return true;
   if (FLIGHT?.near(x,y,0)) for (const b of FLIGHT.airport.cartBodies) if (pointHitsPrism(x,y,z,b,radius)) return true;
@@ -2837,7 +2839,6 @@ function interiorDecision(b,x,y,feet,height=CHARACTER.height){
  const q=[feet+.35,feet+height*.5,feet+height-.35].map(z=>sibleyHall.hit(x,y,z));
  return q.includes(true)?true:q.every(v=>v===false)?false:null;
 }
-let subwayPortalSolid=null;
 function characterSolid(x,y,z,{ignoreVehicle=null,includeOccupied=false}={}){
  if(subwayPortalSolid?.(x,y,z))return true;
  for(const b of collisionCandidates(x,y)){
@@ -3054,7 +3055,7 @@ function subwayAnchor(s){
    if(!loaded(x,y)||Water.waterAt(x,y)||groundSurfaceAt(x,y,true)==='vehicle')continue;
    const z=walkGroundAt(x,y);if(!Number.isFinite(z))continue;
    let ok=true;
-   for(const l of [-.85,0,1.15,2.25])for(const w of [-1.28,0,1.28]){
+   for(const l of [-2.55,-1.5,-.85,0,1.15,2.25])for(const w of [-1.42,0,1.42]){
      const xx=x+Math.cos(h)*l-Math.sin(h)*w,yy=y+Math.sin(h)*l+Math.cos(h)*w;
      const zz=walkGroundAt(xx,yy);
      if(!loaded(xx,yy)||Water.waterAt(xx,yy)||groundSurfaceAt(xx,yy,true)==='vehicle'||Math.abs(zz-z)>.35||characterSolid(xx,yy,zz,{includeOccupied:true})){ok=false;break;}
@@ -3079,11 +3080,11 @@ const subway=createSubway(THREE,renderer,canvas,gps,{
    if(!Number.isFinite(z)||characterSolid(x,y,z,{includeOccupied:true}))return false;
    Object.assign(me,{x,y,z,heading:a.heading+Math.PI,vx:0,vy:0,vz:0,speed:0,drawZ:null,grounded:true,ready:true});
    hero.root.position.set(x,z,-y);hero.root.rotation.y=me.heading-Math.PI/2;hero.root.visible=true;
-   cam.yaw=me.heading-Math.PI/2;cam.pitch=.2;rig.pivot=null;return true;
+   cam.yaw=me.heading-Math.PI/2;cam.pitch=.2;rig.pivot=null;rig.boom=.7;return true;
  },
  after:()=>writeSave()
 });
-subwayPortalSolid=subway.worldSolid;
+subwayPortalSolid=subway.worldSolid;subwayPortalPointSolid=subway.worldPointSolid;
 $('open-map').onclick=e=>{e.preventDefault();gps.toggle();};
 addEventListener('keydown', e => { if(e.target?.matches?.('input,textarea,select,[contenteditable=true]')||OW?.story?.phoneOpen||OW?.wheelOpen||SHELL?.paused)return; const k = e.key.toLowerCase(); if((k==='m'&&!e.repeat&&e.target?.tagName!=='INPUT')||(k==='escape'&&gps.opened)){e.preventDefault();gps.toggle();return;}if(gps.opened)return; if (['w', 'a', 's', 'd', ' ', 'shift', 'alt', 'x', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(k)) { e.preventDefault(); if (!e.repeat) tapped.add(k); keys.add(k); } if (k === 'control' && !e.repeat) me.crouchOn = !me.crouchOn; if (k === 'v' && !e.repeat && !e.ctrlKey) { const m = rig.cycle(); toast('Camera: ' + {near: 'close', mid: 'standard', far: 'far', first: 'first person'}[m]); try { localStorage.setItem('roc.camera.v1', m); } catch {} } if (k === 'r' && !e.repeat) respawn(); if (k === 'h' && !e.repeat && !OW?.driving) $('help').hidden = !$('help').hidden; });
 addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
