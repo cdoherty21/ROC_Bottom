@@ -103,6 +103,7 @@ jobs:
       - run: node tests/test_road_grade.mjs
       - run: node tests/test_river_levels.mjs
       - run: node tests/test_bridge_fit.mjs
+      - run: node tests/test_walls.mjs
       - run: node tests/test_car_handling.mjs
       - run: node tests/test_highway_traffic.mjs
       - run: node tests/test_city_speeds.mjs

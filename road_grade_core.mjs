@@ -1,3 +1,4 @@
+import {wallGround} from './wall_core.mjs';
 // Pure bridge geometry and grade selection, shared by visual and collision code.
 export function spanProjection(sp,x,y){
  let best=null;
@@ -213,6 +214,11 @@ export function conformTerrainTriangle(tri,x0,y0,grid,terrain=null){
 // A bilinear height on the finer source grid can make a vehicle hit a slope
 // that does not exist in the visible road or float above the visible curb.
 export function terrainMeshHeight(terrain,x,y,step=1){
+ if(terrain.walls){const top=wallGround(terrain.walls,x,y,()=>bankHeight(terrain,x,y,step));if(top!==null)return top;}
+ return bankHeight(terrain,x,y,step);
+}
+// The survey's own ground; the upper level begins right at a retaining wall.
+function bankHeight(terrain,x,y,step){
  const {n,grid:sourceGrid,h:H,x0,y0}=terrain,grid=sourceGrid*step;
  const last=Math.floor((n-1)/step)-1;
  if(last<0)return H[0];

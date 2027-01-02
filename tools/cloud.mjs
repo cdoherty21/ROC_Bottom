@@ -8,6 +8,7 @@ import {packTerrain8,validatePublishedTerrain8} from './terrain8_pack.mjs';
 import {packLandcover} from './landcover_pack.mjs';
 import {groundPin,packGround} from './ground_pack.mjs';
 import {packBridges} from './bridge_fit.mjs';
+import {packWalls} from './wall_fit.mjs';
 import {packNeighborhoodEvidence,packRossmanEvidence} from './neighborhood_pack.mjs';
 import {packDataROC} from './dataroc/pack_overlays.mjs';
 import {applyRegionExtension,extensionBase,mapTreeSha,recordPreparedMap,verifyPreparedMap} from './region_extension.mjs';
@@ -128,7 +129,7 @@ export function build(out = path.join(WORK, 'site'), map = mapDir()) {
   // Apply the owner-approved trim only after the immutable full source pair and
   // original regional expansion have been verified; preserve coarse edge scenery.
   const trimPlan=path.join(ROOT,'cloud/trimmed-release.json');
-  if(regionRelease&&fs.existsSync(trimPlan))execFileSync(process.platform==='win32'?'python':'python3',[path.join(ROOT,'tools/trim_region.py'),out,trimPlan,path.join(ROOT,'cloud/regional-release.json')],{stdio:'inherit'}); if(terrain8)console.log('verified retained terrain8 coverage:',validatePublishedTerrain8(path.join(out,'map'),terrain8)); if(regionRelease&&terrain8&&fs.existsSync(trimPlan))execFileSync(process.platform==='win32'?'python':'python3',[path.join(ROOT,'tools/pack_regional_bridges.py'),path.join(out,'map')],{stdio:'inherit'}); console.log('bridges fitted to the streets:',packBridges(path.join(out,'map'))); console.log('ground from the air:',packGround(path.join(out,'map'),path.join(WORK,'ground'))); fs.cpSync(path.join(ROOT, 'web'), path.join(out, 'sibley-square'), {recursive: true}); fs.writeFileSync(path.join(out, '.nojekyll'), '');
+  if(regionRelease&&fs.existsSync(trimPlan))execFileSync(process.platform==='win32'?'python':'python3',[path.join(ROOT,'tools/trim_region.py'),out,trimPlan,path.join(ROOT,'cloud/regional-release.json')],{stdio:'inherit'}); if(terrain8)console.log('verified retained terrain8 coverage:',validatePublishedTerrain8(path.join(out,'map'),terrain8)); if(regionRelease&&terrain8&&fs.existsSync(trimPlan))execFileSync(process.platform==='win32'?'python':'python3',[path.join(ROOT,'tools/pack_regional_bridges.py'),path.join(out,'map')],{stdio:'inherit'}); console.log('bridges fitted to the streets:',packBridges(path.join(out,'map'))); console.log('retaining walls:',packWalls(path.join(out,'map'))); console.log('ground from the air:',packGround(path.join(out,'map'),path.join(WORK,'ground'))); fs.cpSync(path.join(ROOT, 'web'), path.join(out, 'sibley-square'), {recursive: true}); fs.writeFileSync(path.join(out, '.nojekyll'), '');
   fs.copyFileSync(path.join(ROOT, "cloud/mercantile.html"), path.join(out, "mercantile.html"));
   const left = []; for (const f of fs.readdirSync(out)) if (/\.(js|html)$/.test(f)) for (const m of fs.readFileSync(path.join(out, f), 'utf8').matchAll(/(?:from |import\(|src=|href=)['"]\/(?!api)[^'"]*/g)) left.push(f+': '+m[0]);
   if (left.length) throw Error('Addresses that need the desktop server:\n'+left.join('\n'));

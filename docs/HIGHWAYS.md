@@ -14,4 +14,10 @@ Sidewalks and kerbs that the older street data put beside expressways are not dr
 
 **Banking:** `deckBank` in road_grade_core.mjs tilts expressway decks up to 6 % in curves, for the picture and the wheels alike. The slope is a standard value, not measured.
 
-Open: cars briefly overlap at a few busy merges, walls where LiDAR shows a slope but a real wall is vertical, sign lettering is a standard sans (no Highway Gothic font in the repository), the I-590 north lane sign at the split has no clear spot for its legs.
+**Retaining walls (January 1, 2027).** `tools/wall_fit.mjs` runs after `bridge_fit` in every map build. The 2 m survey grid turned upright walls into ramps. Where the ground beside an expressway rises faster than 0.85 m per metre (grass cannot), it places an upright wall, levels the road side and keeps the upper street at its own height right up to the edge: 101 walls, 7.9 km. Place and height come from the LiDAR; panels, parapet, coping and stains are typical or generated, not surveyed.
+- `wall_core.mjs` is the shared rule: `terrainMeshHeight` returns the upper level from the face on, so picture, cars and people agree. Paving is cut at the face (`wallSplit`). The last 8 m of a wall ease into the bank.
+- No wall touches an expressway lane; the street above keeps its width. Under a bridge the parapet stops and the ground meets the deck.
+- The same step levels paved shoulders that the grid had lifted onto the bank.
+- Tests: `node tests/test_walls.mjs`. Views: `wall-loop`, `wall-loop-air`, `wall-490`, `wall-490-air`, `wall-south`.
+
+Open: cars briefly overlap at a few busy merges, sign lettering is a standard sans (no Highway Gothic font in the repository), the I-590 north lane sign at the split has no clear spot for its legs.

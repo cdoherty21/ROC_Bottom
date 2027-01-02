@@ -1,8 +1,8 @@
 # Next session: start here
 
-Movement, January 1, 2027: natural jog, legs placed when getting in and out of cars, pedestrians with their own manner (top of [docs/ANIMATION.md](docs/ANIMATION.md)). Next: vertical expressway walls, then more buildings.
+Movement, January 1, 2027: natural jog, legs placed when getting in and out of cars, pedestrians with their own manner (top of [docs/ANIMATION.md](docs/ANIMATION.md)). Expressway walls are upright now (`tools/wall_fit.mjs`, docs/HIGHWAYS.md). Next: more buildings.
 
-Expressways, January 1, 2027: read [docs/HIGHWAYS.md](docs/HIGHWAYS.md). Real lane signs, 3.7 m lanes, shoulders, barriers, girders, retaining walls; 24 underpasses opened (`underpassCuts`). Highway traffic, real street speeds and banked decks are in. Next there: vertical walls, the last overlaps at merges. Then: getting in and out of cars, pedestrians.
+Expressways, January 1, 2027: read [docs/HIGHWAYS.md](docs/HIGHWAYS.md). Real lane signs, 3.7 m lanes, shoulders, barriers, girders, retaining walls; 24 underpasses opened (`underpassCuts`). Highway traffic, real street speeds and banked decks are in. Next there: the last overlaps at merges. Then: getting in and out of cars, pedestrians.
 
 **Owner feedback, January 1, 2027 (streets, driving, walking, water).** Streets must flow: `tools/bridge_fit.mjs` runs in every map build (no bridge support, railing, footbridge or deck gap in a traffic lane; `tests/test_bridge_fit.mjs`). The player's car corners near 1 g with body lean, has raised ends so dips do not stop it, slides free when wedged and returns to the road after 4.5 s stuck (`rapier_world.mjs`, `open_world.js`, `tests/test_car_handling.mjs`). The keys jog at 4.3 m/s, Alt walks, Shift sprints at 7.6. Arms swing against the legs and runs stand taller (`humanoid.js` `procedural`). Water shader v6: dark silty body, wind lanes, swells, sky and bank reflection; the far river follows (`far3d.js`). Open: mirrored buildings in the river, getting in and out of cars, hand gestures, pedestrian variety; steps of .4 to 1.5 m left at about 45 places, mostly Inner Loop and I-490 ramp joints; railings still stop a car at 4.
 

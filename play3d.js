@@ -77,6 +77,8 @@ import {addPuddles, addLowRelief, updateReflection} from '/wet_reflect.js';
 import {attach as attachRelief, detach as detachRelief, RELIEF as STREET_RELIEF} from '/relief3d.js';
 import {build as buildDefects} from '/defects3d.js';
 import {initPavement, attachPavement, detachPavement, pave, GRAIN, PAVE} from '/pavement3d.js';
+import {wallIndex,wallAt,wallGround,wallSplit} from '/wall_core.mjs';
+import {buildWalls,wallClip} from '/walls3d.js';
 import {skyFill,buildHighwayVisuals,weatherHighwayBarrier,showHighwayWear} from '/highway_visuals3d.js';
 import {roadVisualIndex, highwayLayout, highwayPaintIndex} from '/highway_visual_core.mjs';
 import {FAMILIES as CITY, classify, lookOf, zoneEligible} from '/city_families.mjs';
@@ -924,7 +926,7 @@ function decodeTerrain(d) {
   if(fineEdges)for(const side of ['bottom','top','left','right']){
     const edge=d.fine_edge_samples[side];if(edge?.grid===2&&edge.cm?.length===129)fineEdges[side]={grid:edge.grid,h:edge.cm.map(v=>v/100)};
   }
-  return {x0: d.origin[0], y0: d.origin[1], grid: d.grid, n: d.n, h, coarse, meshStep:coarse?1:QUALITY.terrainStep,fineEdges};
+  return {x0: d.origin[0], y0: d.origin[1], grid: d.grid, n: d.n, h, coarse, meshStep:coarse?1:QUALITY.terrainStep,fineEdges,walls:coarse?null:wallIndex(d.walls)};
 }
 // The 2 m LiDAR ground keeps lumps where buildings, cars and planters were filtered out of the point cloud;
 // the aerial photo stretched over them made flat lots and plazas look rough. A 3x3 median removes single-cell
@@ -988,6 +990,7 @@ function groundAt(x, y) {
   // Coarse terrain uses the original native samples on the drawn triangles.
   // Buildings, vegetation, camera and collision must agree with that surface.
   if(t.coarse)return terrainMeshHeight(t,x,y,t.meshStep);
+  if(t.walls&&wallGround(t.walls,x,y)!==null)return terrainMeshHeight(t,x,y,t.meshStep);
   const fx = Math.min(t.n - 1.001, Math.max(0, (x - t.x0) / t.grid)), fy = Math.min(t.n - 1.001, Math.max(0, (y - t.y0) / t.grid));
   const i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j, n = t.n, H = t.h;
   return (H[j * n + i] * (1 - u) + H[j * n + i + 1] * u) * (1 - v) + (H[(j + 1) * n + i] * (1 - u) + H[(j + 1) * n + i + 1] * u) * v;
@@ -1455,6 +1458,7 @@ function buildChunk(id, features, d, streets) {
           pieces=conformTerrainTriangle([a,b,c],x0,y0,terrain.grid*terrain.meshStep,terrain);
         }
         const builder=surface.marketSurface==='brick'?marketBrick:surface.marketSurface==='stone'?marketStone:builders[surface.kind];
+        if(terrain?.walls)pieces=pieces.flatMap(tri=>wallSplit(terrain.walls,tri));
         for(const [p,q,r] of pieces)builder?.tri(xyz(p),xyz(q),xyz(r),up,uv(p),uv(q),uv(r));
       };
       // The older lane paint on expressways is replaced by highway_visuals3d.js (real lane widths, yellow on the left).
@@ -1475,7 +1479,7 @@ function buildChunk(id, features, d, streets) {
     if(features.some(f=>f.kind==='road'&&/^(motorway|trunk)(_link)?$/.test(f.tags?.highway||''))){
       const barrierRoad=roadVisualIndex(roadRings);
       const conc = new Builder(), steel = new Builder(), posts = [];
-      const safeRail=(x,y)=>x>=x0&&x<=x1&&y>=y0&&y<=y1&&!barrierRoad(x,y)&&!Water.waterAt(x,y)&&Water.nearDeck(x,y,.8)===null&&!plots.some(p=>insideRing(x,y,p.ring));
+      const safeRail=(x,y)=>x>=x0&&x<=x1&&y>=y0&&y<=y1&&!barrierRoad(x,y)&&!Water.waterAt(x,y)&&Water.nearDeck(x,y,.8)===null&&!wallAt(terrain?.walls,x,y,1.1)&&!plots.some(p=>insideRing(x,y,p.ring));
       const sweep = (b, pts, side, half, prof) => {
         for (let i = 1; i < pts.length; i++) {
           const [ax, ay, sa] = pts[i - 1], [bx, by, sb] = pts[i], dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy);
@@ -1540,6 +1544,7 @@ function buildChunk(id, features, d, streets) {
         im.computeBoundingSphere(); im.castShadow = !LOW; im.name='highway-instanced-posts'; group.add(im); disposables.push(im.geometry);
       }
     }
+    if(terrain?.walls)buildWalls({walls:d.data.walls,bounds:[x0,y0,x1,y1],V,grass,solids:barrierSolids,add:(geo,mat)=>add(geo,mat,!LOW,true),Builder,ground:meshHeight});
     // Optical wear and representative guide panels only on verified road
     // surfaces/clear mapped margins. Never add collision or routing records.
     if(features.some(f=>f.kind==='road'&&/^(motorway|trunk)(_link)?$/.test(f.tags?.highway||''))){
@@ -1547,7 +1552,7 @@ function buildChunk(id, features, d, streets) {
       const pavedIndex=roadVisualIndex(borders.map(s=>s.rings.map(r=>r.map(([x,y])=>[x+x0,y+y0]))));
       const buildingIndex=roadVisualIndex(plots.map(p=>[p.ring])),waterIndex=roadVisualIndex(waterRings);
       const safeSupport=(x,y)=>[[0,0],[.36,0],[-.36,0],[0,.36],[0,-.36]].every(([u,v])=>{
-        const X=x+u,Y=y+v;if(!Number.isFinite(meshHeight(X,Y))||visualRoad(X,Y)||Water.waterAt(X,Y)||Water.nearDeck(X,Y,.8)!==null||photorealCovers(X,Y))return false;
+        const X=x+u,Y=y+v;if(!Number.isFinite(meshHeight(X,Y))||visualRoad(X,Y)||Water.waterAt(X,Y)||Water.nearDeck(X,Y,.8)!==null||photorealCovers(X,Y)||wallAt(terrain?.walls,X,Y,.5)?.d<.9)return false;
         return !pavedIndex(X,Y)&&!waterIndex(X,Y)&&!buildingIndex(X,Y);
       });
       const highwayVisuals=buildHighwayVisuals({features,bounds:[x0,y0,x1,y1],ground:meshHeight,onRoad:visualRoad,safeSupport,low:LOW});
@@ -1556,13 +1561,13 @@ function buildChunk(id, features, d, streets) {
       // Shoulders share the actual road support/physics layer and existing asphalt
       // material; never float above a terrain triangle or widen routing centre lines.
       for(const poly of highwayVisuals.plan.shoulders){
-        const p=poly.map(v=>v.slice(0,2)),hs=p.map(q=>meshHeight(...q));if(Math.max(...hs)-Math.min(...hs)>1.05)continue; // the bank starts here: no asphalt up a slope
+        const p=wallClip(terrain?.walls,poly.map(v=>v.slice(0,2))),hs=p.map(q=>meshHeight(...q));if(Math.max(...hs)-Math.min(...hs)>1.05)continue; // the bank starts here: no asphalt up a slope
         vergeShoulders.push(p);
         for(let i=1;i<p.length-1;i++){
           let tri=[p[0],p[i],p[i+1]];
           if((tri[1][0]-tri[0][0])*(tri[2][1]-tri[0][1])-(tri[1][1]-tri[0][1])*(tri[2][0]-tri[0][0])<0)tri=[tri[0],tri[2],tri[1]];
           const pieces=terrain?conformTerrainTriangle(tri,x0,y0,terrain.grid*terrain.meshStep,terrain):[tri];
-          for(const [a,b,c] of pieces)roads.tri(...[a,b,c].map(q=>V(...q,meshHeight(...q)+.158)),up,...[a,b,c].map(q=>q.map(v=>v/4)));
+          for(const [a,b,c] of terrain?.walls?pieces.flatMap(t=>wallSplit(terrain.walls,t)):pieces)roads.tri(...[a,b,c].map(q=>V(...q,meshHeight(...q)+.158)),up,...[a,b,c].map(q=>q.map(v=>v/4)));
         }
       }
     }
@@ -2402,7 +2407,7 @@ function buildChunk(id, features, d, streets) {
   const tall = features.filter(f => f.kind === 'building').map(f => { const r = rings(f)[0]; if (!r) return null; const m = massingFor(f), H = m ? m.tiers.at(-1).top - m.base : f.height_m || 0; return H > 7 ? {r, H, box: bbox(r)} : null; }).filter(Boolean);
   const wallNear = (x, y, near) => tall.reduce((best, {r, H, box}) => H > best && x > box[0] - near && y > box[1] - near && x < box[2] + near && y < box[3] + near && (insideRing(x, y, r) || r.some((p, i) => segmentDistance(x, y, p, r[(i + 1) % r.length]) < near)) ? H : best, 0);
   const treeRoad = features.some(f => f.kind === 'road' && /^(motorway|trunk)(_link)?$/.test(f.tags?.highway || '')) ? highwayPaintIndex(features) : null; // no trunk on an expressway or its shoulders
-  const trees = settleHeights(QUALITY.trees ? (d.data?.trees || []).filter(([x, y, h]) => { if (treeRoad?.(x, y, true) || depotCleared(x,y) || Water.waterAt(x, y) || photorealCovers(x, y)) return false; const deck = Water.nearDeck(x, y); return deck === null || groundAt(x, y) + h < deck - 6; }) : [], wallNear);
+  const trees = settleHeights(QUALITY.trees ? (d.data?.trees || []).filter(([x, y, h]) => { if (treeRoad?.(x, y, true) || wallAt(terrain?.walls,x,y,3)?.d<1.5 || depotCleared(x,y) || Water.waterAt(x, y) || photorealCovers(x, y)) return false; const deck = Water.nearDeck(x, y); return deck === null || groundAt(x, y) + h < deck - 6; }) : [], wallNear);
   if (trees.length) {
     plantTrees(trees, group, {groundAt:(x,y,record)=>landscapeTreeGround(record,x,y,groundAt,meshHeight), woodMat: TRUNK, leafMat: CROWN, seed: hash(id) % 4, shadows: !LOW}); // 3D trees (tree3d.js)
     // Conservative trunk only, never the canopy radius. Include only trees actually rendered.

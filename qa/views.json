@@ -3852,6 +3852,96 @@
     630
    ],
    "quality": "low"
+  },
+  "wall-loop": {
+   "note": "Inner Loop trench by Andrews Street, upright walls",
+   "x": -880,
+   "y": 962,
+   "h": 2.3,
+   "yaw": 98,
+   "pitch": -3,
+   "fov": 66,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1120,
+    630
+   ],
+   "quality": "low"
+  },
+  "wall-loop-air": {
+   "note": "Inner Loop trench from above",
+   "x": -900,
+   "y": 920,
+   "h": 32,
+   "yaw": 20,
+   "pitch": -30,
+   "fov": 66,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1120,
+    630
+   ],
+   "quality": "low"
+  },
+  "wall-490": {
+   "note": "I-490 trench near South Clinton",
+   "x": 120,
+   "y": -1235,
+   "h": 2.3,
+   "yaw": 98,
+   "pitch": -3,
+   "fov": 66,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1120,
+    630
+   ],
+   "quality": "low"
+  },
+  "wall-490-air": {
+   "note": "I-490 trench from above",
+   "x": 120,
+   "y": -1290,
+   "h": 30,
+   "yaw": 30,
+   "pitch": -28,
+   "fov": 66,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1120,
+    630
+   ],
+   "quality": "low"
+  },
+  "wall-south": {
+   "note": "South Avenue above the Inner Loop end",
+   "x": -905,
+   "y": -385,
+   "h": 24,
+   "yaw": 290,
+   "pitch": -24,
+   "fov": 66,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1120,
+    630
+   ],
+   "quality": "low"
   }
  },
  "parcel-five-turf": {

@@ -102,7 +102,7 @@ console.log('Bridge spatial index preserves exact local deck and near-bridge res
  assert(start>=0&&end>start);
  const n=17,h=Int16Array.from({length:n*n},(_,k)=>{const i=k%n,j=Math.floor(k/n);return 100*i+70*j+(i===7&&j===7?800:0);});
  const enc=Buffer.from(h.buffer).toString('base64'),d={origin:[0,0],grid:16,n,terrain_cm:enc,coarseTerrain:true};
- const c=vm.createContext({atob,QUALITY:{terrainStep:2},terrainMeshHeight,world:{size:256},d});
+ const c=vm.createContext({wallIndex:()=>null,wallGround:()=>null,atob,QUALITY:{terrainStep:2},terrainMeshHeight,world:{size:256},d});
  vm.runInContext(source.slice(start,end)+'\nconst regional=decodeTerrain(d);const original=Array.from(regional.h);smoothTerrain(regional,null);terrains.set("256:0:0",regional);',c);
  assert.equal(vm.runInContext('regional.meshStep',c),1,'Low/Auto retains every native 16m sample');
  assert.equal(vm.runInContext('regional.h.every((x,i)=>x===original[i])',c),true,'native elevations survive the urban filter unchanged');
