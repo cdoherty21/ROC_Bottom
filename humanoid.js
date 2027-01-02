@@ -786,10 +786,11 @@ export class ClipAnimator {
     else if(act==='vault'||act==='climb'){
       const p=Math.min(1,Math.max(0,o.actionT||0));
       target.Jump_Loop=1;
-      if(p<.35)this.sample('Jump_Start',.22+.78*p/.35,target,Math.min(1,(.35-p)/.10));
-      else if(p>.65)this.sample('Jump_Land',(p-.65)/.35,target,Math.min(1,(p-.65)/.13));
-      // No dedicated climb clip: the source poses remain a visual
-      // approximation while the capsule follows the tested obstacle path.
+      const rise=act==='vault'?.30:.43,settle=act==='vault'?.76:.83;
+      if(p<rise)this.sample('Jump_Start',.15+.85*p/rise,target,Math.min(1,(rise-p)/.10));
+      else if(p>settle)this.sample('Jump_Land',(p-settle)/(1-settle),target,Math.min(1,(p-settle)/.09));
+      // Match the capsule's real lift and transfer. Native jump transition
+      // poses are blended with a shoulder/hand brace at the real lip.
     }
     else if (o.swimming) target[speed > .3 ? 'Swim_Fwd_Loop' : 'Swim_Idle_Loop'] = 1;
     else if (o.carAction) {
@@ -908,6 +909,25 @@ export class ClipAnimator {
     }
     if(o.carAction?.handle){
       const c=o.carAction;reachArmTo(this.reaching[1],c.handle,c.reach*(1-c.seat));reachArmTo(this.reaching[0],c.handle,c.pull);
+    }
+  }
+  traverseGrip(action,heading){
+    const lip=action?.lip;if(!lip||!Number.isFinite(lip.z))return;
+    const p=Math.min(1,Math.max(0,action.t/action.dur)),climbing=action.kind==='climb',t=climbing?.94:.78;
+    const w=Math.max(0,Math.min(1,p/.14,(t-p)/.17))*.86;
+    if(w<.01)return;
+    const c=Math.cos(heading),s=Math.sin(heading);
+    for(let i=0;i<2;i++){
+      const side=i===0?.19:-.19,target=new THREE.Vector3(lip.x-s*side+c*.025,lip.z+.045,-lip.y-c*side-s*.025),arm=this.reaching[i];
+      // Use existing bounded two-bone IK; no skeletal scaling or root motion.
+      if(!arm?.upper)continue;
+      const shoulder=arm.upper.getWorldPosition(new THREE.Vector3());
+      // Once the lip is below shoulder reach, transition to a compact
+      // forward/downward balance posture rather than holding the jump
+      // loop's outstretched arms. No forced hand placement beyond reach.
+      const brace=shoulder.distanceTo(target)<.70&&p<(climbing?.56:.46);
+      const hand=brace?target:shoulder.clone().add(new THREE.Vector3(c*.28-s*side*.22,-.39,-s*.28-c*side*.22));
+      reachArmTo(arm,hand,w);
     }
   }
   // Foot planting (call after the character is placed): on a slope or a kerb each foot reaches for the
