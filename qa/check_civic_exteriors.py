@@ -6,15 +6,35 @@ from functools import partial
 from playwright.sync_api import sync_playwright
 root=pathlib.Path('work/main-fixture').resolve(); out=pathlib.Path('qa-civic-plaques');out.mkdir(exist_ok=True)
 v=json.loads((root/'release.json').read_text())['version']
-found={'fire_station':set(),'police':set()}
+def inside(x,y,ring):
+ hit=False
+ for a,b in zip(ring,ring[1:]+ring[:1]):
+  if (a[1]>y)!=(b[1]>y) and x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0]:hit=not hit
+ return hit
+def in_poly(x,y,polys):
+ return any(inside(x,y,p[0]) and not any(inside(x,y,h) for h in p[1:]) for p in polys)
+with gzip.open(root/'map/regions.json.gz','rt') as rf:region=json.load(rf)
+city=next((x['polygons'] for x in region['towns'] if x['name'].lower()=='rochester'),[])
+found={a:{'mapped':set(),'cityMapped':set(),'host':set(),'cityHost':set()} for a in ('fire_station','police')}
+def allowed(t):
+ return t.get('access') not in ('no','private') and not any(t.get(k) for k in ('disused','abandoned','demolished','disused:amenity','abandoned:amenity','demolished:amenity'))
 for file in (root/'map/chunks').glob('*.json.gz'):
  with gzip.open(file,'rt') as f:d=json.load(f)
- for feat in d.get('features',[]):
-  t=feat.get('tags',{});a=t.get('amenity')
-  if a not in found or t.get('access') in ('no','private') or any(t.get(k) for k in ('disused','abandoned','demolished','disused:amenity','abandoned:amenity','demolished:amenity')):continue
-  found[a].add(feat['id'])
-counts={k:len(s) for k,s in found.items()}
-print('Existing mapped civic feature count, not unique station count:',counts,flush=True)
+ feats=d.get('features',[])
+ civic=[f for f in feats if f.get('tags',{}).get('amenity') in found and allowed(f['tags']) and f.get('points')]
+ if not civic:continue
+ buildings=[f for f in feats if f.get('kind')=='building' and len(f.get('points',[]))>=3 and allowed(f.get('tags',{}))]
+ for feat in civic:
+  t=feat['tags'];a=t['amenity'];pts=feat['points'];x=sum(p[0] for p in pts)/len(pts);y=sum(p[1] for p in pts)/len(pts)
+  if not in_poly(x,y,region['outline']):continue
+  item=found[a];item['mapped'].add(feat['id']);in_city=in_poly(x,y,city)
+  if in_city:item['cityMapped'].add(feat['id'])
+  host=next((h for h in buildings if h['id']==feat['id']),None) or next((h for h in buildings if inside(x,y,h['points'])),None)
+  if host and host.get('tags',{}).get('amenity',a)==a:
+   item['host'].add(host['id'])
+   if in_city:item['cityHost'].add(host['id'])
+counts={a:{k:len(s) for k,s in sets.items()} for a,sets in found.items()}
+print('Existing mapped civic features and eligible host footprint IDs (aggregate only, not station inventory):',counts,flush=True)
 class H(http.server.SimpleHTTPRequestHandler):
  def log_message(self,*args):pass
 server=http.server.ThreadingHTTPServer(('127.0.0.1',0),partial(H,directory=str(root)));threading.Thread(target=server.serve_forever,daemon=True).start()
