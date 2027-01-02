@@ -1,0 +1,42 @@
+name: Actual named Rochester parking lots
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+concurrency:
+  group: parking-lots-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  actual:
+    if: github.head_ref == 'dot/parking-lot-overhaul'
+    strategy:
+      fail-fast: false
+      matrix:
+        site: [0,1,2]
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - uses: actions/checkout@v4
+        with:
+          ref: 1dc2147e95a88d39947ef89822848951f361459b
+          path: work/live
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - uses: actions/setup-node@v4
+        with: {node-version: "22"}
+      - run: python -m pip install playwright pillow
+      - run: node tests/test_parking_layout.mjs
+      - run: node qa/find_parking_lots.mjs
+      - run: python qa/stage_published_runtime.py
+      - run: python -u qa/check_parking_lots_browser.py ${{ matrix.site }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: actual-parking-lot-${{ matrix.site }}
+          path: |
+            qa-parking
+            qa-parking-sites.json
+          retention-days: 1

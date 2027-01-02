@@ -12,7 +12,8 @@ import * as THREE from '/vendor/three.module.min.js';
 import {NIGHT, WET} from '/weather.js';
 import {FX_SKY, fxUniforms} from '/facade_fx.js';
 import {vehicleModel, bodyDims} from '/vehicles.js';
-import {PAINTS, PARK_MIX, bodyFor} from '/car_core.mjs';
+import {parkingOccupancy} from '/parking_layout.mjs';
+import {PAINTS, PARK_MIX, bodyFor, BODIES} from '/car_core.mjs';
 import {mergeGeometries} from '/vendor/three_addons.js';
 
 const WARM = new THREE.Color(1, .78, .48);
@@ -428,10 +429,13 @@ export function parkedCars(roads, [x0, y0, x1, y1], groundAt, seed = 1, clear = 
       }
     }
   }
-  // Cars within PARK_NEAR of the camera use the detailed body, the rest a lighter one (tickParked swaps them).
+  return makeParkedBatch(items,groundAt);
+}
+// Cars within PARK_NEAR of the camera use the detailed body, the rest a lighter one.
+function makeParkedBatch(items,groundAt){
   const group = new THREE.Group(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), byBody = new Map(), sets = [];
   for (const it of items) {
-    it.pos = new THREE.Vector3(it.x, groundAt(it.x, it.y), -it.y); it.matrix = new THREE.Matrix4().compose(it.pos, q.setFromAxisAngle(up, it.heading + Math.PI / 2), one); it.paint = new THREE.Color(it.color);
+    it.pos = new THREE.Vector3(it.x, it.support?.z??groundAt(it.x, it.y), -it.y); it.matrix = new THREE.Matrix4().compose(it.pos, it.support?.rotation??q.setFromAxisAngle(up, it.heading + Math.PI / 2), one); it.paint = new THREE.Color(it.color);
     const k = bodyFor(it.kind, it.variant); (byBody.get(k) || byBody.set(k, []).get(k)).push(it);
   }
   for (const list of byBody.values()) {
@@ -444,5 +448,47 @@ export function parkedCars(roads, [x0, y0, x1, y1], groundAt, seed = 1, clear = 
     sets.push({list, near: build(false), far: build(true), state: ''});
   }
   group.userData.sets = sets; if (items.length) PARKED.add(group); sortParked(group, null);
-  return {group, colliders: items.map(({x,y,heading,kind,variant,fuelLitres})=>{const d=bodyDims(kind,variant);return {x,y,heading,kind,variant,fuelLitres,len:d.len,width:d.width,height:d.height};})};
+  return {group, colliders: items.map(({x,y,heading,kind,variant,fuelLitres,support,source,id})=>{const d=bodyDims(kind,variant);return {id,x,y,heading,kind,variant,fuelLitres,source,z:support?.z,contacts:support?.contacts,len:d.len,width:d.width,height:d.height};})};
+}
+
+// Lot occupancy is a deterministic snapshot when a region streams in. We never
+// delete or teleport a car to follow the clock while a player can see it.
+// Reuse the same actual vehicle body geometry and near/far batching as curb cars.
+export function lotParkedCars(stalls,{hour=12,low=false,supportAt,clear=[],allow=()=>true}={}){
+  const items=[],cap=low?14:32,choices=[['sedan',1],['suv',2],['hatch',3],['sedan',9]];
+  for(const s of parkingOccupancy(stalls,hour,cap*2)){
+    if(items.length>=cap||clear.some(([x,y,r])=>Math.hypot(x-s.x,y-s.y)<r+2.6))continue;
+    const rnd=rng(hash(s.id)),offset=Math.floor(rnd()*choices.length),heading=s.heading+(rnd()<.6?Math.PI:0);
+    let selected=null;
+    for(let k=0;k<choices.length;k++){
+      const [kind,variant]=choices[(offset+k)%choices.length],spec=BODIES[bodyFor(kind,variant)],dims=bodyDims(kind,variant);
+      if(!spec||dims.width+.30>s.width||dims.len+.30>s.depth)continue;
+      selected={kind,variant,spec,dims};break;
+    }
+    if(!selected)continue;
+    const {kind,variant,spec,dims}=selected,cs=Math.cos(heading),sn=Math.sin(heading);
+    const lx=dims.width/2-spec.tyre/2-.022,lz=[dims.len/2-spec.over,dims.len/2-spec.over-spec.wb],wheelPoints=lz.flatMap(z=>[-lx,lx].map(x=>({x,z})));
+    if(wheelPoints.some(w=>!Number.isFinite(w.x)||!Number.isFinite(w.z)))continue;
+    const at=(x,z)=>supportAt(s.x+z*cs-x*sn,s.y+z*sn+x*cs);
+    // Reject even one contact outside a parking triangle: no grass/road, curb,
+    // bridge, wall, or unsupported portion of a tile may hold a parked car.
+    const samples=wheelPoints.map(w=>({...w,h:at(w.x,w.z)})),support=samples.map(w=>w.h);
+    const hullSamples=[-1,0,1].flatMap(a=>[-1,0,1].map(b=>at(a*dims.width/2,b*dims.len/2)));
+    if([...support,...hullSamples].some(h=>!h||h.kind!=='parking'||!Number.isFinite(h.z)))continue;
+    const mean=(a,k)=>a.reduce((sum,w)=>sum+(k==='h'?w.h.z:w[k]),0)/a.length;
+    const sides=[samples.filter(w=>w.x>0),samples.filter(w=>w.x<0)],ends=[samples.filter(w=>w.z>0),samples.filter(w=>w.z<0)];
+    if([...sides,...ends].some(a=>!a.length))continue;
+    const tx=(mean(sides[0],'h')-mean(sides[1],'h'))/(mean(sides[0],'x')-mean(sides[1],'x'));
+    const tz=(mean(ends[0],'h')-mean(ends[1],'h'))/(mean(ends[0],'z')-mean(ends[1],'z'));
+    const z=samples.reduce((n,w)=>n+w.h.z-tx*w.x-tz*w.z,0)/4;
+    const contacts=samples.map(w=>w.h.z-z-tx*w.x-tz*w.z);
+    if(Math.hypot(tx,tz)>.13||contacts.some(e=>Math.abs(e)>.09))continue;
+    const right=new THREE.Vector3(-sn,tx,-cs).normalize(),forward=new THREE.Vector3(cs,tz,-sn).normalize(),up=forward.clone().cross(right).normalize();
+    right.copy(up).cross(forward).normalize();
+    const rotation=new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(right,up,forward));
+    const it={id:s.id,x:s.x,y:s.y,heading,kind,variant,source:s.source,color:PAINTS[Math.floor(rnd()*PAINTS.length)],fuelLitres:initialFuel(kind,'lot:'+s.id),support:{z,rotation,contacts}};
+    if(!allow(it,dims))continue;
+    items.push(it);
+  }
+  const batch=makeParkedBatch(items,()=>0);batch.group.name='parking-lot-cars';batch.group.userData.lotCars=true;return batch;
 }

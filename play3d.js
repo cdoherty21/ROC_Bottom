@@ -43,7 +43,7 @@ import {crispWall, applyFacadeFx, disableFacadeFx, FX} from '/facade_fx.js';
 import {SharedWorld} from '/shared3d.js';
 import * as Water from '/water3d.js';
 import {createOpenWorld} from '/open_world.js';
-import {parkingMarkings} from '/parking_layout.mjs';
+import {parkingPlan} from '/parking_layout.mjs';
 import {conformTerrainTriangle, terrainMeshHeight,seamCellTriangles,terrainNeedsSeamConform, barrierRing, spatialCells, cellItems} from '/road_grade_core.mjs';
 import {CHARACTER,COLLISION_GROUPS,capsuleHitsPrism,pointHitsPrism,polygonHitsPrism,ringBounds,hullRing,fixturePrism,sweepMove,breakawayKey,lightTreeBreakaway} from '/collision_core.mjs';
 import {createShell, worldFrameMode, createActorStartupGate} from '/game_shell.js';
@@ -54,7 +54,7 @@ import {Radio} from '/radio.js';
 import {Life} from '/life.js';
 import {mainCurbPlan, curbPanels, roadJunctions} from '/curb_layout.mjs';
 import {facesNorth, streetEdges, ccw as curbRing} from '/kit_core.mjs';
-import {Dressing, lampGlow, frameLanterns, tickStreet, parkedCars, tickParked} from '/street_detail.js';
+import {Dressing, lampGlow, frameLanterns, tickStreet, parkedCars, lotParkedCars, tickParked} from '/street_detail.js';
 import {GroundLightLayer} from '/ground_light3d.js';
 import {addRoadSurfaceDetails,pavedReceiver,projectPavedPaint} from '/road_surface3d.js';
 import {touchesLight,POOL_RADIUS} from '/lamp_receiver_core.mjs';
@@ -1243,7 +1243,7 @@ function refreshGroundLightTiles(sources,skip=null){
     if(sources.some(l=>touchesLight(l,bounds,LOW)))refreshGroundLightTile(id,built);
   }
 }
-function buildChunk(id, features, d, streets) {
+function buildChunk(id, features, d, streets, packedStalls) {
   const [size, cx, cy] = id.split(':').map(Number), x0 = cx * size, y0 = cy * size, x1 = x0 + size, y1 = y0 + size;
   const group = new THREE.Group(); group.name = id;
   const disposables = [], lampReceivers=[], roadDetailLayers=[], supportLayers=[];
@@ -1251,6 +1251,7 @@ function buildChunk(id, features, d, streets) {
   const add = (geo, mat, cast = true, receive = true, lampGround = false) => { if (!geo) return; const m = new THREE.Mesh(geo, mat); m.castShadow = cast; m.receiveShadow = receive; group.add(m); disposables.push(geo); if(lampGround)lampReceivers.push(m); return m; };
   const support=(mesh,kind)=>{if(mesh)supportLayers.push({mesh,kind});return mesh;};
   const layPaint = (m, order) => { if (m) m.renderOrder = order; }; // see-through road paint: before other transparent things, green under white
+  const packedParking=Array.isArray(packedStalls),parkingPlanForChunk=packedParking?{lines:[],stalls:packedStalls}:streets?.some(s=>s.kind==='parking')?parkingPlan(features,streets,[x0,y0,x1,y1],{infer:true}):{lines:[],stalls:[]};
   const terrain = d.data ? decodeTerrain(d.data) : null;
   // Rivers and falls (world_water.py): the LiDAR surface over water is lowered to an estimated bed.
   const hydro = Water.decodeHydro(d.data?.hydro);
@@ -1535,7 +1536,8 @@ function buildChunk(id, features, d, streets) {
     }
     // Parking paint is driven by mapped spaces or conservative bay estimates beside mapped aisles.
     // No collision objects here. Batch into the existing paint mesh and follow the lot's surface.
-    for(const {a,b} of window.ROC?.web ? [] : parkingMarkings(features,streets,[x0,y0,x1,y1])){
+    for(const {a,b,source} of parkingPlanForChunk.lines){
+      if(window.ROC?.web&&streets.some(s=>s.parkingPaint===source))continue;
       const dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy),n=Math.ceil(len/.75);
       if(len<.01)continue;
       for(let i=0;i<n;i++)strip(white,a[0]+dx*i/n,a[1]+dy*i/n,a[0]+dx*(i+1)/n,a[1]+dy*(i+1)/n,-dy/len,dx/len,-.055,.055,.145);
@@ -2568,6 +2570,19 @@ function buildChunk(id, features, d, streets) {
     // The final mesh uses Float32 positions; sample at the same precision so a
     // sub-millimetre rounding near crossing geometry cannot put a film on the lower face.
     const hAt=(x,y)=>supportIndex.height(Math.fround(x),Math.fround(y));
+    if(parkingPlanForChunk.stalls.length){
+      const clear=[...PARK_CLEAR];if(me.ready)clear.push([me.x,me.y,3.2]);
+      if(OW?.car?.placed)clear.push([OW.car.x,OW.car.y,4]);
+      const lot=lotParkedCars(parkingPlanForChunk.stalls,{hour:CLOCK?.hour??SAVE?.hour??12,low:LOW,clear,supportAt:(x,y)=>Water.waterAt(x,y)||Water.nearDeck(x,y,.6)!==null?null:hAt(x,y),
+        allow:(it,dims)=>{
+          const ring=hullRing(it.x,it.y,it.heading,dims,.06),z=it.support.z,box=bbox(ring);
+          if(box[0]<x0||box[1]<y0||box[2]>=x1||box[3]>=y1||colliders.some(c=>polygonHitsPrism(ring,z-.22,z+dims.height+.25,c)))return false;
+          colliders.push({group:COLLISION_GROUPS.VEHICLE,id:'lot-car:'+it.id,rings:[ring],box,base:z-.18,top:z+dims.height+.18,parked:true});
+          return true;
+        }});
+      if(lot.colliders.length){group.add(lot.group);group.userData.lotParking={stalls:parkingPlanForChunk.stalls.length,cars:lot.colliders};}
+    }
+
     vergeRoad=(x,y)=>{const h=hAt(x,y);return h&&!['terrain','grass'].includes(h.kind)?h:null;};
     const turfMasks=grassAreas.map(a=>({rings:a.rings,box:bbox(a.rings[0]),lift:a.lift??.07})),turfBins=spatialCells(turfMasks,a=>a.box);
     const turfAt=(x,y)=>cellItems(turfBins,x-x0,y-y0).find(v=>insideSurface(x-x0,y-y0,v.rings));
@@ -2753,7 +2768,7 @@ function syncChunks() {
       if(d.data&&evidence.trees!==d.data.trees)d.data={...d.data,trees:evidence.trees};
       if (data.streets && !data.streets.some(s => s.forecourt)) data.streets.push(...photorealPaving(id));
       for (const f of photorealUnmapped(id)) if (!data.features.some(q => q.id === f.id)) data.features.push(f);
-      const built = buildChunk(id, data.features, d, data.streets);
+      const built = buildChunk(id, data.features, d, data.streets,data.parkingStalls);
       chunks.set(id, built);physicsSceneRevision++;
       refreshGroundLightTile(id,built);refreshGroundLightTiles(built.group.userData.groundLightSources,id);
       if (d.defects && built.group) built.defects = buildDefects(built.group, d.defects, (x, y) => groundSurfaceAt(x, y), V, built.disposables);
