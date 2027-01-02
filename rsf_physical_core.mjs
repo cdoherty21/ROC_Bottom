@@ -1,7 +1,7 @@
 import {STORY_INTERIORS,interiorFloor,interiorBlocked} from './story_interior_core.mjs';
 // Source registration: existing fictional RSF exterior, NYS building footprint,
 // source-authored public front door (not a staff entrance or loading-door plan).
-export const RSF=Object.freeze({id:'nys-building-6580751',origin:[-90.31,1996.07],angle:64.6194*Math.PI/180,offset:[9.9,1.3],floor:2.96,door:18.9});
+export const RSF=Object.freeze({id:'nys-building-6580751',version:'36f71b56e0',origin:[-90.31,1996.07],angle:64.6194*Math.PI/180,offset:[9.9,1.3],floor:2.96,door:18.9});
 const c=Math.cos(RSF.angle),s=Math.sin(RSF.angle),scale=.73,base=STORY_INTERIORS.depot;
 const rect=r=>({...r,z:r.z*scale,d:r.d*scale,...(r.h?{h:Math.min(4.12,r.h)}:{}),...(r.ceilingHeight?{ceilingHeight:4.12}:{})});
 const point=t=>({...t,z:t.z*scale,...(t.actor?{actor:{...t.actor,z:t.actor.z*scale}}:{}),...(t.item?{item:{...t.item,z:t.item.z*scale}}:{})});
@@ -48,4 +48,13 @@ export function completedDepotItems(story){
  const done=new Set(),m=story?.story?.mission,s=story?.story?.state;if(!s)return done;const current=m?.id??6;
  for(const [key,t] of Object.entries(DEPOT_LAYOUT.targets)){const a=key.split(':').map(Number);if(a.length===3&&t.item?.id&&(current>a[0]||current===a[0]&&s.active&&(s.step>a[1]||s.step===a[1]&&s.work>a[2])))done.add(t.item.id);}
  return done;
+}
+
+// Exact competing Microsoft footprint in the pinned map: 94.57% of its area
+// overlaps the authored NYS site (0.1m grid), IoU 0.868. Any changed or unknown
+// survey remains untouched. This registers identity, not generic removal.
+const DUP_ID='msft-global-57bfbe742ba207561d00';
+const DUP_RING=[[-82.995,1999.133],[-81.266,2028.717],[-69.076,2028.007],[-68.861,2031.695],[-61.459,2031.264],[-60.813,2042.326],[-94.119,2044.265],[-94.187,2043.095],[-105.507,2043.753],[-106.483,2027.051],[-104.866,2026.957],[-105.562,2015.027],[-105.656,2015.033],[-106.505,2000.5],[-82.995,1999.133]];
+export function exactDepotDuplicate(f,model){
+ return f?.id===DUP_ID&&model?.meta?.id===RSF.id&&model.meta.v===RSF.version&&Array.isArray(f.points)&&f.points.length===DUP_RING.length&&f.points.every((p,i)=>Math.abs(p[0]-DUP_RING[i][0])<.001&&Math.abs(p[1]-DUP_RING[i][1])<.001);
 }

@@ -8,7 +8,7 @@ import {coat,air,coatScene,wear,setSunlight} from '/surface.js';
 import {ShaftPass} from '/shafts.js';
 import {SnowVolumePass} from '/weather_volume.js';
 import {mountPhysicalDepot} from './rsf_physical3d.js';
-import {toDepotLocal,depotRoom,RSF} from './rsf_physical_core.mjs';
+import {toDepotLocal,depotRoom,RSF,exactDepotDuplicate} from './rsf_physical_core.mjs';
 import {mountRiverside,maskRiversideGround,maskDepotGround} from './public_interior3d.js';
 import {localRiverside,insideRiverside,RIVERSIDE} from './public_interior.mjs';
 import {mountSibley,mercantileDoor} from './sibley.js';
@@ -1999,8 +1999,9 @@ function buildChunk(id, features, d, streets) {
     if (airportBuilding) { colliders.push({f,rings:fullRings,box:bbox(fullRings[0]),top:base+airportBuilding.h,base:base-2}); continue; }
     if (RECON.ids.has(f.id)) { colliders.push({f,rings:fullRings,box:bbox(fullRings[0]),top:base+height,base}); continue; }
     // Photographic buildings (photoreal3d.js) replace every other look of that building, on Low too.
-    const photo = photoreal(lookKey(f));
-    if (photo) { rebuiltStreet.add(f.id); if (!(String(f.id).includes('-part-') || photo.meta.also?.length) || !colliders.some(c => c.civic === photo.meta.id)) for (const s of photo.meta.solids) colliders.push({f, rings: [s.ring], box: bbox(s.ring), base: s.low === undefined ? (s.foot === undefined ? base : photo.meta.base + s.foot) : photo.meta.base + s.low, top: photo.meta.base + s.top, civic: photo.meta.id, ...(s.low === undefined ? {} : {barrier: true})}); continue; }
+    const rsfSource=photoreal(RSF.id),rsfDuplicate=exactDepotDuplicate(f,rsfSource);
+    const photo = rsfDuplicate?rsfSource:photoreal(lookKey(f));
+    if (photo) { rebuiltStreet.add(f.id); if ((!(String(f.id).includes('-part-') || photo.meta.also?.length || photo.meta.id===RSF.id)) || !colliders.some(c => c.civic === photo.meta.id)) for (const s of photo.meta.solids) colliders.push({f, rings: [s.ring], box: bbox(s.ring), base: s.low === undefined ? (s.foot === undefined ? base : photo.meta.base + s.foot) : photo.meta.base + s.low, top: photo.meta.base + s.top, civic: photo.meta.id, ...(s.low === undefined ? {} : {barrier: true})}); continue; }
     // Landmark kit (kit3d.js): modules with real window depth over the LiDAR tiers replace the extrusion; not on Low.
     if (!LOW && mass && KIT_SPECS[lookKey(f)]) { colliders.push({f,rings:fullRings,box:bbox(fullRings[0]),top:base+height,base}); kitPending.add(lookKey(f)); continue; }
     // Only substitute after a successful build. Keep reviewed facades, scanned

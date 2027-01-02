@@ -36,6 +36,9 @@ try:
   actual('rsf-exterior')
   before=info()['state'];page.keyboard.down('w')
   try:wait('roc3d.ow().story.target()?.physical===true',25000)
+  except Exception:
+   record('blockedDoor',page.evaluate("""async()=>{const r=roc3d,m=r.me,{toDepotLocal}=await import('./rsf_physical_core.js');return {x:m.x,y:m.y,z:m.z,local:toDepotLocal(m.x,m.y),target:r.ow().story.target(),gate:r.rsf().ready(),yaw:r.cam.yaw,speed:m.speed,nearbyColliders:[...r.chunks.values()].flatMap(c=>c.colliders||[]).filter(b=>b.box&&m.x>=b.box[0]-2&&m.x<=b.box[2]+2&&m.y>=b.box[1]-2&&m.y<=b.box[3]+2).map(b=>({civic:b.civic,id:b.f?.id,box:b.box,base:b.base,top:b.top}))}}"""))
+   actual('rsf-blocked-door');raise
   finally:page.keyboard.up('w')
   assert info()['state']==before and not indoor_active(),info()
   record('physicalEntry',loc());actual('rsf-inside')
