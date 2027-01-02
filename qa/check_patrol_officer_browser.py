@@ -17,8 +17,6 @@ with sync_playwright() as p:
   page.wait_for_function("""async v=>{const H=await import('./humanoid.js?v='+v);return roc3d?.me?.ready&&H.humanoidReady()&&roc3d.ow()?.car?.placed&&!!roc3d.clock()&&!!roc3d.weather()&&!roc3d.shell()?.opaqueMenu}""",arg=version,timeout=300000)
   result=page.evaluate("""async v=>{
     const R=roc3d,T=await import('./vendor/three.module.min.js'),O=await import('./open_world.js?v='+v);
-    R.clock().running=false;
-    const w=R.weather();w.set({...R.shell().settings,weather:'sun',time:'day',season:'summer'});w.setSky({a:'day',b:'day',t:0});
     const scene=new T.Scene();scene.background=new T.Color(0x687681);const g=new T.Group();scene.add(g);
     scene.add(new T.HemisphereLight(0xf2f5ff,0x46494d,2.2));const key=new T.DirectionalLight(0xfff2da,3);key.position.set(-3,5,-4);scene.add(key);const fill=new T.DirectionalLight(0xcbdfff,1.5);fill.position.set(3,3,4);scene.add(fill);
     const floor=new T.Mesh(new T.PlaneGeometry(12,12),new T.MeshStandardMaterial({color:0x535e68,roughness:.9}));floor.rotation.x=-Math.PI/2;floor.position.y=-.04;scene.add(floor);
