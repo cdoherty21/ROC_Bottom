@@ -69,3 +69,7 @@ alone is not proof of accessibility or exact dimensions. Cobbs Hill tile
 256:5:-7 had five crossing paths and no tactile tag; Fairport village tile
 256:48:-24 had fourteen crossing paths and no tactile tag. Do not infer
 surveyed tactile or kerb locations at those untagged crossings.
+
+## Pinned published-map coverage audit
+
+12,087 unique named public ordinary road records; 2,852 carry a maxspeed tag, of which 2,843 specify unconditional MPH. No explicitly tagged NO PARKING records were found. Only 24 road width tags and 3,468 lane-count tags were retained. Three mapped bus-stop features and 37 mapped shelter features were found; these are source records, not proof that every stop or shelter is rendered or that each source remains current. No inferred legal restrictions are added.

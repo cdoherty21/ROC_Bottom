@@ -102,7 +102,12 @@ with sync_playwright() as pw:
        const sky=R.scene.children.find(o=>o.material?.uniforms?.cover&&o.material?.uniforms?.cloudDark&&o.material?.uniforms?.sunDir);if(sky)sky.position.copy(C.position);
        const cap=visible=>{J.signBatch.visible=visible;R.renderer.info.reset();R.renderer.render(R.scene,C);
          return {image:R.renderer.domElement.toDataURL('image/png').split(',')[1],draws:R.renderer.info.render.calls,triangles:R.renderer.info.render.triangles};};
-       const before=cap(false),after=cap(true),parts=J.signBatch.children.map(o=>({name:o.name,triangles:(o.geometry.index?.count||o.geometry.attributes.position.count)/3}));
+       // Compare warmed steady-state draws; Auto's first render can regenerate the entire shadow map.
+       const shadows=R.renderer.shadowMap,savedAuto=shadows.autoUpdate,savedNeeds=shadows.needsUpdate;
+       shadows.autoUpdate=false;shadows.needsUpdate=true;cap(false);shadows.needsUpdate=false;
+       cap(false);const before=cap(false);cap(true);const after=cap(true);
+       shadows.autoUpdate=savedAuto;shadows.needsUpdate=savedNeeds;
+       const parts=J.signBatch.children.map(o=>({name:o.name,triangles:(o.geometry.index?.count||o.geometry.attributes.position.count)/3}));
        return {pick,posts:count,stats:J.signStats,atlasPixels:J.signBatch.userData.atlasPixels,parts,before,after};
      }""",dict(x=x,y=y,quality=quality,need='street-name' if not names_seen else 'regulatory'))
      if 'reason' in review:
@@ -115,7 +120,7 @@ with sync_playwright() as pw:
      if delta<150:
       print('Camera obscured or sign not visible, retry other public scene',quality,label,key,delta,flush=True);continue
      # Two batched draws maximum; no reduction or replacement of old geometry.
-     assert 0<=review['after']['draws']-review['before']['draws']<=2,review
+     assert 0<=review['after']['draws']-review['before']['draws']<=2,{k:review[k] for k in ('before','after','parts')}
      increase=review['after']['triangles']-review['before']['triangles']
      assert 0<increase<=sum(q['triangles'] for q in review['parts'])<=6400,review
      for mode,im in [('before',a),('after',b)]:im.save(out/f'{quality}-{count}-{mode}.png')
