@@ -10,7 +10,7 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const own=(p,b)=>p[0]>=b[0]&&p[0]<b[2]&&p[1]>=b[1]&&p[1]<b[3];
 const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 const near=(a,b,d)=>Math.hypot(a[0]-b[0],a[1]-b[1])<d;
-export const HIGHWAY_VISUAL_LIMITS=Object.freeze({low:{wear:3600,rumble:700,signs:5,markings:3200,shoulders:1100,lights:12,markers:5},high:{wear:5200,rumble:900,signs:7,markings:4200,shoulders:1400,lights:18,markers:8}});
+export const HIGHWAY_VISUAL_LIMITS=Object.freeze({low:{wear:3600,rumble:700,signs:5,markings:3200,shoulders:1100,lights:12,markers:5,delineators:12},high:{wear:5200,rumble:900,signs:7,markings:4200,shoulders:1400,lights:18,markers:8,delineators:20}});
 // The cross-section of an expressway in New York State: 12 ft (3.7 m) lanes, a 10 ft outer and a 4 ft inner shoulder; a one-lane ramp is 15 ft wide.
 // The mapped centre line is kept; widths per road are typical standards, not measured.
 export function highwayLayout(tags={}){
@@ -100,31 +100,43 @@ const exitOnly=t=>{const v=String(t?.['turn:lanes']||'').split('|').at(-1);retur
 function planSigns(lines,bounds,safe,limits){
  const signs=[],rampSeen=new Set(),sorted=lines.filter(l=>MAIN.has(l.f.tags.highway)&&isOneway(l.f.tags));
  // a leg stands on the first clear spot outside the shoulder: the verge itself, or a little farther out
- const supports=(l,a)=>{const find=(o,sg)=>{for(const e of [1.3,2.6,4.2,6]){const p=[a.x-a.dy*(o+e)*sg,a.y+a.dx*(o+e)*sg];if(safeSupport(p,bounds,safe))return p;}return [a.x-a.dy*(o+1.3)*sg,a.y+a.dx*(o+1.3)*sg];};return {right:find(l.edge+l.layout.right,-1),left:find(l.edge+l.layout.left,1)};};
+ const supports=(l,a)=>{
+  // Check both truss footings (front and rear), not just the centre of
+  // a pole. A safe median can carry a left cantilever when the verge
+  // is blocked; never put a leg in a lane or over a retaining wall.
+  const find=(o,sg)=>{for(const e of [1.3,2.6,4.2,6]){
+    const p=[a.x-a.dy*(o+e)*sg,a.y+a.dx*(o+e)*sg];
+    if([0,.28,1.18].every(f=>safeSupport([p[0]+a.dx*f,p[1]+a.dy*f],bounds,safe)))return p;
+  }return null;};
+  return {right:find(l.edge+l.layout.right,-1),left:find(l.edge+l.layout.left,1)};
+ };
  for(const ramp of lines){if(!ramp.f.tags.highway.endsWith('_link'))continue;const label=exitLabel(ramp.f.tags);if(!label)continue;
   const start=oriented(ramp.f)[0];let best=null;
-  for(const l of sorted){const p=nearest(l,start);if(!p||p.d>2||p.s<48||p.s>l.length+.01)continue;
-   for(const off of [43,30]){
+  for(const l of sorted){const p=nearest(l,start);if(!p||p.d>2||p.s<34||p.s>l.length+.01)continue;
+   const offsets=[43,30,22,56,68].filter(off=>p.s>=off+10);
+   if(!offsets.slice(0,2).some(off=>{const a=at(l,p.s-off);return a&&own([a.x,a.y],bounds);}))continue;
+   for(const off of offsets){
     const a=at(l,p.s-off),b=at(l,p.s-off-10),q=at(l,p.s-off+10);
     if(!a||!b||!q||Math.abs(a.dx*b.dy-a.dy*b.dx)>.15||Math.abs(a.dx*q.dy-a.dy*q.dx)>.15)continue;
     if(!own([a.x,a.y],bounds))continue;
-    if(!best||p.d<best.d)best={l,a,d:p.d};break;
+    const mount=supports(l,a);if(!mount.right&&!mount.left)continue;
+    if(!best||p.d<best.d)best={l,a,d:p.d,mount};break;
    }
   }
   if(!best)continue;
-  const {l,a}=best,key=label.exit+'|'+label.refs.join(';')+'|'+Math.round(start[0]/12)+'|'+Math.round(start[1]/12);
+  const {l,a,mount}=best,key=label.exit+'|'+label.refs.join(';')+'|'+Math.round(start[0]/12)+'|'+Math.round(start[1]/12);
   if(rampSeen.has(key)||signs.some(s=>near([s.x,s.y],[a.x,a.y],60)))continue;
-  const {right,left}=supports(l,a);if(!safeSupport(right,bounds,safe))continue;
-  const portal=safeSupport(left,bounds,safe),only=exitOnly(l.f.tags);
-  rampSeen.add(key);signs.push({...a,kind:portal?'portal':'cantilever',label,right,left:portal?left:null,half:l.edge,panels:[{...label,only,arrow:'exit',off:-l.edge+(only?l.layout.lane/2:l.layout.lane*.45)}]});
+  const {right,left}=mount,portal=!!(right&&left),only=exitOnly(l.f.tags);
+  rampSeen.add(key);signs.push({...a,kind:portal?'portal':'cantilever',label,right,left,sourceWay:l.f.id,half:l.edge,panels:[{...label,only,arrow:'exit',off:-l.edge+(only?l.layout.lane/2:l.layout.lane*.45)}]});
   if(signs.length>=limits.signs)return signs;
  }
  // Lane-by-lane signs: one panel over each group of lanes that share a destination.
  for(const l of lines){const t=l.f.tags,by=typeof t['destination:lanes']==='string'?t['destination:lanes'].split('|'):null;if(!by||!isOneway(t)||by.length!==l.lanes||l.length<24)continue;
   const refs=String(t['destination:ref:lanes']||'').split('|'),groups=[];by.forEach((v,i)=>{const r=refs.length===by.length&&refs[i]!=='none'?refs[i]:'',k=v+'#'+r,g=groups.at(-1);if(g&&g.k===k)g.to=i;else groups.push({k,v,r,from:i,to:i});});
   const panels=groups.map(g=>({exit:'',refs:list(g.r),names:list(g.v),only:false,arrow:'down',lanes:g.to-g.from+1,off:l.edge-l.layout.lane*((g.from+g.to+1)/2)})).filter(p=>p.names.length||p.refs.length);if(!panels.length)continue;
-  for(const s of [Math.min(40,l.length*.4)]){const a=at(l,s);if(!a||!own([a.x,a.y],bounds)||signs.some(v=>near([v.x,v.y],[a.x,a.y],45)))continue;const {right,left}=supports(l,a);if(!safeSupport(right,bounds,safe))continue;const portal=safeSupport(left,bounds,safe);
-   signs.push({...a,kind:portal?'portal':'cantilever',label:panels[0],right,left:portal?left:null,half:l.edge,panels});break;}
+  const anchor=at(l,Math.min(40,l.length*.4));if(!anchor||!own([anchor.x,anchor.y],bounds))continue;
+  for(const s of [...new Set([Math.min(40,l.length*.4),l.length*.25,l.length*.55,l.length*.7])]){const a=at(l,s);if(!a||!own([a.x,a.y],bounds)||signs.some(v=>near([v.x,v.y],[a.x,a.y],45)))continue;const {right,left}=supports(l,a);if(!right&&!left)continue;const portal=!!(right&&left);
+   signs.push({...a,kind:portal?'portal':'cantilever',label:panels[0],right,left,sourceWay:l.f.id,half:l.edge,panels});break;}
   if(signs.length>=limits.signs)return signs;
  }
  // Sparse route confirmations: no guessed cardinal direction, exits or mileage.
@@ -146,7 +158,7 @@ export function planHighwayVisuals(features,bounds,{onRoad=()=>false,safeSupport
  for(const l of roads)for(const e of [0,1]){const p=e?l.segments.at(-1).b:l.segments[0].a,o=roads.filter(r=>r!==l&&r.layout.link===l.layout.link&&dist(e?r.segments[0].a:r.segments.at(-1).b,p)<.8);l[e?'next':'prev']=o.length===1?(o[0].edge+l.edge)/2:l.edge;}
  const edgeAt=(l,s)=>{const T=Math.min(30,l.length/2),a=s<T?l.prev+(l.edge-l.prev)*s/T:l.edge;return l.length-s<T?l.next+(l.edge-l.next)*(l.length-s)/T:a;};
  const touches=(a,b,r)=>!(Math.max(a.x,b.x)+r<bounds[0]||Math.min(a.x,b.x)-r>bounds[2]||Math.max(a.y,b.y)+r<bounds[1]||Math.min(a.y,b.y)-r>bounds[3]);
- const wear=[],rumble=[],markings=[],shoulders=[],lights=[],markers=[];
+ const wear=[],rumble=[],markings=[],shoulders=[],lights=[],markers=[],delineators=[];
  const band=(a,b,oa,ob,w)=>{const p=clipped([offsetPoint(a,oa+w/2,1),offsetPoint(a,oa-w/2,0),offsetPoint(b,ob-w/2,0),offsetPoint(b,ob+w/2,1)],bounds);return p.length<3?null:p;};
  const put=(out,limit,pts,kind,alpha=1,way)=>{if(pts&&out.length<limit)out.push(way?{pts,kind,alpha,way}:{pts,kind,alpha});};
  const clear=(line,p)=>!roads.some(o=>{if(o===line)return false;const n=nearest(o,p);return n&&n.s>.02&&n.s<o.length-.02&&n.d<edgeAt(o,n.s)+.12;});
@@ -172,6 +184,17 @@ export function planHighwayVisuals(features,bounds,{onRoad=()=>false,safeSupport
     if(main&&k>12&&b.s<l.length-12)put(rumble,limits.rumble,band(a,b,side*(ea+.42),side*(eb+.42),.4),'rumble');}
    if(pav&&Math.floor(k/3+.01)%4===0)for(let i=1;i<L.lanes;i++)put(markings,limits.markings,band(a,b,ea-2*ea*i/L.lanes,eb-2*eb*i/L.lanes,.15),'white',1,l.f.id);});
   if(main)for(let k=20+l.n%25;k<l.length-15;k+=42){const a=at(l,k),b=at(l,k+.62),o=edgeAt(l,k)+L.left-.3;if(a&&b&&paved(a,b)&&clear(l,[a.x-a.dy*o,a.y+a.dx*o]))put(markings,limits.markings,band(a,b,o,o,.46),'grate');}
+  // Representative reflective ramp delineators, never on the road/gore,
+  // bridge/tunnel or an adjoining pavement. Batched and bounded per chunk.
+  if(L.link)for(let k=18+(l.n%10);k<l.length-24&&delineators.length<limits.delineators;k+=28){
+    const a=at(l,k),e=edgeAt(l,k);
+    if(!a||!onRoad(a.x,a.y))continue;
+    for(const side of [-1,1]){
+      if(delineators.length>=limits.delineators)break;
+      const ext=side>0?L.left:L.right,offset=side*(e+ext+.64),p=[a.x-a.dy*offset,a.y+a.dx*offset];
+      if(own(p,bounds)&&safeSupport(...p)&&clear(l,p))delineators.push({x:p[0],y:p[1],dx:a.dx,dy:a.dy,side,way:l.f.id});
+    }
+  }
   // ---- Posts beside the road: route markers each tenth of a mile; cobra-head lights on the city expressways.
   if(main){const route=routeShield(t.ref),city=t.name==='Inner Loop'||t.lit==='yes'||/^I 490$/.test(t.ref||'');
    for(let k=30+l.n%90;k<l.length-10&&markers.length<limits.markers;k+=161){const a=at(l,k),o=edgeAt(l,k)+L.right+.95,p=[a.x+a.dy*o,a.y-a.dx*o];if(route&&safeSupport(...p)&&own(p,bounds))markers.push({x:p[0],y:p[1],dx:a.dx,dy:a.dy,text:route.number});}
@@ -186,7 +209,7 @@ export function planHighwayVisuals(features,bounds,{onRoad=()=>false,safeSupport
      if(gap>.9&&Math.round(s/3)%2===0){const f=rev?-1:1,M=[(A[0]+B[0])/2-q.dx*gap*.45*f,(A[1]+B[1])/2-q.dy*gap*.45*f],w=.24;for(const E of [A,B])put(markings,limits.markings,clipped([[E[0]-q.dx*w,E[1]-q.dy*w,0,0],[M[0]-q.dx*w,M[1]-q.dy*w,1,0],[M[0]+q.dx*w,M[1]+q.dy*w,1,1],[E[0]+q.dx*w,E[1]+q.dy*w,0,1]],bounds),'gore');}}
     last={A,B};}
   }}}
- return {wear,rumble,markings:markings.filter(m=>m.pts?.length>=3),shoulders,lights,markers,signs:planSigns(roads,bounds,safeSupport,limits)};
+ return {wear,rumble,markings:markings.filter(m=>m.pts?.length>=3),shoulders,lights,markers,delineators,signs:planSigns(roads,bounds,safeSupport,limits)};
 }
 // End-joint render positions for mapped road bridge extent only. Expansion
 // joints themselves are representative; do not assert measured locations.

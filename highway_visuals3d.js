@@ -102,13 +102,13 @@ function panelTexture(p){
  return {tex:plate(c),w:L.w/64*1.25,h:(L.h+tab)/64*1.25};
 }
 export function buildHighwayVisuals({features,bounds,onRoad,safeSupport,ground,low=false}){
- const plan=planHighwayVisuals(features,bounds,{onRoad,safeSupport,low});const group=new THREE.Group(),disposables=[];group.name='highway-visual-dressing';
- if(!plan.wear.length&&!plan.rumble.length&&!plan.markings.length&&!plan.signs.length&&!plan.lights.length)return {group,disposables,plan,glow:[]};
+ const plan=planHighwayVisuals(features,bounds,{onRoad,safeSupport,low});const group=new THREE.Group(),disposables=[];group.name='highway-visual-dressing';group.userData.rocHighway={signs:[],reflectors:0};
+ if(!plan.wear.length&&!plan.rumble.length&&!plan.markings.length&&!plan.signs.length&&!plan.lights.length&&!plan.delineators.length)return {group,disposables,plan,glow:[]};
  materials();
  for(const [list,mat,kind,paint] of [[plan.wear,wearMat,false],[plan.rumble,rumbleMat,true],[plan.markings,paintMat,false,true]]){
   const geo=surface(list,ground,kind,paint);if(!geo)continue;const m=new THREE.Mesh(geo,mat);m.renderOrder=paint?-2:-4;m.castShadow=false;m.receiveShadow=true;group.add(m);disposables.push(geo);
  }
- const members=[],feet=[],lenses=[];
+ const members=[],feet=[],lenses=[],reflectors=[];
  const V=(x,y,z)=>new THREE.Vector3(x,z,-y);
  const member=(a,b,w,d=w)=>{if(a.distanceTo(b)>.01)members.push({a,b,w,d});};
  const board=(p,w,h,z,s,tex)=>{
@@ -117,19 +117,28 @@ export function buildHighwayVisuals({features,bounds,onRoad,safeSupport,ground,l
   const backGeo=new THREE.BoxGeometry(w*.985,h*.97,.05),back=new THREE.Mesh(backGeo,steelMat);back.position.copy(panel.position).add(new THREE.Vector3(s.dx,0,-s.dy).multiplyScalar(.04));back.rotation.y=panel.rotation.y;back.castShadow=!low;group.add(back);disposables.push(geo,mat,tex,backGeo);
  };
  for(const s of plan.signs){
-  const base=ground(s.x,s.y)+.16,rg=ground(...s.right),lg=s.left?ground(...s.left):null;
-  if(!Number.isFinite(base)||!Number.isFinite(rg)||Math.abs(base-rg)>4.5)continue;
-  if(s.kind==='route'){const bottom=rg+2.03,z=bottom+.56;member(V(...s.right,rg),V(...s.right,bottom+1.2),.095,.08);feet.push({at:V(...s.right,rg+.07),w:.24});board(s.right,1.15,1.12,z,s,confirmTexture(s.label));continue;}
-  const left=s.left&&Number.isFinite(lg)&&Math.abs(base-lg)<4.5?s.left:null,at=o=>[s.x-s.dy*o,s.y+s.dx*o],drawn=s.panels.map(p=>({...p,...panelTexture(p)})),tall=Math.max(...drawn.map(p=>p.h)),bottom=base+5.5,mid=bottom+tall/2;
+  const base=ground(s.x,s.y)+.16,rg=s.right?ground(...s.right):null,lg=s.left?ground(...s.left):null;
+  if(!Number.isFinite(base))continue;
+  if(s.kind==='route'){if(!Number.isFinite(rg)||Math.abs(base-rg)>4.5)continue;const bottom=rg+2.03,z=bottom+.56;member(V(...s.right,rg),V(...s.right,bottom+1.2),.095,.08);feet.push({at:V(...s.right,rg+.07),w:.24});board(s.right,1.15,1.12,z,s,confirmTexture(s.label));group.userData.rocHighway.signs.push({kind:s.kind,label:s.label,right:s.right,left:null});continue;}
+  const right=s.right&&Number.isFinite(rg)&&Math.abs(base-rg)<4.5?s.right:null,left=s.left&&Number.isFinite(lg)&&Math.abs(base-lg)<4.5?s.left:null;
+  if(!right&&!left)continue;
+  const primary=right||left,secondary=right&&left?left:null,at=o=>[s.x-s.dy*o,s.y+s.dx*o],drawn=s.panels.map(p=>({...p,...panelTexture(p)})),tall=Math.max(...drawn.map(p=>p.h)),bottom=base+5.5,mid=bottom+tall/2;
   // Panels over neighbouring lanes never overlap: squeeze them apart, left to right.
   drawn.sort((a,b)=>b.off-a.off);for(let i=1;i<drawn.length;i++){const need=(drawn[i-1].w+drawn[i].w)/2+.25;if(drawn[i-1].off-drawn[i].off<need){const d=(need-(drawn[i-1].off-drawn[i].off))/2;for(let k=0;k<i;k++)drawn[k].off+=d;drawn[i].off-=d;}}
   // Galvanised box truss: four chords, posts and diagonals; square tube legs on concrete footings.
-  const end=left||at(Math.max(...drawn.map(p=>p.off+p.w/2))+.3),hi=mid+.62,lo=mid-.62,A=(q,z,f)=>V(q[0]+s.dx*f,q[1]+s.dy*f,z),F=[.28,1.18];
-  for(const f of F)for(const z of [lo,hi])member(A(s.right,z,f),A(end,z,f),.13);
-  for(const q of left?[s.right,left]:[s.right])for(const f of F){const g0=q===s.right?rg:lg;member(A(q,g0,f),A(q,hi+.1,f),.24);if(f===F[0])for(let z=g0+1.2;z<lo-.8;z+=1.7)member(A(q,z,F[0]),A(q,z+1.7,F[1]),.07);feet.push({at:A(q,g0+.12,f),w:.62});}
-  const span=dist(s.right,end),n=Math.min(low?8:16,Math.ceil(span/1.5)),P=u=>[s.right[0]+(end[0]-s.right[0])*u,s.right[1]+(end[1]-s.right[1])*u];
+  const end=secondary||at(right?Math.max(...drawn.map(p=>p.off+p.w/2))+.3:Math.min(...drawn.map(p=>p.off-p.w/2))-.3),hi=mid+.62,lo=mid-.62,A=(q,z,f)=>V(q[0]+s.dx*f,q[1]+s.dy*f,z),F=[.28,1.18];
+  for(const f of F)for(const z of [lo,hi])member(A(primary,z,f),A(end,z,f),.13);
+  for(const q of secondary?[primary,secondary]:[primary])for(const f of F){const g0=q===right?rg:lg;member(A(q,g0,f),A(q,hi+.1,f),.24);if(f===F[0])for(let z=g0+1.2;z<lo-.8;z+=1.7)member(A(q,z,F[0]),A(q,z+1.7,F[1]),.07);feet.push({at:A(q,g0+.12,f),w:.62});}
+  const span=dist(primary,end),n=Math.min(low?8:16,Math.ceil(span/1.5)),P=u=>[primary[0]+(end[0]-primary[0])*u,primary[1]+(end[1]-primary[1])*u];
   for(let i=0;i<=n;i++){const a=P(i/n);member(A(a,lo,F[0]),A(a,hi,F[0]),.06);if(!low)member(A(a,lo,F[0]),A(a,lo,F[1]),.05);if(i<n){const b=P((i+1)/n);member(A(a,i%2?lo:hi,F[0]),A(b,i%2?hi:lo,F[0]),.06);if(!low)member(A(a,hi,F[i%2]),A(b,hi,F[1-i%2]),.05);}}
+  group.userData.rocHighway.signs.push({kind:secondary?'portal':'cantilever',label:s.label,sourceWay:s.sourceWay,right,left,panels:s.panels.map(p=>({refs:p.refs,names:p.names,lanes:p.lanes,arrow:p.arrow}))});
   for(const p of drawn){const c=at(p.off);board(c,p.w,p.h,bottom+p.h/2,s,p.tex);for(const o of [-p.w*.3,p.w*.3]){const q=at(p.off+o);member(A(q,bottom+.1,.1),A(q,bottom+p.h-.1,.1),.08);}}
+ }
+ // Small reflector posts beside mapped ramps; not claimed as surveyed.
+ for(const s of plan.delineators||[]){
+  const g=ground(s.x,s.y);if(!Number.isFinite(g))continue;
+  member(V(s.x,s.y,g),V(s.x,s.y,g+1.12),.065,.065);
+  reflectors.push({p:V(s.x-s.dx*.04,s.y-s.dy*.04,g+1.04),angle:Math.atan2(-s.dx,s.dy),yellow:s.side>0});
  }
  // Cobra-head lights: tapered pole, curved arm over the road, flat LED head.
  const glow=[];for(const s of plan.lights){const g0=ground(s.x,s.y);if(!Number.isFinite(g0))continue;const T=(o,z)=>V(s.x-s.dy*o,s.y+s.dx*o,z);feet.push({at:T(0,g0+.12),w:.6});member(T(0,g0),T(0,g0+5.2),.19);member(T(0,g0+5.2),T(0,g0+10.4),.14);member(T(0,g0+10.4),T(1.1,g0+11.05),.085);member(T(1.1,g0+11.05),T(2.6,g0+11.25),.075);member(T(2.45,g0+11.22),T(3.25,g0+11.22),.30,.11);lenses.push(T(2.88,g0+11.155));glow.push({x:s.x-s.dy*2.9,y:s.y+s.dx*2.9,ground:g0,head:11.1,cobra:true});}
@@ -138,5 +147,10 @@ export function buildHighwayVisuals({features,bounds,onRoad,safeSupport,ground,l
  if(members.length){const geo=new THREE.BoxGeometry(1,1,1),m=new THREE.InstancedMesh(geo,steelMat,members.length);members.forEach(({a,b,w,d},i)=>{const v=b.clone().sub(a);const D=v.clone().normalize();if(Math.abs(D.y)<.96){const X=new THREE.Vector3().crossVectors(up,D).normalize();q.setFromRotationMatrix(new THREE.Matrix4().makeBasis(X,D,new THREE.Vector3().crossVectors(X,D)));}else q.setFromUnitVectors(up,D);M.compose(a.clone().add(b).multiplyScalar(.5),q,new THREE.Vector3(w,v.length(),d));m.setMatrixAt(i,M);});m.computeBoundingSphere();m.castShadow=!low;group.add(m);disposables.push(geo);}
  if(feet.length){const geo=new THREE.BoxGeometry(1,.14,1),m=new THREE.InstancedMesh(geo,concreteMat,feet.length);feet.forEach(({at,w},i)=>{M.makeScale(w,1,w);M.setPosition(at);m.setMatrixAt(i,M);});m.computeBoundingSphere();group.add(m);disposables.push(geo);}
  if(lenses.length){const geo=new THREE.BoxGeometry(.5,.03,.24),m=new THREE.InstancedMesh(geo,lensMat,lenses.length);lenses.forEach((p,i)=>{M.makeTranslation(p.x,p.y,p.z);m.setMatrixAt(i,M);});m.computeBoundingSphere();group.add(m);disposables.push(geo);}
+ if(reflectors.length){
+  const geo=new THREE.PlaneGeometry(.10,.17),im=new THREE.InstancedMesh(geo,lensMat,reflectors.length),e=new THREE.Euler();
+  reflectors.forEach((r,i)=>{M.compose(r.p,q.setFromEuler(e.set(0,r.angle,0)),new THREE.Vector3(1,1,1));im.setMatrixAt(i,M);im.setColorAt(i,new THREE.Color(r.yellow?0xdba52d:0xf1f4ec));});
+  group.userData.rocHighway.reflectors=reflectors.length;im.name='highway-ramp-reflectors';im.computeBoundingSphere();group.add(im);disposables.push(geo);
+ }
  return {group,disposables,plan,glow};
 }
