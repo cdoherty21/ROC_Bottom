@@ -13,8 +13,19 @@ try:
   wait('roc3d.me.ready&&!roc3d.travel()',180000)
   while info()['stage']['type']!='work':
    a=info();q=a['stage'];old=a['state'];close_phone()
+   print('stage',old['step'],q['type'],flush=True)
    if q['type']=='drive':drive_target(a['target'])
-   else:at_target();key('e');advanced(old)
+   else:
+    for attempt in range(5):
+     at_target();key('e')
+     try:
+      wait('p=>{const l=roc3d.ow().story,s=l.story.state;return s.step>p.step||l.cinematic.active}',8000,arg=old)
+      break
+     except Exception:
+      record('entryRetry',{'step':old['step'],'attempt':attempt,'player':loc(),'target':info()['target']})
+      close_phone()
+    else:raise AssertionError('Could not advance pre-door objective by normal interaction')
+    advanced(old)
   t=info()['target'];assert t.get('interiorEntrance')=='estate',t
   travel(t['x'],t['y']);wait('()=>Number.isFinite(roc3d.ow().story.target().z)')
   before=info()['state'];t=info()['target']
