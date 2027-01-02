@@ -183,7 +183,15 @@ function adaptiveCellTriangles(terrain,i,j){
  if(i<0||j<0||i>=count||j>=count)return null;
  const at=(u,v)=>[x+u*grid,y+v*grid,H[k+v*n+u]];
  const a=at(0,0),b=at(2,0),c=at(0,2),d=at(2,2),q=at(1,1);
- if(!active)q[2]=(a[2]+d[2])/2; // transition maintains the old diagonal centre
+ if(!active){
+  // Split only the measured side(s) of each old pair of triangles; their
+  // diagonal is untouched. Keep every shared midpoint without a centre fan.
+  const m=at(1,0),r=at(2,1),t=at(1,2),l=at(0,1);
+  const B=j>0&&adaptiveCellAt(terrain,i,j-1),R=i<count-1&&adaptiveCellAt(terrain,i+1,j),T=j<count-1&&adaptiveCellAt(terrain,i,j+1),L=i>0&&adaptiveCellAt(terrain,i-1,j);
+  const lower=B&&R?[[a,m,d],[m,b,r],[m,r,d]]:B?[[a,m,d],[m,b,d]]:R?[[a,b,r],[a,r,d]]:[[a,b,d]];
+  const upper=T&&L?[[a,d,t],[a,t,l],[t,c,l]]:T?[[a,d,t],[a,t,c]]:L?[[a,d,l],[d,c,l]]:[[a,d,c]];
+  return [...lower,...upper];
+ }
  const path=[a];
  // Only interior tile sides may add measured midpoint vertices. A coarse
  // neighbour receives the same vertex through its transition cell; tile
@@ -236,8 +244,16 @@ export function terrainNeedsSeamConform(terrain,tri){
  const {x0,y0,grid,meshStep,n,fineEdges}=terrain,g=grid*meshStep,L=(n-1)*grid;
  const xs=tri.map(p=>p[0]),ys=tri.map(p=>p[1]);
  if(terrain.adaptiveCells?.size){
+  // Broad but thin mapped triangles often have large bounding boxes.
+  // Only actual overlap with a changed plane triggers draping, rather than
+  // splitting unrelated sidewalks/parking across every underlying cell.
   for(let i=Math.floor((Math.min(...xs)-x0)/g);i<=Math.floor((Math.max(...xs)-x0)/g);i++)
-   for(let j=Math.floor((Math.min(...ys)-y0)/g);j<=Math.floor((Math.max(...ys)-y0)/g);j++)if(adaptiveTouched(terrain,i,j))return true;
+   for(let j=Math.floor((Math.min(...ys)-y0)/g);j<=Math.floor((Math.max(...ys)-y0)/g);j++)if(adaptiveTouched(terrain,i,j)){
+    const X=x0+i*g,Y=y0+j*g;
+    if(tri.every(p=>p[0]===tri[0][0]&&p[1]===tri[0][1]))return true;
+    let poly=tri;for(const side of [p=>p[0]-X,p=>X+g-p[0],p=>p[1]-Y,p=>Y+g-p[1]]){poly=cut(poly,side);if(poly.length<3)break;}
+    if(poly.length>=3&&poly.some((p,k)=>k>0&&k<poly.length-1&&Math.abs(area2(poly[0],p,poly[k+1]))>1e-7))return true;
+   }
  }
  if(!fineEdges)return false;
  return !!(fineEdges.left&&Math.min(...xs)<=x0+g||fineEdges.right&&Math.max(...xs)>=x0+L-g||fineEdges.bottom&&Math.min(...ys)<=y0+g||fineEdges.top&&Math.max(...ys)>=y0+L-g);

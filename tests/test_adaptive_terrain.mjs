@@ -31,6 +31,11 @@ for(let j=0;j<n;j++)for(let i=0;i<n;i++)h[j*n+i]=i*.15+j*.06+(i===3&&j>=2&&j<=5?
 let r=assess({x0:0,y0:0,n,grid:2,meshStep:2,h});assert.ok(r.count>0&&r.rmsAfter<r.rmsBefore*.01);console.log('synthetic break',r);
 h=Float32Array.from({length:n*n},(_,i)=>(i%n)*.08+Math.floor(i/n)*.11);assert.equal(prepareAdaptiveTerrain({x0:0,y0:0,n,grid:2,meshStep:2,h}),0);
 assert.equal(prepareAdaptiveTerrain({x0:0,y0:0,n,grid:8,meshStep:1,h,coarse:true}),0);
+
+// A thin diagonal broad polygon should not trigger unrelated grade cells in its bounding rectangle.
+const isolated={x0:0,y0:0,n:9,grid:2,meshStep:2,h:new Float32Array(81),adaptiveCells:new Set([3]),adaptiveCount:4};
+assert.equal(terrainNeedsSeamConform(isolated,[[.05,.05],[.05,15.95],[15.95,15.95]]),false);
+assert.equal(terrainNeedsSeamConform(isolated,[[12.1,.1],[15.9,.9],[12.1,3.9]]),true);
 for(const path of process.argv.slice(2)){
  const d=JSON.parse(zlib.gunzipSync(fs.readFileSync(path))),raw=Buffer.from(d.terrain_cm,'base64'),h=new Float32Array(raw.length/2);
  for(let i=0;i<h.length;i++)h[i]=raw.readInt16LE(i*2)/100;
