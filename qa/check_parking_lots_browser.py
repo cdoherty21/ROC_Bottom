@@ -38,9 +38,15 @@ with sync_playwright() as p:
      const batch=R.scene.children.find(o=>o.name==='global-parking-lot-batches');
      const rendered={calls:R.renderer.info.render.calls,triangles:R.renderer.info.render.triangles};let without=null,noLotPng=null;
      if(batch){batch.visible=false;R.renderer.render(R.scene,R.camera);without={calls:R.renderer.info.render.calls,triangles:R.renderer.info.render.triangles};noLotPng=R.renderer.domElement.toDataURL('image/png').split(',')[1];batch.visible=true;R.renderer.render(R.scene,R.camera);}
-     return {png,noLotPng,without,stalls:data?.stalls||0,cars:cars.length,collisions,lane,batch:batch?.userData.parkedStats||null,calls:rendered.calls,triangles:rendered.triangles};
+     const overviewBatch=batch?{...batch.userData.parkedStats}:null;
+     const streetZ=R.groundAt(s.spawn[0],s.spawn[1]),streetT=R.groundAt(s.streetTarget[0],s.streetTarget[1]);
+     R.camera.position.set(s.spawn[0],streetZ+1.68,-s.spawn[1]);R.camera.lookAt(s.streetTarget[0],streetT+1.05,-s.streetTarget[1]);R.camera.fov=68;R.camera.updateProjectionMatrix();R.camera.updateMatrixWorld();if(sky)sky.position.copy(R.camera.position);S.tickParked(R.camera.position,R.camera);R.renderer.render(R.scene,R.camera);
+     const streetPng=R.renderer.domElement.toDataURL('image/png').split(',')[1],streetStats={calls:R.renderer.info.render.calls,triangles:R.renderer.info.render.triangles,batch:batch?{...batch.userData.parkedStats}:null};
+     let streetWithout=null;if(batch){batch.visible=false;R.renderer.render(R.scene,R.camera);streetWithout={calls:R.renderer.info.render.calls,triangles:R.renderer.info.render.triangles};batch.visible=true;R.renderer.render(R.scene,R.camera);}
+     return {png,noLotPng,streetPng,streetStats,streetWithout,without,stalls:data?.stalls||0,cars:cars.length,collisions,lane,batch:overviewBatch,calls:rendered.calls,triangles:rendered.triangles};
     }""",site)
     (out/(k+'.png')).write_bytes(base64.b64decode(result.pop('png')));
+    (out/(k+'-street.png')).write_bytes(base64.b64decode(result.pop('streetPng')));
     no=result.pop('noLotPng');
     if no:(out/'same-scene-no-lot-cars.png').write_bytes(base64.b64decode(no))
     result['errors']=errors;results[k]=result
@@ -50,7 +56,7 @@ with sync_playwright() as p:
  (out/'result.json').write_text(json.dumps({'site':site,'results':results},indent=2))
  print(site,results,flush=True)
  a=results['after'];b=results['before']
- assert b['cars']==0 and 1<=a['cars']<=14 and a['stalls']>=site['stalls'] and a['lane']==0
+ assert b['cars']==0 and 18<=a['cars']<=42 and a['stalls']>=site['stalls'] and a['lane']==0
  assert a['batch']['active']>=a['cars'] and a['batch']['visible']>0 and a['without'] is not None
  assert 0<a['calls']-a['without']['calls']<=a['batch']['drawMeshes']+8
  assert a['triangles']>a['without']['triangles']

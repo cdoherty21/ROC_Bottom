@@ -66,3 +66,8 @@ assert.deepEqual(noon,parkingOccupancy(lots,12,100),'stable seeded occupancy');
 assert.ok(parkingOccupancy(lots,12,4).length<=4);
 assert.ok(parkingOccupancy(expanded.stalls,12,100).every(s=>!s.reserved));
 console.log('Source-qualified lot inference, access and deterministic density tests passed',{mapped:expanded.stalls.length,inferred:inference.stalls.length,noon:noon.length,night:night.length});
+
+const grassIsland=feature(rect(22,33,9,8),{landuse:'grass'});
+const islandPlan=parkingPlan([lot,aisle,grassIsland],streets,bounds,{infer:true});
+assert.ok(islandPlan.stalls.every(s=>!(s.x>22-1.4&&s.x<31+1.4&&s.y>33-2.6&&s.y<41+2.6)),'explicit feature island excludes space footprints');
+assert.ok(islandPlan.lines.every(l=>[l.a,l.b].every(p=>!(p[0]>22&&p[0]<31&&p[1]>33&&p[1]<41))),'source turf is never painted');

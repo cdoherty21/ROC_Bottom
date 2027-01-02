@@ -23,8 +23,9 @@ for(const name of fs.readdirSync(path.join(root,'chunks')).sort()){
     .filter(p=>p[0]>bounds[0]+4&&p[0]<bounds[2]-4&&p[1]>bounds[1]+4&&p[1]<bounds[3]-4)
     .sort((a,b)=>Math.hypot(a[0]-x,a[1]-y)-Math.hypot(b[0]-x,b[1]-y))[0];
   const spawn=aisle&&Math.hypot(aisle[0]-x,aisle[1]-y)<55?aisle:[x,y];
+  const streetTarget=occupied.filter(a=>Math.hypot(a.x-spawn[0],a.y-spawn[1])>5&&Math.hypot(a.x-spawn[0],a.y-spawn[1])<34).sort((a,b)=>Math.hypot(a.x-spawn[0],a.y-spawn[1])-Math.hypot(b.x-spawn[0],b.y-spawn[1]))[0];
   const key=label.name+':'+lot+':'+name;if(keys.has(key))continue;keys.add(key);
-  candidates.push({name:label.name,file:name,tile:s+':'+cx+':'+cy,x,y,spawn,aisle,stalls:stalls.length,occupied:occupied.length,sourceCounts:Object.fromEntries([...new Set(stalls.map(s=>s.source))].map(k=>[k,stalls.filter(a=>a.source===k).length])),lineCount:plan.lines.length});
+  candidates.push({name:label.name,file:name,tile:s+':'+cx+':'+cy,x,y,spawn,aisle,streetTarget:streetTarget?[streetTarget.x,streetTarget.y]:[x+12,y+7],stalls:stalls.length,occupied:occupied.length,sourceCounts:Object.fromEntries([...new Set(stalls.map(s=>s.source))].map(k=>[k,stalls.filter(a=>a.source===k).length])),lineCount:plan.lines.length});
  }
 }
 candidates.sort((a,b)=>b.occupied-a.occupied||b.stalls-a.stalls||a.name.localeCompare(b.name));

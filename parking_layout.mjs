@@ -55,6 +55,8 @@ export function parkingPlan(features,streets,bounds,{infer=false}={}){
   const paved=local(['parking']);
   if(!paved.length)return {lines:[],stalls:[]};
   const forbidden=local(['road','sidewalk','plaza','grass']);
+  // Some source lawn/island polygons are drawn as feature turf rather than street rings.
+  const sourceGrass=index(features.filter(f=>f.tags?.landuse==='grass'||f.tags?.landuse==='meadow'||['grass','grassland'].includes(f.tags?.natural)||f.tags?.leisure==='pitch'&&f.tags?.surface==='grass').flatMap(polygons));
   const lotFeatures=features.filter(f=>openParking(f.tags||{}));
   const lots=lotFeatures.flatMap(f=>index(polygons(f)).map(poly=>({...poly,id:String(f.id||JSON.stringify(poly.bounds)),tags:f.tags||{}})));
   if(!lots.length)return {lines:[],stalls:[]};
@@ -64,11 +66,11 @@ export function parkingPlan(features,streets,bounds,{infer=false}={}){
   const points=mapped.filter(f=>!polygons(f).length).map(f=>f.points?.[0]).filter(Boolean);
   const lines=[],stalls=[],seen=new Set(),accepted=[];
   const lotAt=p=>lots.find(l=>within(p,l));
-  const localClear=p=>has(p,paved)&&!has(p,forbidden)&&!buildings.some(b=>near(p,b,CLEARANCE));
+  const localClear=p=>has(p,paved)&&!has(p,forbidden)&&!sourceGrass.some(b=>near(p,b,.18))&&!buildings.some(b=>near(p,b,CLEARANCE));
   function visibleClear(p){
     // Points outside this clipped chunk are checked against the real complete lot
     // but not against unavailable clipped street polygons in the next chunk.
-    return has(p,lots)&&(!inBox(p,bounds)||localClear(p));
+    return has(p,lots)&&!sourceGrass.some(b=>near(p,b,.18))&&(!inBox(p,bounds)||localClear(p));
   }
   function add(a,b,source){
     const clipped=clipSegment(a,b,bounds);if(!clipped)return;

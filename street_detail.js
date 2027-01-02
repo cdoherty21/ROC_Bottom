@@ -10,6 +10,7 @@ import {initialFuel} from '/vehicle_fuel.mjs';
 // Everything is generated (original art, no photos); positions are estimates and the businesses are parody.
 import * as THREE from '/vendor/three.module.min.js';
 import {coatScene} from '/surface.js';
+import {distantCar} from '/car3d.js';
 import {NIGHT, WET} from '/weather.js';
 import {FX_SKY, fxUniforms} from '/facade_fx.js';
 import {vehicleModel, bodyDims} from '/vehicles.js';
@@ -357,7 +358,7 @@ export function tickStreet() {
 const PARK_PROTO = new Map();
 function parkProto(kind, variant, far) {
   const key = bodyFor(kind, variant) + ':' + far; if (PARK_PROTO.has(key)) return PARK_PROTO.get(key);
-  const car = vehicleModel(kind, 0xfefefe, variant, {parked: true, far}), byMat = new Map(); car.updateMatrixWorld(true);
+  const car = far==='ultra'?distantCar(bodyFor(kind,variant),0xfefefe,true):vehicleModel(kind, 0xfefefe, variant, {parked: true, far}), byMat = new Map(); car.updateMatrixWorld(true);
   car.traverse(o => { if (!o.isMesh) return;
     const g = o.geometry.clone().applyMatrix4(o.matrixWorld); for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal' && !(k === 'color' && o.material.vertexColors) && !(k === 'uv' && o.material.map)) g.deleteAttribute(k);
     const gi = g.index ? g.toNonIndexed() : g; (byMat.get(o.material) || byMat.set(o.material, []).get(o.material)).push(gi); });
@@ -460,7 +461,7 @@ function makeParkedBatch(items,groundAt){
 const LOT_GROUPS=new Set(),LOT_BATCHES=new Map(),lotRoot=new THREE.Group();
 lotRoot.name='global-parking-lot-batches';
 const lotFrustum=new THREE.Frustum(),lotView=new THREE.Matrix4(),lotSphere=new THREE.Sphere();
-const lotNear=new Set();
+const lotNear=new Set(),lotMid=new Set();
 function lotMatrix(it){
   it.pos=new THREE.Vector3(it.x,it.support.z,-it.y);
   it.matrix=new THREE.Matrix4().compose(it.pos,it.support.rotation,new THREE.Vector3(1,1,1));
@@ -478,7 +479,7 @@ function tickLotBatches(eye,camera){
     if(!g.parent?.parent){if(g.userData.placed)LOT_GROUPS.delete(g);continue;}
     g.userData.placed=true;scene=g.parent.parent;low=g.userData.low;active.push(...g.userData.lotItems);
   }
-  if(!scene){lotRoot.removeFromParent();for(const b of LOT_BATCHES.values())for(const m of b.meshes){m.removeFromParent();m.dispose();}LOT_BATCHES.clear();lotNear.clear();return;}
+  if(!scene){lotRoot.removeFromParent();for(const b of LOT_BATCHES.values())for(const m of b.meshes){m.removeFromParent();m.dispose();}LOT_BATCHES.clear();lotNear.clear();lotMid.clear();return;}
   if(lotRoot.parent!==scene)scene.add(lotRoot);
   if(camera){camera.updateMatrixWorld();lotView.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);lotFrustum.setFromProjectionMatrix(lotView);}
   const visible=new Map(),live=new Set();
@@ -486,14 +487,18 @@ function tickLotBatches(eye,camera){
     live.add(it.id);
     const d2=it.pos.distanceToSquared(eye),near=d2<(lotNear.has(it.id)?PARK_EXIT**2:PARK_NEAR**2);
     if(near)lotNear.add(it.id);else lotNear.delete(it.id);
+    // Existing road-traffic shell only beyond normal traffic detail distance.
+    const midLimit=(low?48:68)+(lotMid.has(it.id)?6:0),mid=!near&&d2<midLimit*midLimit;
+    if(mid)lotMid.add(it.id);else lotMid.delete(it.id);
     // Keep near instances and a conservative shadow halo even outside the
     // image. Frustum rejection is only beyond the detailed-model range.
     if(camera&&d2>48**2){lotSphere.center.copy(it.pos);lotSphere.radius=12;
       if(!lotFrustum.intersectsSphere(lotSphere))continue;}
-    const key=bodyFor(it.kind,it.variant)+':'+(!near);
+    const key=bodyFor(it.kind,it.variant)+':'+(near?'near':mid?'mid':'ultra');
     (visible.get(key)||visible.set(key,[]).get(key)).push(it);
   }
   for(const id of lotNear)if(!live.has(id))lotNear.delete(id);
+  for(const id of lotMid)if(!live.has(id))lotMid.delete(id);
   for(const [key,b] of LOT_BATCHES)if(!visible.has(key)){for(const m of b.meshes){m.count=0;m.visible=false;}b.signature='';}
   for(const [key,list] of visible){
     list.sort((a,b)=>a.id.localeCompare(b.id));
@@ -501,10 +506,10 @@ function tickLotBatches(eye,camera){
     let b=LOT_BATCHES.get(key);
     if(!b||b.capacity<list.length){
       if(b)for(const m of b.meshes){m.removeFromParent();m.dispose();}
-      const capacity=2**Math.ceil(Math.log2(Math.max(8,list.length))),far=key.endsWith(':true');
+      const capacity=2**Math.ceil(Math.log2(Math.max(8,list.length))),ultra=key.endsWith(':ultra'),far=ultra?'ultra':key.endsWith(':mid');
       const meshes=parkProto(list[0].kind,list[0].variant,far).map(part=>{
         const m=new THREE.InstancedMesh(part.geometry,part.material,capacity);
-        m.userData.paint=part.paint;m.castShadow=!part.material.transparent;m.receiveShadow=true;
+        m.userData.paint=part.paint;m.castShadow=!ultra&&!part.material.transparent;m.receiveShadow=true;
         m.frustumCulled=false;lotRoot.add(m);return m;
       });
       b={capacity,meshes,signature:''};LOT_BATCHES.set(key,b);
@@ -514,14 +519,14 @@ function tickLotBatches(eye,camera){
     for(const m of b.meshes){list.forEach((it,i)=>{m.setMatrixAt(i,it.matrix);if(m.userData.paint)m.setColorAt(i,it.paint);});
       m.count=list.length;m.visible=true;m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;}
   }
-  lotRoot.userData.parkedStats={active:active.length,visible:[...visible.values()].reduce((n,a)=>n+a.length,0),groups:[...visible.keys()].length,drawMeshes:[...LOT_BATCHES.values()].reduce((n,b)=>n+b.meshes.filter(m=>m.visible).length,0)};
+  lotRoot.userData.parkedStats={active:active.length,visible:[...visible.values()].reduce((n,a)=>n+a.length,0),groups:[...visible.keys()].length,drawMeshes:[...LOT_BATCHES.values()].reduce((n,b)=>n+b.meshes.filter(m=>m.visible).length,0),near:[...visible].filter(([k])=>k.endsWith(':near')).reduce((n,[,v])=>n+v.length,0),mid:[...visible].filter(([k])=>k.endsWith(':mid')).reduce((n,[,v])=>n+v.length,0),ultra:[...visible].filter(([k])=>k.endsWith(':ultra')).reduce((n,[,v])=>n+v.length,0)};
 }
 
 // Lot occupancy is a deterministic snapshot when a region streams in. We never
 // delete or teleport a car to follow the clock while a player can see it.
 // Reuse the same actual vehicle body geometry and near/far batching as curb cars.
 export function lotParkedCars(stalls,{hour=12,low=false,supportAt,clear=[],allow=()=>true}={}){
-  const items=[],cap=low?14:32,choices=[['sedan',1],['suv',2],['hatch',3],['sedan',9]];
+  const items=[],cap=low?42:80,choices=[['sedan',1],['suv',2],['hatch',3],['sedan',9]];
   for(const s of parkingOccupancy(stalls,hour,cap*2)){
     if(items.length>=cap||clear.some(([x,y,r])=>Math.hypot(x-s.x,y-s.y)<r+2.6))continue;
     const rnd=rng(hash(s.id)),offset=Math.floor(rnd()*choices.length),heading=s.heading+(rnd()<.6?Math.PI:0);
