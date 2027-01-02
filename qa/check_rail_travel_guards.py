@@ -28,7 +28,7 @@ def guard(p,name):
  assert not p.evaluate('roc3d.gps().fastTravel()')
  assert p.locator('#gps-travel').is_disabled();shot(p,name+'-map-blocked')
  assert not p.evaluate('!!roc3d.travel()')
- p.keyboard.press('m');wait(p,'!roc3d.gps().opened')
+ p.keyboard.press('m');wait(p,'!roc3d.gps().opened&&!document.getElementById("rail-ride").hidden')
  after=p.evaluate(sample)
  assert after['onTrain'] and after['train']['id']==before['train']['id'] and after['driver']==before['driver'] and after['health']==before['health'] and after['cash']==before['cash'],(before,after)
  return {'before':before,'after':after,'reason':'Stop and leave the train first.'}
