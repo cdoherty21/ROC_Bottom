@@ -1,3 +1,4 @@
+import {cutDepotDoor} from './rsf_physical_core.mjs';
 import {cutRiversidePane} from './public_interior.mjs';
 // Photographic buildings: modelled facades with baked sky light (tools/photoreal/gamepack.py), streamed by location.
 //
@@ -246,6 +247,7 @@ function openMercantile(p) {
 function meshes(e, part, d) {
   if(e.key==='sibley')openMercantile(d.position);
   if(e.key==='rrcc'&&part==='far')e.publicDoor=cutRiversidePane(d.position)===1;
+  if(e.key==='rsf'){const ok=cutDepotDoor(d.position,part);if(part==='far')e.publicDoor=ok;else e.publicDoorNear=ok;}
   const g = new THREE.Group(); g.name = part; let at = 0; d.bytes = 0;
   for (const [name, n] of e.meta[part].groups) {
     const geo = new THREE.BufferGeometry(), a = at*4, b = (at+n)*4, cut = (v, k) => { const c = v.slice(a*k, b*k); d.bytes += c.byteLength; return c; }; at += n;

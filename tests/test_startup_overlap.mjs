@@ -17,7 +17,7 @@ for(const fixture of [
   const c=vm.createContext({
     SHELL:null,window:{ROC:{web:true},RegionMap:class{contains(){return fixture.allowed;}describe(){return 'Rochester';}}},
     $:id=>nodes[id]||=( {} ),me:{ready:false},respawn(){},sewers:{enter(){return false}},toast(){},OW:null,RADIO:null,CLOCK:null,
-    storyPreview:false,storyInterior:{active:false,clearPending(){},restore(){}},keys:new Set(),controlsLocked:()=>false,gps:{opened:false},chunks:new Map(),
+    storyPreview:false,rsfHall:{ready:()=>false},storyInterior:{active:false,clearPending(){},restore(){}},keys:new Set(),controlsLocked:()=>false,gps:{opened:false},chunks:new Map(),
     nearestRoad:()=>'',regionMap:null,applySettings(){events.push('settings')},
     fetch:u=>{if(u==='/api/snapshot')return snapshot.promise;if(u==='/api/world-regions')return region.promise;if(u==='/gameplay.json')return Promise.resolve({ok:true,json:async()=>({})});return Promise.resolve({ok:true,json:async()=>({})});},
     createShell:api=>{events.push('menu');c.shellApi=api;return {settings:{time:'day'},playing:true};},
@@ -32,7 +32,7 @@ for(const fixture of [
     PARK_CLEAR:[],listReconstructions:async()=>{events.push('asset-barrier')},loadReconstructions:async()=>{},
     rail:{warnings:[]},
     camera:{},physics:{},RapierDriveAdapter:class{},preparePhysics(){},cam:{},input:{},colliderHit(){},characterSolid(){},vehicleHullHit(){},walkGroundAt(){},vehicleGroundAt(){},groundAt(){},loaded(){},Water:{},hero:{},rig:{},reviewStorage:null,inspector:{},failure:{},heroAnim:{},impactBody:null,physicalKnock(){},respawnAt(){},storyTransit(){},NIGHT:{value:0},density(){},
-    writeSave(){return true;},actorWardrobeSettled:false,createOpenWorld:api=>{assert.equal(api.rail,c.rail,'traffic receives rail crossing warnings');assert.equal(api.storyInterior,c.storyInterior,'interior runtime supplied without startup blocking');assert.equal(api.knock,c.physicalKnock,'actual impact handler supplied at startup');assert.equal(api.storyTransit,c.storyTransit,'story transit callback supplied without blocking startup');events.push('world');return {story:{enable:v=>events.push(['mode',v])}};},
+    writeSave(){return true;},actorWardrobeSettled:false,createOpenWorld:api=>{assert.equal(api.rail,c.rail,'traffic receives rail crossing warnings');assert.equal(api.storyInterior,c.storyInterior,'interior runtime supplied without startup blocking');assert.equal(api.physicalInterior,c.rsfHall,'physical depot adapter supplied without blocking startup');assert.equal(api.knock,c.physicalKnock,'actual impact handler supplied at startup');assert.equal(api.storyTransit,c.storyTransit,'story transit callback supplied without blocking startup');events.push('world');return {story:{enable:v=>events.push(['mode',v])}};},
     WEATHER:null,Weather:class{},sun:{},SUN_DIR:{},probe:{},air:{},sky:{},HAZE:{},FX:{},CROWN:{},ROAD:{},WALK:{},GRASS:{},PARK:{},GROUND_PLAIN:{},PLAZA:{},ROOF_PLAIN:{},LOBBY_FLOOR:{},CURB:{},CENTER_LINE:{},EDGE_LINE:{},BIKE_LANE:{},
     coat(){},setupPost(){},LIFE:null,Life:class{},Radio:class{},GameClock:class{},START_HOUR:{day:12},resize(){},
     requestAnimationFrame:()=>events.push('play-loop'),loop(){},setTimeout(){},console:{warn(){},error(){}}
