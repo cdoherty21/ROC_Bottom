@@ -1326,6 +1326,11 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
   function missionLanding(offer){
     if(!driving||!car.placed||boarding||occupant||!offer)return null;
     if(storyLayer.story.mission?.id!==offer.mission||storyLayer.story.state.step!==offer.step||storyLayer.story.stage?.transit!==true||storyLayer.story.state.failed||police.wanted.stars)return null;
+    return findVehicleLanding(offer,12,[]);
+  }
+  function canMapVehicleTravel(){return !!(driving&&car.placed&&!boarding&&!entering&&!occupant&&Math.abs(car.pitch||0)<.6&&Math.abs(car.roll||0)<.7&&Math.abs(car.vz||0)<2);}
+  function mapVehicleLanding(x,y,avoid=[]){return canMapVehicleTravel()?findVehicleLanding({x,y,heading:car.heading},70,avoid):null;}
+  function findVehicleLanding(offer,radius,avoid){
     refreshRoads();let best=null;
     const dims=carDims;
     for(const e of graph.edges){
@@ -1333,13 +1338,13 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       if(!['residential','primary','secondary','tertiary','unclassified','living_street','service'].includes(e.highway)||e.half<dims.width/2+.5||[tags.access,tags.motor_vehicle,tags.vehicle].some(v=>['private','no','permit','restricted','military','customers','destination'].includes(v))||['driveway','parking_aisle'].includes(tags.service)||tags.bridge&&tags.bridge!=='no'||tags.tunnel&&tags.tunnel!=='no'||Number(tags.layer)||tags.indoor==='yes')continue;
       for(let i=1;i<e.pts.length;i++){
         const [x,y]=e.pts[i-1],[u,v]=e.pts[i],len=Math.hypot(u-x,v-y),margin=dims.len/2+.35;
-        if(len<margin*2||Math.min(Math.hypot(x-offer.x,y-offer.y),Math.hypot(u-offer.x,v-offer.y))>len+15)continue;
+        if(len<margin*2||Math.min(Math.hypot(x-offer.x,y-offer.y),Math.hypot(u-offer.x,v-offer.y))>len+radius+3)continue;
         const dx=(u-x)/len,dy=(v-y)/len,along=Math.max(margin,Math.min(len-margin,(offer.x-x)*dx+(offer.y-y)*dy)),heading=Math.atan2(dy,dx);
         const offset=e.oneway?0:Math.min(LANE,e.half-dims.width/2-.25);
-        for(const shift of [0,-3,3,-6,6,-9,9]){
+        for(const shift of (radius>12?[0,-3,3,-6,6,-9,9,-15,15,-24,24,-33,33,-45,45,-60,60]:[0,-3,3,-6,6,-9,9])){
           const k=along+shift;if(k<margin||k>len-margin)continue;
           const a=x+dx*k+dy*offset,b=y+dy*k-dx*offset,d=Math.hypot(a-offer.x,b-offer.y);
-          if(d>12||!loaded(a,b)||api.contains?.(a,b)===false||Water.waterAt(a,b))continue;
+          if(d>radius||!loaded(a,b)||api.contains?.(a,b)===false||Water.waterAt(a,b)||avoid.some(q=>Math.hypot(a-q.x,b-q.y)<q.r))continue;
           const score=d+Math.abs(Math.atan2(Math.sin(heading-offer.heading),Math.cos(heading-offer.heading)))*.3;
           if(best&&score>=best.score)continue;
           const z=vehicleGroundAt(a,b);if(!Number.isFinite(z))continue;
@@ -1356,12 +1361,31 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
   }
   function commitMissionLanding(p,offer){
     if(!p||!driving||boarding||occupant||storyLayer.story.mission?.id!==offer.mission||storyLayer.story.state.step!==offer.step||storyLayer.story.state.failed)return false;
+    return commitMapLanding(p);
+  }
+  function commitMapLanding(p){
+    if(!p||!driving||boarding||occupant)return false;
     // Same vehicle object/body, seats, fuel, title, cargo and story token.
     tireFX.breakTrail();Object.assign(car,p,{speed:0,vx:0,vy:0,vz:0,r:0,steer:0,pitch:0,roll:0,pv:0,rv:0});delete car.score;
     playerDrive.reset(car,p.z);
     Object.assign(me,{x:car.x,y:car.y,z:(car.chassisZ??car.z)+.3,heading:car.heading,vx:0,vy:0,vz:0,speed:0,grounded:true,drawZ:null});
     if(ringo.mode==='riding'){ringo.x=car.x;ringo.y=car.y;}
     cam.yaw=car.heading-Math.PI/2;roadsT=0;return true;
+  }
+  // Do not credit a checkpoint or paid delivery merely because the player
+  // fast-travelled. Generic map trips arrive on a nearby approach, while the
+  // explicitly authored mission transit path remains the only direct skip.
+  function mapTravelAvoid(){
+    const points=[], add=(q,r)=>{if(Array.isArray(q))q={x:q[0],y:q[1]};if(Number.isFinite(q?.x)&&Number.isFinite(q?.y))points.push({x:q.x,y:q.y,r});};
+    if(storyLayer.enabled&&storyLayer.story.stage&&!storyLayer.story.state.failed){const q=storyLayer.story.stage;add(storyLayer.story.target,q.type==='drive'?26:12);}
+    if(sideLayer.core.mission&&sideLayer.core.step?.type==='walk')add(sideLayer.core.step.at,12);
+    if(job)add(job.offer.to,12);
+    return points;
+  }
+  function resumeMapObjective(){
+    if(storyLayer.enabled&&storyLayer.story.stage&&!storyLayer.story.state.failed)storyLayer.route();
+    else if(sideLayer.core.mission&&sideLayer.core.step?.at)gps?.navigate?.(sideLayer.core.step.at,sideLayer.core.mission.title);
+    else if(job)gps?.navigate?.([job.offer.to.x,job.offer.to.y],job.offer.to.address);
   }
   function missionTravelOffer(){
     if(api.review||api.demoCar||api.failureActive?.()||api.busy?.()||api.playing?.()===false||!driving||boarding||entering||occupant||!car.placed||!(car.fuelLitres>0)||!car.engine||police.wanted.stars||storyLayer.phoneOpen||gps?.opened||shopOpen||!menu.hidden||wheelOpen||sideLayer.core.state.active||job||me.action||me.swimming||Math.abs(car.pitch||0)>.25||Math.abs(car.roll||0)>.3)return null;
@@ -1678,7 +1702,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     footprint(x,y,z,heading){if(!driving&&!boarding&&!api.storyInterior?.active)footprintFX.emit(x,y,z,heading);},
     get occupiedOnFoot(){return !!(boarding?.occupied||boarding?.reactionLeft>0);}, get occupiedEntry(){return {seated:!!occupant,active:!!boarding?.occupied,progress:boarding?.occupied?boarding.preT/OCCUPIED_ACTION_SECONDS:0};}, get driving() { return driving; }, get carLinearSpeed(){return chassisSpeed(car);}, get carCenterZ(){return (car.chassisZ??car.z??me.z)+(carDims.tune?.h??CLASSES[car.kind]?.h??.55);}, get carAction(){return boarding?.pose||storyLayer.workPose()||sideLayer.workPose()||null;}, get boardingView(){return boarding?{kind:boarding.kind,side:boarding.stand.side,x:car.x,y:car.y,z:car.z,heading:car.heading,progress:boarding.t/CAR_ACTION_SECONDS,occupantScene:boarding.landing||null}:null;}, get equipProgress(){return equipMotion>0?1-equipMotion/.52:null;}, cancelInteraction, get seat() { const e = carBody?.userData.eye; return e && [e[0], e[1] - .3, e[2]]; }, get aiming() { return !driving && !boarding && arsenal.current !== 'unarmed'; }, get timeScale() { return wheelOpen && slowmo ? .25 : 1; },
     weaponPose, viewWeapon, get sights(){return sights;}, get wheelOpen(){return wheelOpen;}, pistol, get pistolStance() { return pistol.stance; },
-    missionLanding,commitMissionLanding,requestMissionTravel,ringo, missions, emergency, story:storyLayer, npcVoices:voicedPeds, personalProgression, sideMissions:sideLayer, explorer, car, traffic, cyclists, arsenal, nav, targets, command, enterCar, exitCar, releaseAt, vehicleCollisionShapes, interact, fire, items, openWheel, closeWheel, police, junctions3d, graph: () => graph, punch, inReach, strike,
+    missionLanding,commitMissionLanding,requestMissionTravel,canMapVehicleTravel,mapVehicleLanding,commitMapLanding,mapTravelAvoid,resumeMapObjective,ringo, missions, emergency, story:storyLayer, npcVoices:voicedPeds, personalProgression, sideMissions:sideLayer, explorer, car, traffic, cyclists, arsenal, nav, targets, command, enterCar, exitCar, releaseAt, vehicleCollisionShapes, interact, fire, items, openWheel, closeWheel, police, junctions3d, graph: () => graph, punch, inReach, strike,
     hurt: (amount, why) => police.hurt(amount, why),
     save: clock => {ringo.persist();return makeSave({me:boarding?{...me,...boarding.safe}:me, car:car.placed?garageCurrent():pendingCar?{...pendingCar,placed:true}:garageCurrent(), driving:driving||(!car.placed&&pendingCar?.resumeDriving===true), clock, health:police.health, garage});},
     // Restore a save (play3d calls this once the world around the saved spot has loaded).
