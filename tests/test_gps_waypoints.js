@@ -18,7 +18,7 @@ test('zoom keeps the selected street, dragging pans, clearing cancels pending gu
   global.localStorage={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)};
   global.document={
     body:{append(){}},
-    createElement:()=>({querySelector(){},querySelectorAll(){return legend;},addEventListener(){}}),
+    createElement:()=>({querySelector(){},querySelectorAll(){return legend;},setAttribute(){},addEventListener(){}}),
     getElementById:id=>{if(id==='gps-canvas')return canvas;if(!buttons.has(id))buttons.set(id,{style:{},classList:{toggle(){}},setAttribute(k,v){this[k]=v;}});return buttons.get(id);}
   };
   const gps=new window.GPS(()=>({x:0,y:0}),()=>null);
@@ -286,4 +286,30 @@ test('favorite map markers snap to their existing public approach and can be cli
  gps.togglePin([103,104]);gps.togglePin([270,270]);gps.selectDestination(gps.destinations[1],true);
  assert.deepEqual(calls,[[[100,100],'The Crescent Compound'],[[270,270],undefined],[[400,400],'The House Always Wins']]);
  assert.deepEqual(gps.center,[400,400]);
+});
+
+test('atlas categories declutter at overview, keep an active objective and never hide player waypoint',()=>{
+ const g=Object.create(window.GPS.prototype);
+ Object.assign(g,{destinations:[
+  {id:'liberty',name:'Liberty Pole',point:[100,100]},
+  {id:'highfalls',name:'High Falls',point:[105,101]},
+  {id:'crescent',name:'The Crescent Compound',point:[250,250]},
+  {id:'amtrak',name:'Amtrak',point:[310,310]}
+ ],transitStops:[{id:'heritage:1',name:'Heritage',point:[390,390],kind:'subway'}],subwayStopsVisible:false,markerFilter:'all',map:{contains:()=>true},contextProvider:()=>({title:'Active delivery',point:[180,180]})});
+ const project=p=>p, low=g.mapMarkerLayout(project,500,500,.02,{x:40,y:40});
+ assert.equal(low.some(m=>m.items.length===2),true);
+ assert.equal(low.some(m=>m.items.some(q=>q.kind==='mission')),true);
+ assert.equal(low.some(m=>m.items.some(q=>q.kind==='subway')),false);
+ g.markerFilter='transit';g.subwayStopsVisible=true;
+ assert.deepEqual(g.mapMarkerLayout(project,500,500,.2,null).flatMap(m=>m.items.map(q=>q.kind)),['transit','subway']);
+ g.markerFilter='all';g.pin=[250,250];const zoomed=g.mapMarkerLayout(project,500,500,.2,null);
+ assert(!zoomed.some(m=>m.items.some(q=>q.id==='crescent')),'selected waypoint is drawn separately, no overlapping icon');
+ assert(zoomed.every(m=>m.items.length===1),'expanded zoom gives individually clickable markers');
+});
+test('grouped atlas markers zoom without setting a waypoint; a single marker routes normally',()=>{
+ const g=Object.create(window.GPS.prototype),events=[];
+ Object.assign(g,{markerHit:[{x:10,y:10,point:[100,100],hit:15,items:[{name:'A',point:[98,100]},{name:'B',point:[102,100]}]}],scale:1,pin:null,navigate:(p,n)=>events.push([p,n]),zoom:n=>events.push(n),cursor(){}});
+ g.togglePin([100,100]);assert.deepEqual(events,[2.1]);assert.deepEqual(g.center,[100,100]);assert.equal(g.pin,null);
+ g.markerHit=[{point:[100,100],hit:12,items:[{name:'A',point:[100,100]}]}];
+ g.togglePin([100,100]);assert.deepEqual(events,[2.1,[[100,100],'A']]);
 });
