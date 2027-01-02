@@ -3061,7 +3061,7 @@ function physicalKnock(fx,fy,strength,impulse=null){
   const direction=Math.hypot(impulse.x,impulse.z);if(direction>.001){me.vx=impulse.x/direction*strength;me.vy=-impulse.z/direction*strength;}
   me.action.physicalImpact=true;me.crouchOn=false;me.aimZoom=false;keys.clear();tapped.clear();
   hero.root.position.set(me.x,me.z,-me.y);hero.root.rotation.set(0,me.heading-Math.PI/2,0);hero.root.updateMatrixWorld(true);
-  const body=createFailureBody(THREE,hero,'flatlined',(x,y,z)=>walkGroundAt(x,y,z),me.heading,{x:0,y:0,z:0},{impact:impulse,solid:colliderHit});
+  const body=createFailureBody(THREE,hero,'flatlined',(x,y,z)=>walkGroundAt(x,y,z),me.heading,{x:0,y:0,z:0},{impact:impulse,solid:impulse.exit?(x,y,z,r)=>colliderHit(x,y,z,r)||!!OW?.vehicleCollisionShapes?.(x,y,z).some(b=>pointHitsPrism(x,y,z,b,r)):colliderHit});
   impactBody={body,pose:null,impulse,cameraMode:rig.mode};if(rig.first)rig.mode='mid';rig.pivot=null;hero.root.visible=true;
   return true;
 }
@@ -3195,7 +3195,7 @@ function subwayAnchor(s){
 const subway=createSubway(THREE,renderer,canvas,gps,{
  worldScene:scene,
  position:()=>me,
- canEnter:()=>me.ready&&!me.onTrain&&SHELL?.playing&&!gps.opened&&!canvas.dataset.interior&&!REVIEW&&!controlsLocked()&&!SHELL?.paused&&!OW?.driving&&!OW?.carAction&&!OW?.story?.phoneOpen&&!OW?.wheelOpen&&!OW?.story?.story?.state?.active&&!OW?.police?.wanted?.stars&&!me.action,
+ canEnter:()=>me.ready&&!me.onTrain&&!OW?.coasting&&SHELL?.playing&&!gps.opened&&!canvas.dataset.interior&&!REVIEW&&!controlsLocked()&&!SHELL?.paused&&!OW?.driving&&!OW?.carAction&&!OW?.story?.phoneOpen&&!OW?.wheelOpen&&!OW?.story?.story?.state?.active&&!OW?.police?.wanted?.stars&&!me.action,
  before:()=>{writeSave();keys.clear();tapped.clear();document.exitPointerLock?.();},
  reset:()=>{keys.clear();tapped.clear();cam.aimHeld=false;},
  anchor:subwayAnchor,
@@ -3418,9 +3418,12 @@ function update(dt) {
   // Before the open-world drive/boarding early return: right stick and R3
   // must work both on foot and seated. Modals own their controls.
   if(!OW?.wheelOpen&&!OW?.shopOpen&&(!OW?.carAction||OW?.boardingView))rig.padLook(dt,input,{driving:!!OW?.driving,heading:OW?.driving?OW.car.heading:me.heading,now:performance.now()});
+  // The unoccupied chassis consumes this fixed step before walking.
+  const coastStepped=!OW?.driving&&!!OW?.advanceCoasting?.(dt);
   if(!OW?.driving){
-    physics.disposeCar();preparePhysics(me,false);physics.syncCharacter(me,true);
-    if(physics.dirty)physics.step();
+    if(!OW?.coasting){physics.disposeCar();preparePhysics(me,false);}
+    physics.syncCharacter(me,true);
+    if(physics.dirty&&!coastStepped)physics.step();
   }
   if (OW?.preUpdate(dt)) {
     tapped.clear();
@@ -3484,7 +3487,7 @@ function update(dt) {
     me.aimZoom = aiming;
   }
   if(me.swimming){if(!previousSwim){soundCue('water-entry',{gain:.8});swimDistance=0;swimXY=null;}if(swimXY)swimDistance+=Math.min(.2,Math.hypot(me.x-swimXY[0],me.y-swimXY[1]));if(swimDistance>.75){swimDistance%=.75;soundCue('swim',{gain:.6,cooldown:.3});}swimXY=[me.x,me.y];}else{swimXY=null;if(previousSwim)soundCue('swim',{gain:.4});}previousSwim=me.swimming;
-  physics.syncCharacter(me,true);physics.stepWalking(dt);
+  physics.syncCharacter(me,true);if(!coastStepped&&!OW?.coasting)physics.stepWalking(dt);
   const syncSteps=heroAnim?.rig?.stockGait&&me.grounded&&!me.swimming&&!me.action&&!me.crouchOn&&!OW?.aiming&&!heroAnim.shot&&hero.root.visible;
   const stepGain=me.gait==='sprint'?1:me.gait==='crouch'?.25:me.gait==='walk'?.5:.75;
   for (const e of events) {
@@ -3564,7 +3567,7 @@ function placeCamera() {
     solid: (x, y, z) => colliderHit(x, y, z), ground: (x, y) => OW?.driving?vehicleGroundAt(x,y,(OW.car.z??me.z)+.6):(interiorFloorAt(x,y,me.z)??groundAt(x, y))});
   camera.position.copy(v.position); camera.lookAt(v.lookAt); SIGHT.value.copy(rig.pivot);
   if (Math.abs(camera.fov - v.fov) > .01) { camera.fov = v.fov; camera.updateProjectionMatrix(); }
-  hero.root.visible = !OW?.driving && (!v.hideBody||!!impactBody);
+  hero.root.visible = (!OW?.driving||!!OW?.bailing) && (!v.hideBody||!!impactBody);
   if (OW?.sights > .01 && !OW.driving&&!impactBody) {
     const eye = new THREE.Vector3(me.x, (me.drawZ ?? me.z) + (me.gait === "crouch" ? 1.1 : 1.62), -me.y);
     camera.position.lerp(eye, OW.sights); hero.root.visible = false;
@@ -3662,30 +3665,39 @@ document.body.append(travelEl);
 // Fast travel uses the same fade/stream path as emergency travel, but never
 // falls back to an unvalidated coordinate when the target fails to load.
 function mapTravelUnavailable(){
-  if(me.onTrain)return 'Stop and leave the train first.';
-  if(storyInterior.active)return 'Return outside before fast travel.';
+  if(me.onTrain||typeof rail!=='undefined'&&rail.ride?.train)return 'Stop and leave the train first.';
+  if(OW?.coasting)return 'Wait for the abandoned car to come to rest.';
   if(FLIGHT?.active)return 'Land and leave the aircraft first.';
   if(subway.active)return 'Exit the subway before fast travel.';
-  if(!me.ready||!stream||controlsLocked()||REVIEW||SHELL?.paused)return 'Wait until free roam resumes.';
-  if(OW?.story?.enabled&&OW.story.story.state.active)return 'Finish or leave the active story mission first.';
-  if(OW?.sideMissions?.core.state.active||OW?.jobs?.active)return 'Finish or leave your active side activity first.';
-  if(OW?.driving||OW?.carAction)return 'Park and exit your vehicle before fast travel.';
-  if(me.action||impactBody)return 'Finish your current action first.';
+  if(OW?.story?.cinematic?.active||storyInterior.stats()?.waking)return 'Wait for the current scene to finish.';
+  if(canvas.dataset.interior&&!storyInterior.active)return 'Leave the current underground or building interior first.';
+  if(!me.ready||!stream||controlsLocked()||REVIEW||SHELL?.paused||!SHELL?.playing)return 'Wait until normal gameplay resumes.';
+  if(OW?.police?.wanted?.stars)return 'Lose your wanted level before fast travelling.';
+  if(OW?.story?.phoneOpen||OW?.shopOpen||OW?.wheelOpen)return 'Close the current interaction first.';
+  if(OW?.carAction||me.action||impactBody||OW?.story?.working||OW?.sideMissions?.working)return 'Finish your current action first.';
+  if(OW?.driving&&!OW?.canMapVehicleTravel?.())return 'Wait for the vehicle to settle on its wheels.';
   return '';
 }
 function fastTravelWaypoint(point,name,{fromMap=false}={}) {
+  if(me.onTrain||typeof rail!=='undefined'&&rail.ride?.train){toast('Stop and leave the train first.');return false;}
+  if(OW?.coasting){toast('Wait for the abandoned car to come to rest.');return false;}
   if(fromMap){const reason=mapTravelUnavailable();if(reason){toast(reason);return false;}}
-  if(storyInterior.active){toast('Return outside before fast travel.');return false;}
+  if(storyInterior.active&&!fromMap){toast('Return outside before fast travel.');return false;}
   if(!me.ready||!stream||controlsLocked()||REVIEW||SHELL?.paused||!Array.isArray(point)||point.length!==2||!point.every(Number.isFinite))return false;
   const [x,y]=point;
   if(regionMap&&!regionMap.contains(x,y))return false;
   if(!world?.chunks?.some(c=>c.id===stream.id(x,y)))return false;
-  const accepted=respawnAt({x,y,name:name||'Waypoint'},[name||'Waypoint','Fast travel complete'],()=>writeSave(),{strict:true});if(accepted)globalThis.rocUISound?.('travel');return accepted;
+  // Save the untouched origin (including a room save) before a reversible trip.
+  if(fromMap)writeSave();
+  const room=fromMap&&storyInterior.active?storyInterior.save():null;
+  if(room&&!storyInterior.travelExit())return false;
+  const mapTrip=fromMap?{vehicle:!!OW?.driving,avoid:OW?.mapTravelAvoid?.()||[],room}:null;
+  const nearObjective=mapTrip?.avoid.some(q=>Math.hypot(x-q.x,y-q.y)<q.r);const accepted=respawnAt({x,y,name:name||'Waypoint'},[name||'Waypoint',nearObjective?'Arrived nearby · complete the objective normally':'Fast travel complete'],()=>{writeSave();if(fromMap)OW?.resumeMapObjective?.();},{strict:true,mapTrip});if(accepted)globalThis.rocUISound?.('travel');return accepted;
 }
 // Story trips reuse the strict fade/stream pipeline; the single live
 // vehicle stays seated and unchanged until a validated arrival commits.
 function storyTransit(offer){
-  if(!offer||storyInterior.active||FLIGHT?.active||subway.active||!me.ready||!stream||controlsLocked()||REVIEW||SHELL?.paused||!OW?.driving||OW.carAction||OW?.police?.wanted?.stars||!Number.isFinite(offer.x)||!Number.isFinite(offer.y)||regionMap&&!regionMap.contains(offer.x,offer.y)||!world?.chunks?.some(c=>c.id===stream.id(offer.x,offer.y)))return false;
+  if(!offer||me.onTrain||OW?.coasting||storyInterior.active||FLIGHT?.active||subway.active||!me.ready||!stream||controlsLocked()||REVIEW||SHELL?.paused||!OW?.driving||OW.carAction||OW?.police?.wanted?.stars||!Number.isFinite(offer.x)||!Number.isFinite(offer.y)||regionMap&&!regionMap.contains(offer.x,offer.y)||!world?.chunks?.some(c=>c.id===stream.id(offer.x,offer.y)))return false;
   const accepted=respawnAt({x:offer.x,y:offer.y,name:offer.name},[offer.name,'Arrived · continue the mission'],()=>writeSave(),{strict:true,mission:offer});
   if(accepted)globalThis.rocUISound?.('travel');return accepted;
 }
@@ -3694,7 +3706,7 @@ function cancelMissionTravel(){
   Object.assign(T,{x:T.origin.x,y:T.origin.y,t:0,returning:true,name:'Travel cancelled',lines:['Travel cancelled','Returning to your parked vehicle and current objective.'],done:null});
   travelEl.querySelector('#cancel-story-travel')?.remove();return true;
 }
-function safeWaypointSpawn(tx,ty) {
+function safeWaypointSpawn(tx,ty,avoid=[]) {
   let best=null;
   for(const chunk of stream.cache.values())for(const f of chunk.features){
     const t=f.tags||{};
@@ -3702,9 +3714,9 @@ function safeWaypointSpawn(tx,ty) {
     for(let i=1;i<f.points.length;i++){
       const a=f.points[i-1],b=f.points[i],dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy);if(len<.1)continue;
       const nx=-dy/len,ny=dx/len,along=Math.max(0,Math.min(len,((tx-a[0])*dx+(ty-a[1])*dy)/len));
-      for(const offset of [-9,-6,-4,4,6,9]){
-        const x=a[0]+dx/len*along+nx*offset,y=a[1]+dy/len*along+ny*offset,d=Math.hypot(x-tx,y-ty);
-        if(d>70||!loaded(x,y)||Water.waterAt(x,y))continue;
+      for(const shift of (avoid.length?[0,-15,15,-30,30,-45,45,-60,60]:[0]))for(const offset of [-9,-6,-4,4,6,9]){
+        const k=Math.max(0,Math.min(len,along+shift)),x=a[0]+dx/len*k+nx*offset,y=a[1]+dy/len*k+ny*offset,d=Math.hypot(x-tx,y-ty);
+        if(d>70||!loaded(x,y)||Water.waterAt(x,y)||regionMap&&!regionMap.contains(x,y)||avoid.some(q=>Math.hypot(x-q.x,y-q.y)<q.r))continue;
         const surface=groundSurfaceAt(x,y,true),score=d+(surface==='sidewalk'?0:surface==='vehicle'?25:10);
         if(best&&score>=best.score)continue;
         const z=walkGroundAt(x,y);
@@ -3721,9 +3733,9 @@ function respawnAt(site, lines = [], done = null, options = {}) {
   if(storyInterior.active){storyInterior.exit({force:true,saveNow:false,silent:true});storyInterior.clearPending();}
   finishImpact();
   if(regionMap&&!regionMap.contains(site.x,site.y)){if(options.strict)return false;site={x:spawnPoint[0],y:spawnPoint[1],name:'Liberty Pole'};lines=['Liberty Pole','Destination outside the story region; returned to the city.'];}
-  if(!options.mission)OW?.cancelInteraction?.();
+  if(!options.mission&&!options.mapTrip)OW?.cancelInteraction?.();
   const door=!options.strict&&Number.isFinite(site.door?.x)&&Number.isFinite(site.door?.y)?site.door:null; // the jail lets you out at its own door
-  TRAVEL = {x: door?.x??site.x, y: door?.y??site.y, name: site.name, lines, done, t: 0,serial:++travelSerial,strict:!!options.strict,spot:options.spot||null,mission:options.mission||null,door,origin:options.strict?{x:me.x,y:me.y,z:me.z,heading:me.heading}:null};
+  TRAVEL = {x: door?.x??site.x, y: door?.y??site.y, name: site.name, lines, done, t: 0,serial:++travelSerial,strict:!!options.strict,spot:options.spot||null,mission:options.mission||null,mapTrip:options.mapTrip||null,door,origin:options.strict?(options.mapTrip?.vehicle?{x:OW.car.x,y:OW.car.y,z:OW.car.z,heading:OW.car.heading}:{x:me.x,y:me.y,z:me.z,heading:me.heading}):null};
   me.ready = false; me.action = null; me.vz = 0; me.speed = 0; keys.clear();
   travelEl.style.zIndex=options.mission?'2147483000':'20';if(options.mission)document.exitPointerLock?.();
   // Every streamed travel uses the shared seven-second art/tip rotation.
@@ -3745,7 +3757,7 @@ function travelTick(dt) {
   if (!(built && T.t > (T.mission?3:1.5)) && T.t < 25) return; // after 25 s go with whatever has loaded
   let p;
   if(T.strict){
-    p=T.returning?(built?T.origin:null):T.mission?(built?OW?.missionLanding?.(T.mission):null):T.spot?(built?{...T.spot,z:walkGroundAt(T.x,T.y)}:null):safeWaypointSpawn(T.x,T.y);
+    p=T.returning?(built?T.origin:null):T.mission?(built?OW?.missionLanding?.(T.mission):null):T.spot?(built?{...T.spot,z:walkGroundAt(T.x,T.y)}:null):T.mapTrip?.vehicle?(built?OW?.mapVehicleLanding?.(T.x,T.y,T.mapTrip.avoid):null):safeWaypointSpawn(T.x,T.y,T.mapTrip?.avoid);
     if(!p){
       if(T.t<25)return;
       if(!T.returning){Object.assign(T,{x:T.origin.x,y:T.origin.y,t:0,returning:true,name:'Travel cancelled',lines:['Travel cancelled','No safe street landing was available. Returning you to your previous location.'],done:null});return;}
@@ -3760,6 +3772,9 @@ function travelTick(dt) {
   if(T.mission&&!T.returning){
     if(!OW?.commitMissionLanding?.(p,T.mission)){cancelMissionTravel();return;}
     me.ready=true;
+  }else if(T.mapTrip?.vehicle){
+    if(!OW?.commitMapLanding?.(p)){if(!T.returning){Object.assign(T,{x:T.origin.x,y:T.origin.y,t:0,returning:true,name:'Travel cancelled',lines:['Travel cancelled','Vehicle landing not available. Returning to your previous location.'],done:null});return;}OW?.commitMapLanding?.(T.origin);}
+    me.ready=true;
   }else{
   me.x=p.x;me.y=p.y;me.z=T.strict?p.z+(T.returning?0:.12):(p.z??walkGroundAt(p.x,p.y)+.5);me.vz=0;if(T.strict){me.vx=me.vy=0;me.drawZ=null;me.speed=0;me.grounded=true;}me.heading=T.strict||T.door?p.heading:Math.atan2(T.y-p.y,T.x-p.x)+Math.PI;me.ready=true;
   if(typeof OW!=='undefined'&&OW?.driving&&!T.returning&&!T.mission)OW.releaseAt?.({x:me.x,y:me.y,z:me.z,heading:me.heading});
@@ -3768,6 +3783,7 @@ function travelTick(dt) {
   window.rocLoading?.stop?.(travelEl);travelEl.classList.remove('roc-loading-view');
   travelEl.style.transition='opacity .6s';
   if(failure.active)document.getElementById('roc-failure').style.visibility='';
+  if(T.returning&&T.mapTrip){if(T.mapTrip.room)storyInterior.restore(T.mapTrip.room);else writeSave();OW?.resumeMapObjective?.();}
   T.done?.();
   travelEl.innerHTML = `<b style="font-size:26px">${esc(T.lines[0] || T.name)}</b>` + T.lines.slice(1).map(l => `<span style="max-width:560px">${esc(l)}</span>`).join('');
   setTimeout(() => { if(!TRAVEL&&travelSerial===T.serial){travelEl.style.opacity = 0; travelEl.style.pointerEvents = 'none';if(T.mission)travelEl.style.zIndex='20';} }, 3200);
@@ -3887,8 +3903,8 @@ function sibleyThreshold(x,y,z){
 
 const missionInteriorSites={home:'a1Home',depot:'a1Depot',freight:'a1Freight',pittsford:'a1Pittsford',estate:'a1Irondequoit',casino:'a1Casino'};
 const storyInterior=createStoryInteriorRuntime(THREE,{canvas,renderer,keys,hero:()=>hero,anim:()=>heroAnim,world:scene,story:()=>OW?.story,companion:()=>OW?.ringo,toast,
-  saveNow:writeSave,input:()=>input,paused:()=>!SHELL?.playing||!!SHELL?.paused,wakeVisible:()=>!TRAVEL&&travelEl.style.opacity==='0'&&travelEl.style.pointerEvents==='none',
-  canEnter:()=>!!(me.ready&&!me.onTrain&&actorStartup.ready&&SHELL?.playing&&!SHELL?.paused&&!REVIEW&&!TRAVEL&&!FLIGHT?.active&&!subway.active&&!OW?.driving&&!OW?.carAction&&!OW?.story?.phoneOpen&&!OW?.wheelOpen&&!canvas.dataset.interior&&!gps.opened),
+  saveNow:writeSave,input:()=>input,paused:()=>!SHELL?.playing||!!SHELL?.paused||gps.opened,wakeVisible:()=>!TRAVEL&&travelEl.style.opacity==='0'&&travelEl.style.pointerEvents==='none',
+  canEnter:()=>!!(me.ready&&!me.onTrain&&!OW?.coasting&&actorStartup.ready&&SHELL?.playing&&!SHELL?.paused&&!REVIEW&&!TRAVEL&&!FLIGHT?.active&&!subway.active&&!OW?.driving&&!OW?.carAction&&!OW?.story?.phoneOpen&&!OW?.wheelOpen&&!canvas.dataset.interior&&!gps.opened),
   validAnchor:p=>loaded(p.x,p.y)&&Math.hypot(me.x-p.x,me.y-p.y)<.7&&Number.isFinite(p.z)&&!characterSolid(p.x,p.y,p.z,{includeOccupied:true})&&(gregDoorNear(p.x,p.y)||groundSurfaceAt(p.x,p.y,true)!=='vehicle'),
   outdoorAnchor:id=>{if(id==='greg')return gregDoorNear(me.x,me.y)?{x:me.x,y:me.y,z:me.z,heading:me.heading}:null;const site=ACT_ONE_SITES[missionInteriorSites[id]];return site&&Math.hypot(me.x-site.walk[0],me.y-site.walk[1])<12?{x:me.x,y:me.y,z:me.z,heading:me.heading}:null;},
   restoreAnchor:p=>{for(const r of [0,.5,1,1.5,2,2.5])for(let i=0;i<16;i++){const x=p.x+r*Math.cos(i*Math.PI/8),y=p.y+r*Math.sin(i*Math.PI/8),z=walkGroundAt(x,y,p.z+.5);if(loaded(x,y)&&Number.isFinite(z)&&Math.abs(z-p.z)<.9&&(gregDoorNear(x,y)||groundSurfaceAt(x,y,true)!=='vehicle')&&!characterSolid(x,y,z,{includeOccupied:true})){Object.assign(me,{x,y,z,drawZ:z,heading:p.heading,vx:0,vy:0,vz:0,speed:0,grounded:true});return true;}}return false;},
@@ -3898,11 +3914,11 @@ const storyInterior=createStoryInteriorRuntime(THREE,{canvas,renderer,keys,hero:
 
 const rooms = interiors(THREE, scene, renderer, canvas, insideRing,
   (x,y) => !colliderHit(x,y,walkGroundAt(x,y)), walkGroundAt, () => {keys.clear(); tapped.clear(); reviewControls?.clearMotion();}, room=>coatScene(room,LOW,true));
-const sewers=createFictionalSewers(THREE,{R:RAPIER,renderer,canvas,low:LOW,reset:()=>{keys.clear();tapped.clear();reviewControls?.clearMotion();},canEnter:()=>!!(me.ready&&!me.onTrain&&SHELL?.playing&&!storyInterior.active&&!subway.active&&!OW?.driving&&!OW?.carAction&&!controlsLocked()&&!gps.opened&&!REVIEW)});
+const sewers=createFictionalSewers(THREE,{R:RAPIER,renderer,canvas,low:LOW,reset:()=>{keys.clear();tapped.clear();reviewControls?.clearMotion();},canEnter:()=>!!(me.ready&&!me.onTrain&&!OW?.coasting&&SHELL?.playing&&!storyInterior.active&&!subway.active&&!OW?.driving&&!OW?.carAction&&!controlsLocked()&&!gps.opened&&!REVIEW)});
 const trainRide=createRailRide({rail,me,hero,scene,camera,rig,cam,keys,tapped,input,toast,save:writeSave,
   canUse:()=>me.ready&&SHELL?.playing&&!SHELL.paused&&!REVIEW&&!controlsLocked()&&!gps.opened&&!inspector.open&&
     !OW?.story?.phoneOpen&&!OW?.wheelOpen&&!OW?.shopOpen&&!storyInterior.active&&!subway.active&&!sewers.active&&!canvas.dataset.interior&&
-    (me.onTrain||(!OW?.driving&&!OW?.carAction&&!FLIGHT?.active&&!me.action&&!impactBody&&!me.swimming&&me.grounded&&
+    (me.onTrain||(!OW?.driving&&!OW?.coasting&&!OW?.carAction&&!FLIGHT?.active&&!me.action&&!impactBody&&!me.swimming&&me.grounded&&
       !OW?.police?.wanted?.stars&&!(OW?.story?.enabled&&OW.story.story.state.active)&&!OW?.sideMissions?.core.state.active&&!OW?.jobs?.active)),
   ground:(x,y,h)=>{
     if(!loaded(x,y)||Water.waterAt(x,y))return null;
@@ -3917,7 +3933,7 @@ function loop(now) {
   storyInterior.maybeRestore();
   if(storyInterior.active){
     quietWorld(false);hydroFx.quietAudio();sceneAudio(dt,{active:!!SHELL?.playing&&!SHELL?.paused,indoor:true,rain:WEATHER?.kind==='rain'?1:0});
-    input?.poll(navigator.getGamepads?.(),'walk');if(!OW?.story?.phoneOpen)SHELL?.controller(input);SHELL?.tick(dt);
+    input?.poll(navigator.getGamepads?.(),'walk');if(!OW?.story?.phoneOpen){SHELL?.controller(input);if(!SHELL?.paused)gps.tick(input,now,dt);}SHELL?.tick(dt);
     storyInterior.draw(dt);input?.end();requestAnimationFrame(loop);return;
   }
   if (subway.active)quietWorld(false);
@@ -4152,7 +4168,7 @@ async function start() {
     const data = await airportRequest;
     FLIGHT = createFlight({scene, camera, me, cam, hero, low: LOW, toast, data, viewDistance:streetViewDistance, wantFar: true, grass: GROUND_PLAIN.color, chunks, colliderHit, walkGroundAt, groundAt, loaded, waterAt: (x, y) => Water.waterAt(x, y),
       hard: (x, y) => groundSurfaceAt(x, y, true) === 'vehicle', contains: (x, y) => !regionMap || regionMap.contains(x, y), flightContains: (x,y) => !regionMap||regionMap.containsFlight(x,y), input: () => input, hurt: (n, why) => OW?.hurt?.(n, why), driving: () => !!OW?.driving || !!OW?.carAction,
-      busy: () => me.onTrain || controlsLocked() || inspector.open || !!SHELL?.paused || !!gps.opened || !!OW?.story?.phoneOpen || !!OW?.wheelOpen, playing: () => !!SHELL?.playing || HOLD, season: () => WEATHER?.season, pixels: () => canvas.height,
+      busy: () => me.onTrain || !!OW?.coasting || controlsLocked() || inspector.open || !!SHELL?.paused || !!gps.opened || !!OW?.story?.phoneOpen || !!OW?.wheelOpen, playing: () => !!SHELL?.playing || HOLD, season: () => WEATHER?.season, pixels: () => canvas.height,
       world: () => ({hour: CLOCK?.hour ?? SAVE?.hour ?? 19, rain: WEATHER?.kind === 'rain'}), anim: dt => heroAnim.update(dt, {speed: 0, heading: me.heading, grounded: false, vz: -3}),
       horizon: v => { underlay.visible = !v; },
       range(d) { sky.scale.setScalar((d + 200) / (streetViewDistance + 200)); underlay.scale.setScalar((d + 150) / (streetViewDistance + 150)); if (WEATHER) { WEATHER.api.viewDistance = d; WEATHER.apply(); } else { scene.fog.near = d * .45; scene.fog.far = d; } }});
