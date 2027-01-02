@@ -18,9 +18,9 @@ const shape=o.vehicleCollisionShapes(c.x,c.y,c.z,null,true).find(v=>v.physicsKey
 const valid=(x,y,h)=>{const z=r.vehicleGroundAt(x,y),C=Math.cos(h),S=Math.sin(h),side=dims.width*.5+1.45; 
  // Aircraft have normal interaction priority at the airport: exclude pads
  // where the staged driver's door would instead offer a parked plane.
- if(!Number.isFinite(z)||r.flight.active||r.flight.airport.nearest(x-S*side,y+C*side))return false;
+ if(!Number.isFinite(z)||r.flight.active||r.flight.airport.nearest(x-S*side,y+C*side,14))return false;
  for(let d=-3;d<=33;d+=2){const X=x+d*C,Y=y+d*S,g=r.vehicleGroundAt(X,Y,z+.6),poly=core.hullRing(X,Y,h,dims,.12);
- if(Math.abs(g-z)>.45||r.vehicleHullHit(poly,g+.05,g+dims.height)||r.water.waterAt(X,Y)||!r.chunks.get(r.stream().id(X,Y))?.group)return false;
+ if(r.flight.airport.nearest(X,Y,14)||Math.abs(g-z)>.45||r.vehicleHullHit(poly,g+.05,g+dims.height)||r.water.waterAt(X,Y)||!r.chunks.get(r.stream().id(X,Y))?.group)return false;
  for(const b of [dims.width*.5+.75,dims.width*.5+1.45,-dims.width*.5-.75]){const A=X-b*S,B=Y+b*C,v=r.walkGround(A,B,g+.6);if(Math.abs(v-g)>.35||r.characterSolid(A,B,v)||r.water.waterAt(A,B))return false;}
  }return true;};
 const origin={x:m.x,y:m.y};let park;
@@ -87,7 +87,7 @@ try:
   try:
    page=browser.new_page(viewport={'width':1080,'height':720});page.on('pageerror',lambda e:report['errors'].append(str(e)))
    report['fixture']=enter(page);print('fixture',report['fixture'],flush=True)
-   board(page);start_drive(page,.8);page.keyboard.up('w');page.keyboard.press('e');page.wait_for_function('!roc3d.ow().driving&&!roc3d.ow().carAction',timeout=90000)
+   board(page);start_drive(page,2);page.keyboard.up('w');page.keyboard.down('Space');page.wait_for_function('roc3d.ow().carLinearSpeed<.45',timeout=90000);page.keyboard.press('e');page.wait_for_function('!roc3d.ow().driving&&!roc3d.ow().carAction',timeout=90000);page.keyboard.up('Space')
    report['cases']['slow']=page.evaluate(sample);assert report['cases']['slow']['health']==100 and not report['cases']['slow']['coast'] and not report['cases']['slow']['solid']
    report['cases']['keyboard']=moving_case(page,'keyboard',5.5,'keyboard')
    report['cases']['controller']=moving_case(page,'controller',9,'controller')
