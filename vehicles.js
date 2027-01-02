@@ -66,8 +66,9 @@ function grounded(car,key) {
 // kind + variant pick the body; opts: {low, parked (lamps off), far (fewer triangles)}.
 export function vehicleModel(kindId, color, variant = 0, opts = {}) {
   const k = KINDS[kindId] || KINDS.sedan, name = kindId === 'bus' || kindId === 'plow' ? kindId : bodyFor(KINDS[kindId] ? kindId : 'sedan', variant);
-  const car = carModel(name, k.color ?? color, variant, opts);
-  car.userData.kind = kindId; car.userData.name = NAMES[name] || (BODIES[name]?.tune ? BODIES[name].label : k.name); return grounded(car, 'body:' + name);
+  const paint=kindId==='police'?((variant&2)?0x172b4e:0xf6f5f2):(k.color??color);
+  const car = carModel(name, paint, variant, opts);
+  car.userData.kind = kindId; car.userData.name = kindId==='police'?((variant&2?'State':'City')+' '+(variant&1?'Patrol Sedan':'Patrol SUV')):NAMES[name] || (BODIES[name]?.tune ? BODIES[name].label : k.name); return grounded(car, 'body:' + name);
 }
 
 // Build the close model only as it approaches the camera. Hysteresis keeps
