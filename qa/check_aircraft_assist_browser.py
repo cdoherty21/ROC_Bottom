@@ -124,7 +124,11 @@ try:
    finally:page.keyboard.up('ArrowUp')
    landed=snap(page);assert landed['health']==100 and landed['ground'] and abs(landed['bank'])<.25,landed
    page.screenshot(path=str(out/'assisted-landing.png'));stopped=keys(page,['Space'],8);assert stopped['health']==100 and stopped['ground'] and abs(stopped['speed'])<3,stopped
-   report['flight_assist']=[level,banked,settled,approach,landed,stopped]
+   parked=keys(page,['Space'],2)
+   assert parked['health']==100 and parked['ground'] and parked['surface']=='runway' and abs(parked['speed'])<.35 and not parked['pushback'],parked
+   assert max(parked['wheelTravel'])<.45 and max(parked['wheelTravel'])>.01,parked
+   page.screenshot(path=str(out/'assisted-stopped.png'))
+   report['flight_assist']=[level,banked,settled,approach,landed,stopped,parked]
    report['errors']=errors;assert not errors,errors
    page.close()
    # Touch layout, real visible button pointer events. Ground joystick used by

@@ -108,3 +108,35 @@ for(const id of ['skylark','envoy','narrow738']){
 {const T=F.TYPES.comet,a=F.createAircraft('comet',0,0,700,0,{speed:T.vapp,throttle:.5});const cmd={pitch:1,roll:1,assist:true};assert.equal(F.gameFlightAssist(a,cmd),cmd,'aerobatic response unchanged');}
 {const a=F.createAircraft('skylark',0,0,0,0);for(let t=0;t<20;t+=dt){const c=F.groundPower(a,{forward:1,taxiLimit:true},dt);F.stepAircraft(a,c,dt,env);}
  assert.ok(F.signedGroundSpeed(a)>3&&F.signedGroundSpeed(a)<10&&a.health===100&&a.onGround,'taxi governor');}
+// Reproduce the short landed roll from the actual runway smoke without
+// depending on rendering. A player comfort brake remains a loaded-tire
+// force, unlike an instant stop. Low-speed taxi/reverse uses native braking.
+for(const wind of [[0,0,0],[-2,1,0],[2,-1,0]]){
+ const run=comfortBrake=>{
+  const T=F.TYPES.skylark,a=F.createAircraft('skylark',0,0,18+T.h,0,{speed:T.vapp*1.1,throttle:.24,flaps:1,gear:1});
+  const world={ground:()=>0,wind};a.v[2]=-2;
+  for(let n=0;!a.onGround&&n<3000;n++)F.stepAircraft(a,F.gameFlightAssist(a,{...F.groundPower(a,{},dt),pitch:-.85,flaps:1,gear:true},{agl:a.z-T.h}),dt,world);
+  assert.ok(a.onGround&&!a.crashed&&a.health===100);
+  const start=a.x,speed=F.signedGroundSpeed(a);let low=Infinity;
+  for(let n=0;n<480;n++){F.stepAircraft(a,{...F.groundPower(a,{brake:1},dt),comfortBrake,gear:true,flaps:1},dt,world);low=Math.min(low,F.signedGroundSpeed(a));}
+  assert.ok(a.onGround&&!a.crashed&&a.health===100&&low>-.35);
+  const u=F.rotate(a.q,[0,0,1])[2],travel=F.wheelTravel(a,world.ground);
+  F.wheelPoints(T).forEach((r,i)=>assert.ok(a.z+F.rotate(a.q,r)[2]+travel[i]*u>=-1e-7,'visual wheel at/above support'));
+  return {speed,final:Math.abs(F.signedGroundSpeed(a)),distance:a.x-start};
+ };
+ const native=run(false),assisted=run(true);
+ assert.equal(native.speed,assisted.speed,'airborne behavior unchanged');
+ assert.ok(native.final>10&&assisted.final<.35&&assisted.distance>60&&assisted.distance<native.distance*.85,'progressive loaded-wheel comfort stop');
+ console.log('Game landing stop comparison',JSON.stringify({wind,native,assisted}));
+}
+// Optional brake assist must not change airborne or raw-mode aircraft.
+for(const id of ['skylark','narrow738','comet']){
+ const a=F.createAircraft(id,0,0,600,0,{speed:55,gear:1}),b=structuredClone(a);
+ F.stepAircraft(a,{brake:1,comfortBrake:true,throttle:0},dt,env);
+ F.stepAircraft(b,{brake:1,comfortBrake:false,throttle:0},dt,env);
+ assert.deepEqual(a,b,id+' no airborne brake force');
+ const c=F.createAircraft(id,0,0,0,0,{speed:10}),d=structuredClone(c);
+ F.stepAircraft(c,{brake:1,comfortBrake:true,assist:false,throttle:0},dt,env);
+ F.stepAircraft(d,{brake:1,comfortBrake:false,assist:false,throttle:0},dt,env);
+ assert.deepEqual(c,d,id+' raw brake unchanged');
+}

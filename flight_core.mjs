@@ -218,7 +218,12 @@ function substep(a, inp, dt, env, out) {
     load += N; let dir = Math.atan2(fw[1], fw[0]); if (i === 0) dir += -clamp(inp.yaw || inp.roll || 0, -1, 1) * mix(.95, .04, smooth(2, 32, V)); // nose (or tail) wheel steers
     if (i === 0 && T.tail) dir += 2 * clamp(inp.yaw || inp.roll || 0, -1, 1) * mix(.95, .04, smooth(2, 32, V));
     const cx = Math.cos(dir), cy = Math.sin(dir), along = vp[0] * cx + vp[1] * cy, across = -vp[0] * cy + vp[1] * cx, wet = env.wet ? .7 : 1;
-    const roll = (env.rough?.(px, py) ? .06 : 0) + (i || T.tail ? .016 : .02), brk = i ? brakeInput * T.brake * wet : 0;
+    const roll = (env.rough?.(px, py) ? .06 : 0) + (i || T.tail ? .016 : .02);
+    // Optional fictional player brake assist distributes additional grip only
+    // over loaded wheels. No snap-to-stop, airborne drag or terrain change.
+    const assistedBrake=inp.comfortBrake&&assist&&!T.wild&&a.gear>.9&&onWheels;
+    const blendBrake=assistedBrake?smooth(1.5,6,Math.abs(speed)):0;
+    const brk=brakeInput*wet*mix(i?T.brake:0,i?Math.min(.65,T.brake+.23):.28,blendBrake);
     const fx = -clamp(along * mw / dt * .25, -(roll + brk) * N, (roll + brk) * N), fy = -clamp(across * mw / dt * .12, -.75 * wet * N, .75 * wet * N);
     touch.push([p, [fx * cx - fy * cy, fx * cy + fy * cx, N]]);
   } else a.wheels = [0, 0, 0];

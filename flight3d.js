@@ -103,7 +103,7 @@ body.flying #ow-status,body.flying #ow-cross,body.flying #ow-ringo-btn,body.flyi
     let ease = 1; if (!P.raw && !a.onGround) { const T = P.T, top = mix(T.clMax, T.clFlap, a.flaps), a0 = (top - T.cl0 - (T.clFlap - T.clMax) * .8 * a.flaps) / T.cla; ease = clamp((a0 * .97 - a.alpha) / (a0 * .3), 0, 1); }
     const pull = v => v > 0 ? v * ease : v;
     const pitchPad=!a.onGround||a.airspeed>P.T.vr*.78?pad('walk','backward')-pad('walk','forward'):0;
-    const inp={pitch:pull(clamp(nose*hard+pitchPad+mouse.y,-1,1)),roll:a.onGround?r*.4:r,yaw:a.onGround?clamp(y+r,-1,1):y,brake:power.brake,pushback:power.pushback,throttle:power.throttle,flaps:a.flapSet,gear:a.gearDown,assist:!P.raw};
+    const inp={pitch:pull(clamp(nose*hard+pitchPad+mouse.y,-1,1)),roll:a.onGround?r*.4:r,yaw:a.onGround?clamp(y+r,-1,1):y,brake:power.brake,comfortBrake:!P.raw,pushback:power.pushback,throttle:power.throttle,flaps:a.flapSet,gear:a.gearDown,assist:!P.raw};
     return gameFlightAssist(a,inp,{agl:a.z-P.T.h-ground(a.x,a.y)}); }
 
   // ---- One step of flight ----
