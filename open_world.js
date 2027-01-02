@@ -1862,6 +1862,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       for (const c of commotion) c.t -= rdt; while (commotion.length && commotion[0].t <= 0) commotion.shift();
       const obstacles = [{x: me.x, y: me.y, z: me.z, r: .5}, {x: ringo.x, y: ringo.y, r: .3}];
       if (car.placed) obstacles.push({x: car.x, y: car.y, r: 2.2});
+      for(const c of api.rail?.warnings||[])obstacles.push({x:c.x,y:c.y,r:c.reach});
       const scared = driving && Math.abs(car.speed) > 4 ? [{x: car.x, y: car.y, r: 7, t: 1}] : [];
       for (const c of police.cars) obstacles.push({x: c.v.x, y: c.v.y, r: 2.2, id: c.id});
       const portrait=camera.aspect<.85, reduction=crowdBudget.sample(rdt,api.playing?.()!==false&&!api.review&&!api.busy?.());
@@ -1905,7 +1906,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
         const city=traffic.cars.filter(c=>!c.hw),at=(x,y,z)=>vehicleGroundAt(x,y,z===80?80:z===null||z===undefined?groundAt(x,y)+.6:z+.6);highwayTraffic.cars=highwayTraffic.cars.filter(c=>traffic.cars.includes(c)&&c.speed>=0);
         const block=[...obstacles.filter(o=>!o.bike),...city.map(c=>({x:c.x,y:c.y,z:c.z,r:1.1,heading:c.heading,speed:c.speed}))];if(car.placed)block.push({x:car.x,y:car.y,z:car.z,r:1.1,len:carDims.len,heading:car.heading,speed:car.vx||0});
         const density=api.world?.().density?.cars??1;
-        highwayTraffic.update(dt,{player:{x:driving?car.x:me.x,y:driving?car.y:me.y},obstacles:block,hidden,loaded,ground:at,cap:Math.round(Math.max(3,(LOW?18:34)*Math.min(1,.25+density*.75)-city.length*.25)),rain:!!api.world?.().rain,allowed:trafficMotionAllowed});
+        highwayTraffic.update(dt,{player:{x:driving?car.x:me.x,y:driving?car.y:me.y},obstacles:block,hidden,loaded,ground:at,cap:Math.round(Math.max(3,(LOW?18:34)*Math.min(1,.25+density*.75)-city.length*.25)),rain:!!api.world?.().rain,allowed:trafficMotionAllowed,dimensions:c=>bodyDims(c.kind,fleetVariant(c.kind,idNum(c.id)))});
         traffic.cars=[...city,...highwayTraffic.cars]; }
       for (const ev of traffic.events.splice(0)) if(ev.type==='greg-plow'){markPlowedDrive(ev);const dx=ev.x-camera.position.x,dy=ev.y+camera.position.z,f=viewDir(),L=Math.hypot(f.x,f.y)||1;if(Math.hypot(dx,dy)<22)soundCue('engine-heavy-load',{gain:.10,cooldown:7,emitter:'greg-plow',rel:{x:dx*f.y/L-dy*f.x/L,y:dx*f.x/L+dy*f.y/L}});}else if(ev.type==='greg-job-complete'){try{store.setItem('roc.greg.plow.v1',JSON.stringify({day:traffic.gregDay,keys:[...traffic.gregDone]}));}catch{}}else if (ev.type === 'honk') { const d = camera.position, f = viewDir(), dx = ev.x - d.x, dy = ev.y + d.z, L = Math.hypot(f.x, f.y) || 1; blip('horn', {x: dx * f.y / L - dy * f.x / L, y: dx * f.x / L + dy * f.y / L}); }
       npcAudioTick(dt);

@@ -12,7 +12,7 @@ const car=vehiclePrism({x:8,y:0,heading:0,kind:'sedan'},{len:4.5,width:1.8,heigh
 let occupiedFlag=null;
 class Vector3{constructor(){this.x=this.y=this.z=0;}}
 const env=vm.createContext({physics:{isBroken:b=>!!b.broken,propSolid:()=>false},chunks:new Map([['one',c]]),SHARED:null,OW:{vehicleCollisionShapes:(_x,_y,_z,_ignore,include)=>{occupiedFlag=include;return [car];}},
- FLIGHT:{near:()=>true,airport:{cartBodies:[]}}, CHARACTER,COLLISION_GROUPS,capsuleHitsPrism,pointHitsPrism,polygonHitsPrism,ringBounds,insideRing,cellItems:()=>[],sibleyHall:{hit:()=>null},
+ rail:{bodies:[]}, FLIGHT:{near:()=>true,airport:{cartBodies:[]}}, CHARACTER,COLLISION_GROUPS,capsuleHitsPrism,pointHitsPrism,polygonHitsPrism,ringBounds,insideRing,cellItems:()=>[],sibleyHall:{hit:()=>null},
  THREE:{Vector3},camera:{getWorldDirection(v){v.x=1;v.z=0;}},me:{x:0,y:0}});
 vm.runInContext(between(play,'function* collisionCandidates(','function ringDistance('),env);
 vm.runInContext(between(play,'function pickBuilding()','function inspectorText()'),env);
@@ -30,6 +30,12 @@ assert.equal(vm.runInContext('characterSolid(12,6,0)',env),true,'last baggage ca
 assert.equal(vm.runInContext('vehicleHullHit(poly,0,1.5)',env),true,'cart blocks chassis');
 env.FLIGHT.airport.cartBodies.length=0;
 assert.equal(vm.runInContext('characterSolid(12,6,0)',env),false,'no stale collider after departure');
+env.rail.bodies.push(vehiclePrism({x:12,y:0,heading:Math.PI/2},{len:20,width:3,height:4.6},0));
+assert.equal(vm.runInContext('characterSolid(12,8,0)',env),true,'coach blocks walking');
+assert.equal(vm.runInContext('vehicleHullHit(poly,0,1.5)',env),true,'freight car blocks driving');
+assert.equal(vm.runInContext('vehicleHullHit(poly,-5,-2)',env),false,'clear beneath rail bridge');
+env.rail.bodies.length=0;
+assert.equal(vm.runInContext('characterSolid(12,8,0)',env),false,'train cleared crossing');
 let partCount=0,placed=0;
 class Matrix4{compose(){return this;}clone(){return this;}}
 class Quaternion{setFromAxisAngle(){return this;}}

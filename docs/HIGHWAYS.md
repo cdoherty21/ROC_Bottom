@@ -21,4 +21,10 @@ Sidewalks and kerbs that the older street data put beside expressways are not dr
 - The same step levels paved shoulders that the grid had lifted onto the bank.
 - Tests: `node tests/test_walls.mjs`. Views: `wall-loop`, `wall-loop-air`, `wall-490`, `wall-490-air`, `wall-south`.
 
-Open: cars briefly overlap at a few busy merges, sign lettering is a standard sans (no Highway Gothic font in the repository), the I-590 north lane sign at the split has no clear spot for its legs.
+## Highway continuity and guidance follow-up
+- Traffic follows the appropriate mapped branch of a multilane ramp fork, retains its committed route across streaming rebuilds, uses actual vehicle body dimensions when available, reserves the occupied and destination lanes during lane changes, updates downstream occupancy immediately, and checks related-path swept hulls before advancing. Connected-way tangents are sampled across the seam so a car does not suddenly shift at a map segment boundary.
+- A source-tagged guide panel may use a clear left median cantilever when the right verge is obstructed; check both footing positions. Search alternate support positions inside the original tile rather than inventing a destination or changing a road. On mapped ramps, bounded small representative white/right and yellow/left delineators mark the route; they are not surveyed objects and do not alter collision.
+- Regression fixture from the project's published road catalog (OSM-derived geometry, ODbL; release 88a79e159b, map fd6358e) covers six Rochester interchanges, three seeds, 100 seconds each. Local matched simulations: connected-route overlap frames 396 → 0; mapped way transitions 4,619 → 4,628; largest 60 Hz planar step .91 → .47 m. Grade-separated unrelated roads are not evaluated as contacts by this simplified-height fixture; real browser tests inspect actual support. No traffic count or laptop FPS claim.
+- Real Low and Auto browser verification checks actual route panels and ramp posts, 81 sampled surface heights per view, intact ramp driving and Low traffic movement. Source road geometry, terrain, barriers, controls and campaign remain untouched.
+
+Open: exact physical sign mounts/reflector placement and source font remain unsurveyed; real multi-level crossing traffic still needs broader review.

@@ -1,6 +1,7 @@
 import {assessedHouseFamily, assessedCommercialTheme} from '/architecture_core.mjs';
 import {FailureStateManager,failureOverlay} from '/failure_state.mjs';
 import {createFailureBody} from '/failure_body.mjs';
+import {createRailway,buildRailTile,onRailBed,drawRailMap} from '/rail3d.js';
 import {verticalFov} from '/optics.mjs';
 import {lens,grain} from '/lens.js';
 import {coat,air,coatScene,wear,setSunlight} from '/surface.js';
@@ -242,6 +243,8 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
 const anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 
 const scene = new THREE.Scene();
+const rail = createRailway(scene,LOW,groundAt);
+window.RegionMap.drawRail = (...args) => drawRailMap(...args,rail);
 const utilityStreetscape=new UtilityStreetscape(scene,{low:LOW});let utilityRevision=-1;
 // Detailed map streaming stays at the existing quality radius. The street
 // camera has a longer, cheap visual-only horizon backed by the far map pack.
@@ -1192,6 +1195,7 @@ function buildChunk(id, features, d, streets) {
   const field = FLIGHT?.airport?.cell(cx, cy) ? FLIGHT.airport : null;
   if (field && terrain) field.terrain(terrain);
   if (terrain) terrains.set(id, terrain);
+  buildRailTile(x0,y0,add);
   const photo = d.texture ? new THREE.MeshStandardMaterial({map: d.texture, roughness: 0.92}) : null;
   if (photo) {
     // Orthophotos contain baked blue shadows. Neutralize the blue cast while retaining
@@ -2407,7 +2411,7 @@ function buildChunk(id, features, d, streets) {
   const tall = features.filter(f => f.kind === 'building').map(f => { const r = rings(f)[0]; if (!r) return null; const m = massingFor(f), H = m ? m.tiers.at(-1).top - m.base : f.height_m || 0; return H > 7 ? {r, H, box: bbox(r)} : null; }).filter(Boolean);
   const wallNear = (x, y, near) => tall.reduce((best, {r, H, box}) => H > best && x > box[0] - near && y > box[1] - near && x < box[2] + near && y < box[3] + near && (insideRing(x, y, r) || r.some((p, i) => segmentDistance(x, y, p, r[(i + 1) % r.length]) < near)) ? H : best, 0);
   const treeRoad = features.some(f => f.kind === 'road' && /^(motorway|trunk)(_link)?$/.test(f.tags?.highway || '')) ? highwayPaintIndex(features) : null; // no trunk on an expressway or its shoulders
-  const trees = settleHeights(QUALITY.trees ? (d.data?.trees || []).filter(([x, y, h]) => { if (treeRoad?.(x, y, true) || wallAt(terrain?.walls,x,y,3)?.d<1.5 || depotCleared(x,y) || Water.waterAt(x, y) || photorealCovers(x, y)) return false; const deck = Water.nearDeck(x, y); return deck === null || groundAt(x, y) + h < deck - 6; }) : [], wallNear);
+  const trees = settleHeights(QUALITY.trees ? (d.data?.trees || []).filter(([x, y, h]) => { if (onRailBed(x,y) || treeRoad?.(x, y, true) || wallAt(terrain?.walls,x,y,3)?.d<1.5 || depotCleared(x,y) || Water.waterAt(x, y) || photorealCovers(x, y)) return false; const deck = Water.nearDeck(x, y); return deck === null || groundAt(x, y) + h < deck - 6; }) : [], wallNear);
   if (trees.length) {
     plantTrees(trees, group, {groundAt:(x,y,record)=>landscapeTreeGround(record,x,y,groundAt,meshHeight), woodMat: TRUNK, leafMat: CROWN, seed: hash(id) % 4, shadows: !LOW}); // 3D trees (tree3d.js)
     // Conservative trunk only, never the canopy radius. Include only trees actually rendered.
@@ -2732,6 +2736,7 @@ physics.onBreakaway=(b,angle)=>{if(b.breakawayKind==='sapling'){tipTree(b.x,b.y,
 
 function colliderHit(x, y, z, radius=RADIUS) {
   if (SHARED?.hit(x, y, z, radius)) return true;
+  for(const b of rail.bodies)if(pointHitsPrism(x,y,z,b,radius))return true;
   if (FLIGHT?.near(x,y,0)) for (const b of FLIGHT.airport.cartBodies) if (pointHitsPrism(x,y,z,b,radius)) return true;
   for (const c of chunks.values()) {
     if (!c.colliders) continue;
@@ -2757,6 +2762,7 @@ function colliderHit(x, y, z, radius=RADIUS) {
 // Shared collision query over exactly the streamed geometry, shared-world props,
 // and live vehicle hulls. Cell indexing matches the 0.37m capsule footprint.
 function* collisionCandidates(x,y){
+ if(rail.bodies.length)yield* rail.bodies;
  if(FLIGHT?.near(x,y,0))yield* FLIGHT.airport.cartBodies;
  for(const c of chunks.values())if(c.colliders){yield* (c.collisionCells?cellItems(c.collisionCells,x,y):c.colliders);yield* (c.group?.userData.runtimeColliders||[]);}
  if(SHARED?.colliders)yield* SHARED.colliders;
@@ -2785,6 +2791,7 @@ function characterPointSolid(x,y,z){
 // Chassis prism uses the same static world collision shapes as the player.
 // Query all touched 16m grid cells and deduplicate without scanning all buildings.
 function vehicleHullHit(poly,base,top){
+ for(const b of rail.bodies)if(polygonHitsPrism(poly,base,top,b))return true;
  if(FLIGHT?.near(...poly[0],20))for(const b of FLIGHT.airport.cartBodies)if(polygonHitsPrism(poly,base,top,b))return true;
  const box=ringBounds(poly),seen=new Set();
  for(const c of chunks.values()){
@@ -2820,6 +2827,7 @@ function preparePhysics(actor,driving=false){
  if(FLIGHT?.near(x,y,0))for(const b of FLIGHT.airport.cartBodies){
    if(Math.abs(b.physicsPose.x-x)<radius+8&&Math.abs(b.physicsPose.y-y)<radius+8)mobile.push(b);
  }
+ for(const b of rail.bodies)mobile.push(b);
  physics.syncMobile(mobile);
  physics.syncGround(x,y,z,driving?vehicleGroundAt:walkGroundAt,loaded,driving?'drive':'walk',driving?32:24,physicsSceneRevision,renderedGroundFaces);
 }
@@ -2950,6 +2958,8 @@ gps.setDestinations([
   {id:'casino',name:'The House Always Wins',area:'Genesee Crown downtown',point:ACT_ONE_SITES.a1Casino.road},
   {id:'pete',name:'Pete’s Easy Money',area:'Irondequoit',point:ACT_ONE_SITES.a1Pete.road},
   {id:'liberty',name:'Liberty Pole',area:'Downtown',point:[-689.763,527.321]},
+  {id:'amtrak',name:'Rochester Amtrak',area:'Central Avenue station approach',point:[-972.344,1116.31]},
+  {id:'fairport-rail',name:'Fairport rail crossing',area:'Railroad Street approach',point:[12379.289,-5873.125]},
   {id:'highfalls',name:'High Falls',area:'Commercial Street public approach',point:[-1512.285,872.215]},
   {id:'beach',name:'Ontario Beach & Pier',area:'Beach Avenue public approach',point:[-680.410,11765.558]},
   {id:'lift',name:'Fairport Lift Bridge',area:'North Main Street public approach',point:[12362.724,-6056.662]},
@@ -3668,6 +3678,10 @@ function loop(now) {
   if (!paused && CLOCK) { CLOCK.tick(ambientDt); if (CLOCK.running && (skyT -= ambientDt) <= 0) { skyT = 2; WEATHER?.setSky(skyAt(CLOCK.hour)); } }
   if (!paused && !controlsLocked() && me.ready && OW && (saveT += dt) > 20) { saveT = 0; writeSave(); }
   RADIO?.tick(ambientDt); tickStreet(); tickCars(); tickParked(camera.position);
+  if(me.ready&&!TRAVEL&&!paused&&!controlsLocked()){
+    const actor=OW?.driving?OW.car:me;
+    rail.tick(sdt,{x:actor.x,y:actor.y,z:actor.z,radius:OW?.driving?3.6:.46});
+  }
   if(failure.cinematic){failureBody?.tick(Math.min(.15,realDt*failure.timeScale));}
   else if(!paused&&!controlsLocked())for (let left = sdt; left > 1e-4; left -= 1 / 60) update(Math.min(left, 1 / 60));
   // A trigger during a movement substep takes effect before the next one.
@@ -3848,7 +3862,7 @@ async function start() {
   // Open-world layer: optional; the walking game runs without it if its data cannot load.
   try {
     const data = gameplayData;
-    if (data && qs.get('openworld') !== '0') OW = createOpenWorld({scene, camera, renderer, physics, physicsDrive:new RapierDriveAdapter(physics,preparePhysics), me, cam, keys, input, colliderHit, characterSolid, vehicleHullHit, walkGroundAt, vehicleGroundAt, groundAt, loaded, Water, hero, gps, toast, shake: a => rig.shake(a), cinematic: () => { rig.cinematic = !rig.cinematic; toast(rig.cinematic ? 'Cinematic camera' : 'Chase camera'); },
+    if (data && qs.get('openworld') !== '0') OW = createOpenWorld({scene, rail, camera, renderer, physics, physicsDrive:new RapierDriveAdapter(physics,preparePhysics), me, cam, keys, input, colliderHit, characterSolid, vehicleHullHit, walkGroundAt, vehicleGroundAt, groundAt, loaded, Water, hero, gps, toast, shake: a => rig.shake(a), cinematic: () => { rig.cinematic = !rig.cinematic; toast(rig.cinematic ? 'Cinematic camera' : 'Chase camera'); },
       saveNow:writeSave, storyInterior, gregNear:()=>gregDoorNear(me.x,me.y), gregEntry:()=>gregDoorNear(me.x,me.y)&&storyInterior.enter({layout:STORY_INTERIORS.greg},{x:me.x,y:me.y,z:me.z,heading:me.heading}), wardrobeReady:()=>actorWardrobeSettled, stream: () => stream, serviceFixtures:(x,y,r)=>[...chunks.values()].flatMap(c=>c.group?.userData?.surveyObjects||[]).filter(f=>['mailbox_home','post_box','bin'].includes(f.k)&&Math.hypot(f.x-x,f.y-y)<r).sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y)).slice(0,48), sidewalkAt:(x,y)=>groundSurfaceAt(x,y,true), audioSurfaceAt:(x,y,z)=>surfaceAt(x,y,z), data, demoCar:driveDemo, low: LOW, firstPerson: () => rig.first, review:!!REVIEW, reviewFlying:()=>reviewControls?.flying, storage:reviewStorage, storyPreview, busy: () => controlsLocked()||!!impactBody||inspector.open||!!SHELL?.paused||!!FLIGHT?.active, playing:()=>!!SHELL?.playing&&!SHELL?.paused&&!controlsLocked(), failureActive:()=>failure.active, failure:(kind,reset)=>kind==='flatlined'?failure.TriggerFlatlined(reset):failure.TriggerCuffed(reset), storyTransit,storyStart:site=>{if(!site?.walk)return false;return respawnAt({x:site.walk[0],y:site.walk[1],name:site.label},['DAY ONE','Morning Shift & Commercial Freight'],()=>{storyInterior.requestWake();OW?.story?.route();writeSave();},{strict:true});}, storyTime:(day,hour)=>{if(CLOCK&&Number.isFinite(hour)){CLOCK.hour=hour;CLOCK.day=Math.max(CLOCK.day,day-1);WEATHER?.setSky(skyAt(hour));skyT=2;}}, storyWeather:winter=>{if(WEATHER&&SHELL){const settings=SHELL.settings;WEATHER.set(winter?{...settings,season:'winter',weather:'snow'}:settings);}}, anim: () => heroAnim, respawn, respawnAt, knock:physicalKnock,
       world: () => ({day: CLOCK?.day ?? 0, hour: CLOCK?.hour ?? 19, rain: WEATHER?.kind === 'rain', weather: WEATHER?.kind, season: WEATHER?.season, night: NIGHT.value, density: density(CLOCK?.hour ?? 19)})});
   } catch (e) { console.warn('Open-world layer unavailable', e); }
@@ -4408,6 +4422,6 @@ function setView(v) {
   if (v?.hero) { [me.x, me.y] = v.hero; me.z = groundAt(me.x, me.y); hero.root.visible = true; } // pictures with the player in them
 }
 let lowCeiling = 9;
-window.roc3d = {storyInterior:()=>storyInterior,crops:cropStats,setCropsEnabled,get flight(){return FLIGHT;},audio:audioDiagnostics,audioSurfaceAt:surfaceAt,streetDetailStats:surveyDetailStats,utilityStreetscape:()=>utilityStreetscape.stats(),sewer:()=>sewers,physics:()=>physics.stats(),failure:()=>failure.sample(),failureAudio,buildings: photorealStats, place: placeAround, kit: () => KIT, pavement: () => PAVE, relief: () => STREET_RELIEF, travel: () => TRAVEL, respawnAt, ow: () => OW, gps: () => gps, weather: () => WEATHER, radio: () => RADIO, shell: () => SHELL, shared: () => SHARED, build: () => BUILD, quality: qualityMode, search: q => SHARED?.search(q) || [], markTarget, gotoTarget, frameStats, me, cam, keys, tapped, rig, anim: () => heroAnim, clock: () => CLOCK, writeSave, step: update, setView, renderReview:present, horizon:()=>streetHorizon, water: Water, hydroFx, camera, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, vehicleGroundAt, characterSolid, vehicleHullHit, effects: want => { if (want && 'shafts' in want && shafts) shafts.wanted = !!want.shafts; return {ao: !!ao?.enabled, shafts: !!shafts?.enabled, mirror: REFLECT_ON, pixelRatio: currentPixelRatio}; }, walkGround: walkGroundAt, colliderHit, QUALITY, pickBuilding, lookFor, placeProps, windowRects};
+window.roc3d = {rail,storyInterior:()=>storyInterior,crops:cropStats,setCropsEnabled,get flight(){return FLIGHT;},audio:audioDiagnostics,audioSurfaceAt:surfaceAt,streetDetailStats:surveyDetailStats,utilityStreetscape:()=>utilityStreetscape.stats(),sewer:()=>sewers,physics:()=>physics.stats(),failure:()=>failure.sample(),failureAudio,buildings: photorealStats, place: placeAround, kit: () => KIT, pavement: () => PAVE, relief: () => STREET_RELIEF, travel: () => TRAVEL, respawnAt, ow: () => OW, gps: () => gps, weather: () => WEATHER, radio: () => RADIO, shell: () => SHELL, shared: () => SHARED, build: () => BUILD, quality: qualityMode, search: q => SHARED?.search(q) || [], markTarget, gotoTarget, frameStats, me, cam, keys, tapped, rig, anim: () => heroAnim, clock: () => CLOCK, writeSave, step: update, setView, renderReview:present, horizon:()=>streetHorizon, water: Water, hydroFx, camera, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, vehicleGroundAt, characterSolid, vehicleHullHit, effects: want => { if (want && 'shafts' in want && shafts) shafts.wanted = !!want.shafts; return {ao: !!ao?.enabled, shafts: !!shafts?.enabled, mirror: REFLECT_ON, pixelRatio: currentPixelRatio}; }, walkGround: walkGroundAt, colliderHit, QUALITY, pickBuilding, lookFor, placeProps, windowRects};
 start().catch(e => { if(SHELL)SHELL.bootFailed?.(String(e.message||e));else $('loading').textContent='3D view failed to start: '+String(e.message||e);console.error(e); });
 
