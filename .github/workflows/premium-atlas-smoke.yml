@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   actual:
-    if: github.head_ref == 'dot/roc-premium-atlas'
+    if: github.head_ref == 'dot/roc-premium-atlas-final'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
