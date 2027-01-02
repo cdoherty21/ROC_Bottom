@@ -81,7 +81,7 @@ export function storeysFor(height, area) {
  * height: LiDAR top or explicit source height above base, or null; front: unit vector toward the street (or null); family: from blockFamily;
  * key: block key for the siding palette; roofColour: '#rrggbb' from the aerial photo or null.
  */
-export function planHouse({id, ring, base, height, front, family, key, roofColour, garage, wallColour, wallMaterial, roofSource, roofShape, preserveHeight=false, heightEvidence=null, wallMaterialSource=null, weatherFeature=null, sourceSiding=null}) {
+export function planHouse({id, ring, base, height, front, family, key, roofColour, garage, wallColour, wallMaterial, roofSource, roofShape, preserveHeight=false, heightEvidence=null, wallMaterialSource=null, weatherFeature=null, sourceSiding=null,roofOrientation=null,roofDirection=null,visualProtected=false}) {
   const fam = FAMILIES[garage ? 'garage' : family] || FAMILIES.ranch;
   const box = orientedBox(ring); if (!box) return null;
   const area = Math.abs(ringArea(ring));
@@ -91,12 +91,12 @@ export function planHouse({id, ring, base, height, front, family, key, roofColou
   // Roof rise: the LiDAR top when it is plausible for this footprint, else the family pitch.
   const span = box.hs + .35, maxRise = span * Math.tan(52 * D), minRise = span * Math.tan(14 * D);
   const famRise = span * Math.tan(fam.pitch * D);
-  const roof = roofShape === 'hipped' ? 'hip' : roofShape === 'gabled' ? 'gable' : fam.roof;
+  const baselineRoof = roofShape === 'hipped' ? 'hip' : roofShape === 'gabled' ? 'gable' : fam.roof;
   const isMeanHeight = /Microsoft ML height estimate/i.test(heightEvidence || '');
   // Microsoft reports mean predicted height over the source polygon, not ridge.
   // A rectangular gable averages half its rise; an ideal hip averages 1/3–1/2.
   // Irregular footprints retain this representative approximation.
-  const roofMeanFraction = isMeanHeight ? (roof === 'hip' ? .5 - Math.min(1,box.hs/box.hl)/6 : .5) : 1;
+  const roofMeanFraction = isMeanHeight ? (baselineRoof === 'hip' ? .5 - Math.min(1,box.hs/box.hl)/6 : .5) : 1;
   let rise = famRise, source = 'family pitch (estimated)';
   if (height != null && !isMeanHeight) { const r = base + height - eave; if (r >= minRise && r <= maxRise) { rise = r; source = 'LiDAR roof height'; } }
   if (preserveHeight && Number.isFinite(height)) { ({eave,rise,storeys}=fitHeight({height,foundation,eave,base,rise,storeys,garage,roofMeanFraction})); source=heightEvidence || 'source height estimate'; }
@@ -112,22 +112,52 @@ export function planHouse({id, ring, base, height, front, family, key, roofColou
     if (s > .5 && (!frontEdge || s > frontEdge.score)) frontEdge = {i, ax, ay, bx, by, nx, ny, L, score: s};
   }
   if (preserveHeight && !frontEdge) for(let i=0;i<ring.length;i++){const [ax,ay]=ring[i],[bx,by]=ring[(i+1)%ring.length],L=Math.hypot(bx-ax,by-ay);if(L>=1.65&&(!frontEdge||L>frontEdge.L)){frontEdge={i,ax,ay,bx,by,L,nx:(ccw?by-ay:ay-by)/L,ny:(ccw?ax-bx:bx-ax)/L,score:0,estimated:true};}}
-  return {id, ring, base, eave, rise, box, area, storeys, foundation, preserveHeight, weatherFeature, garage: !!garage, family: garage ? 'garage' : family, roof,
+  const forms={'half-hipped':'halfhip','gambrel':'gambrel','mansard':'mansard','skillion':'skillion','saltbox':'saltbox','pyramidal':'pyramid'};
+  const roof=visualProtected?baselineRoof:(forms[roofShape]||baselineRoof),roofBox=visualProtected?box:sourceRoofBox(box,ring,roof,roofOrientation,roofDirection);
+  return {id, ring, base, eave, rise, box, roofBox, area, storeys, foundation, preserveHeight, visualProtected, weatherFeature, garage: !!garage, family: garage ? 'garage' : family, roof,
     overhang: .35, siding, sidingKind: masonry ? wallMaterial : ['vinyl','clapboard','shingle'].includes(sourceSiding)?sourceSiding:fam.siding, shutters: !!fam.shutters, roofColour: roofColour || ['#4a4a4c', '#5a4f46', '#41464b', '#665f55', '#34373b'][n % 5],
     porch: frontEdge && fam.porch ? fam.porch : null, frontEdge,
-    evidence: {footprint: 'OpenStreetMap', height: source, roof_colour: roofSource || (roofColour ? 'aerial photo sample' : 'estimated'),
-      style: 'estimated from block (storeys, footprint size)', siding: wallColour ? 'OSM building:colour' : 'estimated', material: masonry ? (wallMaterialSource || 'OSM building:material') : sourceSiding?'Exterior record; representative material':'estimated', porch: 'estimated', windows: 'estimated'}};
+    evidence: {footprint: 'OpenStreetMap', visualProtected:!!visualProtected, height: source, roof_colour: roofSource || (roofColour ? 'aerial photo sample' : 'estimated'),
+      style: 'estimated from block (storeys, footprint size)', roof_shape: !visualProtected&&(forms[roofShape]||['hipped','gabled'].includes(roofShape))?'OSM roof:shape (representative geometry)':'estimated', roof_orientation:!visualProtected&&roofBox!==box?'OSM roof:orientation/direction':'estimated', siding: wallColour ? 'OSM building:colour' : 'estimated', material: masonry ? (wallMaterialSource || 'OSM building:material') : sourceSiding?'Exterior record; representative material':'estimated', porch: 'estimated', windows: 'estimated'}};
 }
 
 // ---------------------------------------------------------------------------
 // Roof surface: z(p) piecewise linear over regions separated by crease lines; meshes are cut along them exactly.
 
-function roofFn(p) {
-  const {box, eave, rise, overhang} = p, slope = rise / (box.hs + overhang);
+function sourceRoofBox(box,ring,roof,orientation,direction){
+  // Shape and direction are source tags, not invented guesses. Keep the
+  // exact baseline eave/ridge heights and footprint; only the roof surface changes.
+  if(roof==='skillion'&&direction!=null){
+    const compass={N:0,NE:45,E:90,SE:135,S:180,SW:225,W:270,NW:315},q=String(direction).trim().toUpperCase(),degrees=q in compass?compass[q]:/^[-+]?\d+(?:\.\d+)?$/.test(q)?Number(q):NaN;
+    if(Number.isFinite(degrees)){
+      const ang=degrees*D,ux=Math.cos(ang),uy=-Math.sin(ang);
+      let a0=Infinity,a1=-Infinity,b0=Infinity,b1=-Infinity;
+      for(const [x,y] of ring){const a=x*ux+y*uy,b=-x*uy+y*ux;a0=Math.min(a0,a);a1=Math.max(a1,a);b0=Math.min(b0,b);b1=Math.max(b1,b);}
+      const a=(a0+a1)/2,b=(b0+b1)/2;return {cx:a*ux-b*uy,cy:a*uy+b*ux,ux,uy,hl:(a1-a0)/2,hs:(b1-b0)/2,area:(a1-a0)*(b1-b0)};
+    }
+  }
+  if(orientation==='across'&&['gable','gambrel','saltbox','halfhip'].includes(roof))return {...box,ux:-box.uy,uy:box.ux,hl:box.hs,hs:box.hl};
+  return box;
+}
+export function houseRoofSurface(p) {
+  const {eave,rise,overhang}=p,box=p.roofBox||p.box,slope=rise/(box.hs+overhang);
   const local = (x, y) => { const dx = x - box.cx, dy = y - box.cy; return [dx * box.ux + dy * box.uy, -dx * box.uy + dy * box.ux]; };
-  const top = eave + rise;
-  if (p.roof === 'hip') {
-    const d = box.hl - box.hs;
+  const top = eave + rise,span=box.hs+overhang,long=box.hl+overhang;
+  const line=(ka,kb,c)=>({ka,kb,c});
+  const broken=t=>t<=.48?1-.28*t/.48:.72*(1-t)/.52;
+  if(p.roof==='skillion')return {z:(x,y)=>top-rise*(local(x,y)[1]+span)/(2*span),creases:[],local};
+  if(p.roof==='saltbox'){
+    const shift=span*.20;
+    return {z:(x,y)=>{const b=local(x,y)[1];return top-rise*Math.abs(b-shift)/(b<shift?span+shift:span-shift);},creases:[line(0,1,shift)],local};
+  }
+  if(p.roof==='pyramid')return {z:(x,y)=>{const [a,b]=local(x,y);return top-rise*Math.max(Math.abs(a)/long,Math.abs(b)/span);},creases:[line(1/long,-1/span,0),line(1/long,1/span,0)],local};
+  if(p.roof==='gambrel')return {z:(x,y)=>eave+rise*broken(Math.abs(local(x,y)[1])/span),creases:[line(0,1,-.48*span),line(0,1,0),line(0,1,.48*span)],local};
+  if(p.roof==='mansard'){
+    const d=Math.max(0,box.hl-box.hs),c=.48*span;
+    return {z:(x,y)=>{const [a,b]=local(x,y);return eave+rise*broken(Math.max(Math.abs(b),Math.abs(a)-d)/span);},creases:[line(0,1,0),line(1,-1,d),line(1,1,d),line(1,1,-d),line(1,-1,-d),line(0,1,c),line(0,1,-c),line(1,0,d+c),line(1,0,-d-c)],local};
+  }
+  if (p.roof === 'hip'||p.roof==='halfhip') {
+    const d = p.roof==='halfhip'?Math.max(0,box.hl-.45*box.hs):box.hl-box.hs;
     return {z: (x, y) => { const [a, b] = local(x, y); return top - slope * Math.max(Math.abs(b), Math.abs(a) - d); },
       creases: [[0, 1, 0], [1, -1, d], [1, 1, d], [1, 1, -d], [1, -1, -d]].map(([ka, kb, c]) => ({ka, kb, c})), local};
   }
@@ -297,21 +327,47 @@ function mats(low=false,lighting={skyTop:{value:new THREE.Color(0x7fa6d3)},skyHo
       // Stable per-façade window interiors and reflection, no extra map,
       // geometry, render pass or invented observation of residents.
       Object.assign(shader.uniforms,{homeSkyTop:lighting.skyTop,homeSkyHorizon:lighting.skyHorizon,homeNight:lighting.night});
-      shader.vertexShader='attribute float rocHomeSeed; varying float homeSeed; varying vec3 homeWorld,homeNormal;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nhomeSeed=rocHomeSeed;homeWorld=(modelMatrix*vec4(transformed,1.)).xyz;homeNormal=normalize(mat3(modelMatrix)*objectNormal);');
-      shader.fragmentShader='uniform vec3 homeSkyTop,homeSkyHorizon; uniform float homeNight; varying float homeSeed; varying vec3 homeWorld,homeNormal;\n'+shader.fragmentShader.replace('#include <color_fragment>', `
-        vec2 cellPx = fract(vMapUv) * vec2(208., 220.);
+      shader.vertexShader='attribute float rocHomeSeed; varying float homeSeed,homeProtected; varying vec3 homeWorld,homeNormal;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nhomeProtected=step(rocHomeSeed,-.5);homeSeed=rocHomeSeed<0.?-rocHomeSeed-1.:rocHomeSeed;homeWorld=(modelMatrix*vec4(transformed,1.)).xyz;homeNormal=normalize(mat3(modelMatrix)*objectNormal);');
+      shader.fragmentShader='uniform vec3 homeSkyTop,homeSkyHorizon; uniform float homeNight; varying float homeSeed,homeProtected; varying vec3 homeWorld,homeNormal;\n'+shader.fragmentShader.replace('#include <map_fragment>', `
+        // Keep all twelve material bins; stable edge seed varies sash width
+        // and height without extra geometry. Protect blank strips and
+        // reviewed neighborhood appearances; anchor the original sill.
+        vec2 homeCellPx=fract(vMapUv)*vec2(208.,220.);
+        float homeVariant=min(3.,floor(homeSeed*4.));
+        float homeSX=homeVariant<.5?.86:homeVariant<1.5?1.:homeVariant<2.5?1.15:1.03;
+        float homeSY=homeVariant<.5?.86:homeVariant<1.5?1.:homeVariant<2.5?1.04:.92;
+        float homeWarp=(1.-homeProtected)*step(0.,vMapUv.y)*smoothstep(25.,43.,homeCellPx.x)*(1.-smoothstep(165.,188.,homeCellPx.x));
+        vec2 homeWarped=vec2(104.+(homeCellPx.x-104.)/homeSX,60.+(homeCellPx.y-60.)/homeSY);
+        vec2 homeMappedPx=mix(clamp(mix(homeCellPx,homeWarped,homeWarp),vec2(.001),vec2(207.999,219.999)),homeCellPx,homeProtected);
+        #ifdef USE_MAP
+          diffuseColor*=texture2D(map,mix(floor(vMapUv)+homeMappedPx/vec2(208.,220.),vMapUv,homeProtected));
+        #endif
+      `).replace('#include <color_fragment>', `
+        vec2 cellPx = homeMappedPx;
         float trim=step(63.,cellPx.x)*step(cellPx.x,145.)*step(60.,cellPx.y)*step(cellPx.y,192.);
         diffuseColor.rgb*=mix(vColor.rgb,vec3(1.),trim);
         float hNear=1.-smoothstep(40.,105.,length(vViewPosition));
-        float homeGlass=step(70.5,cellPx.x)*step(cellPx.x,137.5)*step(69.,cellPx.y)*step(cellPx.y,183.);
-        homeGlass*=smoothstep(1.9,2.8,abs(cellPx.x-104.))*smoothstep(1.8,2.8,abs(cellPx.y-126.))*smoothstep(1.3,2.1,min(abs(cellPx.y-97.),abs(cellPx.y-155.)));
+        float homePane=step(70.5,cellPx.x)*step(cellPx.x,137.5)*step(69.,cellPx.y)*step(cellPx.y,183.);
+        float oldGlass=homePane*smoothstep(1.9,2.8,abs(cellPx.x-104.))*smoothstep(1.8,2.8,abs(cellPx.y-126.))*smoothstep(1.3,2.1,min(abs(cellPx.y-97.),abs(cellPx.y-155.)));
+        // Four common sash styles, still anonymous representative windows.
+        float central=1.-smoothstep(1.5,2.5,abs(cellPx.x-104.));
+        float meeting=1.-smoothstep(1.5,2.5,abs(cellPx.y-126.));
+        float six=1.-smoothstep(1.2,2.1,min(abs(cellPx.y-97.),abs(cellPx.y-155.)));
+        float muntin=homeVariant<.5?max(meeting,central*step(126.,cellPx.y)):homeVariant<1.5?max(meeting,central):homeVariant<2.5?max(central,max(meeting,six)):central;
+        float homeGlass=mix(homePane*(1.-muntin),oldGlass,homeProtected);
         float homeKind=fract(sin(dot(floor(vMapUv)+vec2(homeSeed*97.,homeSeed*131.),vec2(23.71,61.23)))*43758.5453);
         float homeBlind=step(.56,homeKind)*smoothstep(137.+homeKind*22.,140.+homeKind*22.,cellPx.y);
         float homeCurtain=step(.81,homeKind)*(1.-smoothstep(12.,22.,min(cellPx.x-70.5,137.5-cellPx.x)));
         float homeSlat=.94+.06*smoothstep(.35,.70,fract(cellPx.y*.32));
         vec3 homeInterior=mix(vec3(.030,.038,.041),vec3(.078,.070,.056),homeKind);
         homeInterior=mix(homeInterior,vec3(.23,.21,.17)*homeSlat,max(homeBlind,homeCurtain*.72));
-        diffuseColor.rgb=mix(diffuseColor.rgb,homeInterior,homeGlass*hNear*.85);
+        float paneEdge=smoothstep(0.,5.,min(min(cellPx.x-70.5,137.5-cellPx.x),min(cellPx.y-69.,183.-cellPx.y)));
+        vec3 deepInterior=homeInterior*mix(.55,1.,paneEdge);
+        // Replace only the painted glass/muntin region nearby. Existing
+        // trim, siding colour and far-distance compact texture stay intact.
+        vec3 sash=mix(deepInterior,vec3(.64,.62,.57),muntin);
+        diffuseColor.rgb=mix(diffuseColor.rgb,sash,homePane*hNear*.95*(1.-homeProtected));
+        diffuseColor.rgb=mix(diffuseColor.rgb,homeInterior,homeGlass*hNear*.85*homeProtected);
         // The negative wall UV is the separate exposed concrete foundation,
         // not siding painted grey. Block joints and a dark grade splash.
         float homeBase=1.-smoothstep(-.035,0.,vMapUv.y);
@@ -336,7 +392,7 @@ function mats(low=false,lighting={skyTop:{value:new THREE.Color(0x7fa6d3)},skyHo
     mediumPhotoSurface(wall,kind,{mode:"house",shutters:sh,gain:1.15,low});
     MATS.wall[kind + sh] = wall;
   }
-  MATS.roof = mediumPhotoSurface(new THREE.MeshStandardMaterial({map: shingleTex(), vertexColors: true, roughness: .92, side: THREE.DoubleSide}),"aggregate",{gain:.95});
+  MATS.roof = mediumPhotoSurface(new THREE.MeshStandardMaterial({map: shingleTex(), vertexColors: true, roughness: .92, side: THREE.DoubleSide}),"aggregate",{mode:"roof",gain:.95,low});
   MATS.trim = new THREE.MeshStandardMaterial({color: 0xf4f2ec, roughness: .6});
   MATS.door = new THREE.MeshStandardMaterial({map: entryTex(), roughness: .55});
   MATS.garageDoor = new THREE.MeshStandardMaterial({map: garageDoorTex(), roughness: .6});
@@ -355,14 +411,14 @@ export function buildHouses(plans, {V, ground, low = false,lighting}) {
   const box = (list, x, y, z, w, h, dep, rot, pitch=0) => list.push({x, y, z, w, h, dep, rot, pitch});
   const foundation = new THREE.Color(0x928e86); let detailBudget=low?120:480;
   for (const p of plans) {
-    const R = roofFn(p), wcol = new THREE.Color(p.siding), rcol = new THREE.Color(p.roofColour);
+    const R = houseRoofSurface(p), wcol = new THREE.Color(p.siding), rcol = new THREE.Color(p.roofColour);
     const key = p.sidingKind + p.shutters, wg = walls[key] ||= new Geo();
     const bottom = p.base - 1.2;
     // Walls: each edge cut where it crosses a crease, so the top follows the roof (gable ends rise to the ridge).
     const ring = p.ring;
     for (let i = 0; i < ring.length; i++) {
       const a = ring[i], b = ring[(i + 1) % ring.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < .05) continue;
-      wg.homeSeed=hashStr(String(p.id)+'|'+i)/4294967295;
+      const edgeSeed=hashStr(String(p.id)+'|'+i)/4294967295;wg.homeSeed=p.visualProtected?-1-edgeSeed:edgeSeed;
       wg.weather=faceWeather(p.weatherFeature||{id:p.id},{family:p.family,style:p.sidingKind,a,b,base:p.base,height:p.eave-p.base,street:p.frontEdge?.i===i,allowIvy:!p.garage&&p.frontEdge?.i!==i});
       const ts = [0, 1];
       for (const cr of R.creases) {
@@ -391,12 +447,23 @@ export function buildHouses(plans, {V, ground, low = false,lighting}) {
       }
     }
     // Roof: overhanging footprint cut along every crease into planar pieces.
+    roof.homeSeed=p.visualProtected?-1:0;
     const over = offsetRing(ring, p.overhang);
     let pieces = [over];
     for (const cr of R.creases) pieces = pieces.flatMap(q => splitPoly(q, cr, R.local));
     for (const q of pieces) {
-      const pts = q.map(([x, y]) => V(x, y, R.z(x, y))), uvs = q.map(([x, y]) => { const [a, b] = R.local(x, y); return [a / 2.2, b / 2.2]; });
+      const pts = q.map(([x, y]) => V(x, y, R.z(x, y)));
       const tris = THREE.ShapeUtils.triangulateShape(q.map(([x, y]) => new THREE.Vector2(x, y)), []);
+      let uvs=q.map(([x,y])=>{const [a,b]=R.local(x,y);return [a/2.2,b/2.2];});
+      if(!p.visualProtected&&tris.length){
+        // True plane metres keep the shingle courses parallel to the eave
+        // on hips/gables instead of skewing them across the sloped roof.
+        const [a,b,c]=tris[0].map(i=>new THREE.Vector3(...pts[i])),normal=b.clone().sub(a).cross(c.clone().sub(a)).normalize();
+        if(normal.y<0)normal.negate();
+        const tangent=new THREE.Vector3(0,1,0).cross(normal);
+        if(tangent.lengthSq()>.001){tangent.normalize();const slope=normal.clone().cross(tangent).normalize(),anchor=new THREE.Vector3(...V(p.box.cx,p.box.cy,p.eave));
+          uvs=pts.map(v=>{const d=new THREE.Vector3(...v).sub(anchor);return [d.dot(tangent)/2.2,d.dot(slope)/2.2];});}
+      }
       for (const [i, j, k] of tris) roof.tri(pts[i], pts[j], pts[k], uvs[i], uvs[j], uvs[k], rcol);
     }
     // Fascia board under the eaves (thin trim strip around the overhang edge).

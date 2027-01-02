@@ -16,7 +16,8 @@ function material(key, low) {
     ...(low ? {} : {map: maps.map, roughnessMap: maps.roughnessMap, normalMap: p.tex === 'glass' ? null : maps.normalMap})});
   m.name = 'form:' + key;
   const weather=!!['brickRed','brickBuff','stucco','block','stone','concrete','wood','metal','white'].includes(key);
-  if(!p.emit&&p.tex!=='glass'&&(low||weather))mediumPhotoSurface(m,p.tex,{gain:low?.9:.1,low,weather});
+  if(!p.emit&&p.tex!=='glass'&&(low||weather))mediumPhotoSurface(m,key==='wood'?'clapboard':key==='slate'?'aggregate':p.tex,{gain:low?.9:.1,low,weather});
+  else if(low&&key==='glass')mediumPhotoSurface(m,'glass',{mode:'glass',low});
   if (p.emit) { m.emissive.fromArray(p.emit); m.emissiveIntensity = .12; glowing.push(m); }
   cache.set(id, m); return m;
 }

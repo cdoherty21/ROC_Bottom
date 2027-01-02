@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';import path from 'node:path';import os from 'node:os';import zlib from 'node:zlib';import {createHash} from 'node:crypto';
-import {fitHeight,estimatedRoof,roofPhotoTone,materialRole,frontageDetails,MEDIUM_SOURCE,regionalHouseFamily,representativeHouseWall} from '../medium_building_core.mjs';
-import {planHouse,houseBays} from '../houses3d.js';
+import {fitHeight,estimatedRoof,roofPhotoTone,materialRole,frontageDetails,MEDIUM_SOURCE,regionalHouseFamily,representativeHouseWall,houseWindowScale} from '../medium_building_core.mjs';
+import {planHouse,houseBays,houseRoofSurface} from '../houses3d.js';
 import {FAMILIES} from '../city_families.mjs';
 import {packMediumRoof,toneKey} from '../tools/medium_roof_pack.mjs';
 const ring=[[0,0],[12,0],[12,8],[0,8]],base=22;
@@ -30,6 +30,31 @@ assert.equal(representativeHouseWall({id:'x'},9,110,16000,12000),null);
 const atlas=fs.readFileSync(new URL('../cloud/medium/building-detail.webp',import.meta.url)),attribution=JSON.parse(fs.readFileSync(new URL('../cloud/medium/material-sources.json',import.meta.url)));
 const sha=b=>createHash('sha256').update(b).digest('hex');
 assert.equal(sha(atlas),attribution.atlas_sha256);assert(atlas.length<300000);assert.equal(attribution.sources.length,8);assert(attribution.sources.every(s=>s.license==='CC0 1.0'));
+
+// New roof forms follow explicit source tags and keep the pre-existing
+// collision envelope, footprint identity and measured height invariant.
+const opts={id:'roof-source',ring,base,height:8.2,front:[0,-1],family:'colonial',key:'block',preserveHeight:true,heightEvidence:'USGS 3DEP LiDAR height'};
+const legacy=planHouse(opts);
+for(const [tag,form] of [['half-hipped','halfhip'],['gambrel','gambrel'],['mansard','mansard'],['skillion','skillion'],['saltbox','saltbox'],['pyramidal','pyramid']]){
+ const p=planHouse({...opts,roofShape:tag,roofDirection:'NE'}),R=houseRoofSurface(p);
+ assert.equal(p.roof,form);assert.equal(p.ring,legacy.ring);assert.equal(p.base,legacy.base);assert.equal(p.eave+p.rise,legacy.eave+legacy.rise);
+ assert(p.evidence.roof_shape.startsWith('OSM'));assert(R.creases.length<=9);
+ for(const [x,y] of ring)assert(Number.isFinite(R.z(x,y))&&R.z(x,y)>=p.eave-.5&&R.z(x,y)<=p.eave+p.rise+.0001);
+ const protectedPlan=planHouse({...opts,roofShape:tag,roofDirection:'NE',roofOrientation:'across',visualProtected:true});
+ assert.equal(protectedPlan.roof,legacy.roof);assert.equal(protectedPlan.roofBox.hl,legacy.box.hl);
+}
+const across=planHouse({...opts,roofShape:'gabled',roofOrientation:'across'});assert.equal(across.roofBox.hl,legacy.box.hs);assert.equal(across.roofBox.hs,legacy.box.hl);assert.equal(across.eave+across.rise,legacy.eave+legacy.rise);
+const skillion=planHouse({...opts,roofShape:'skillion',roofDirection:'90'}),skill=houseRoofSurface(skillion);
+assert(skill.z(0,4)>skill.z(12,4),'mapped direction east is downslope');
+const gambrel=planHouse({...opts,roofShape:'gambrel'}),g=houseRoofSurface(gambrel);
+assert(Math.abs(g.z(gambrel.box.cx,gambrel.box.cy)-gambrel.eave-gambrel.rise)<1e-8);
+assert.equal(g.creases.length,3);
+assert.equal(houseWindowScale(.1),.86);assert.equal(houseWindowScale(.3),1);assert.equal(houseWindowScale(.6),1.15);assert.equal(houseWindowScale(.9),1.03);assert.equal(houseWindowScale(.1,true),1);
+assert.equal(materialRole('fam_school'),'brick');
+const packed=fs.readFileSync(new URL('../cloud/medium/building-relief.webp',import.meta.url)),relief=JSON.parse(fs.readFileSync(new URL('../cloud/medium/relief-sources.json',import.meta.url)));
+assert.equal(sha(packed),relief.atlas_sha256);assert.equal(relief.source_atlas_sha256,sha(atlas));assert.equal(packed.length,relief.bytes);assert(packed.length<800000);
+assert.deepEqual(relief.resolution,[1024,512]);assert.equal(relief.normal_sources.length,8);assert(relief.normal_sources.every(s=>s.license==='CC0 1.0'&&s.physical_width_m>0&&s.normal_sha256.length===64));
+
 const root=fs.mkdtempSync(path.join(os.tmpdir(),'roc-medium-roof-')),map=path.join(root,'map'),source=path.join(root,'source');
 const put=(p,d)=>fs.writeFileSync(p,zlib.gzipSync(JSON.stringify(d))),read=p=>JSON.parse(zlib.gunzipSync(fs.readFileSync(p)));
 try{

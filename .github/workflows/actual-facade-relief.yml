@@ -1,0 +1,64 @@
+name: Actual representative facade photo relief
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+jobs:
+  actual:
+    if: github.head_ref == 'dot/representative-facade-relief'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        quality: [low, auto]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+      - uses: actions/checkout@v4
+        with:
+          ref: 908d2a9fc9e71096ab8e61a040fdb0421ad8a54d
+          path: work/live
+          fetch-depth: 1
+      - uses: actions/checkout@v4
+        with:
+          ref: f81090502b271a91277c1c782b7d2039d9cbe91f
+          path: work/base-source
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install playwright pillow numpy
+      - run: playwright install --with-deps chromium
+      - run: node tests/test_medium_buildings.mjs
+      - name: Stage same source map and runtime revisions
+        run: |
+          mkdir -p work/base-source/work
+          ln -s ../../live work/base-source/work/live
+          (cd work/base-source && python qa/stage_published_runtime.py)
+          python qa/stage_published_runtime.py
+      - name: Source coverage and photo atlas integrity
+        if: matrix.quality == 'low'
+        run: |
+          mkdir -p qa-facade-low
+          PYTHONPATH=. python tools/medium_coverage.py --map work/live/map --photoreal work/live/photoreal > qa-facade-low/coverage.json
+          python - <<'PY'
+          from PIL import Image
+          import numpy as np
+          from pathlib import Path
+          a=np.array(Image.open('cloud/medium/building-detail.webp').convert('RGB'))
+          b=np.array(Image.open('cloud/medium/building-relief.webp').convert('RGB'))
+          assert a.shape==b.shape and np.array_equal(a[:,:,0],b[:,:,0])
+          print('Packed atlas retains source luminance byte-for-byte.')
+          PY
+      - name: Actual matched renders and player movement
+        run: python -u qa/check_representative_facades.py work/base-source/work/main-fixture work/main-fixture qa-facade-${{ matrix.quality }} ${{ matrix.quality }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: actual-facade-${{ matrix.quality }}
+          path: qa-facade-${{ matrix.quality }}

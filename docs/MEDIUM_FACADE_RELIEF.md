@@ -1,0 +1,12 @@
+# Representative buildings — photo relief and source form upgrade
+
+This is a shared representative architecture improvement, not an individually photo-scanned inventory. Existing source footprints, mapped heights, collisions and authored/photoreal models remain authoritative. All visual decisions apply via the existing family pipeline, not an instance-by-instance asset library.
+
+- 22 existing family classifications continue to determine architectural facade style. Material roles reuse one 1024×512 packed atlas: original CC0 captured luminance remains byte-identical in R, authentic source tangent normal XY in G/B. No new sampler or per-building draw geometry. Near-surface shading adds physical scale, material relief and reflected sky glazing, not baked photographs of individual Rochester buildings.
+- Generic residential roofs additionally respect available mapped tags for half-hipped, gambrel, mansard, skillion, saltbox and pyramidal forms as well as roof direction/orientation. The existing source height envelope and footprint/collision do not change. Orientation is visual only. Missing/uncertain roof tags retain existing estimates. Existing reviewed frontage preserves the prior style.
+- Stable building-edge seeds vary the window proportions and sash patterns of generic houses. The existing architectural family scale remains. Roof texture units use actual plane-aligned distances for generic houses.
+- Protected authored/reviewed building photos and existing hand-built assets remain unchanged; their previous material treatment is retained. Generic relief fades appropriately with distance. Low uses an inexpensive sky reflection in the existing window mask; Auto keeps the existing richer glazing.
+
+The atlas is 757,308 raw bytes versus the old 216,502-byte photo luminance atlas. Runtime normal-path download increases 540,806 bytes (not per building). Both dimensions and texture count remain the same; original source file remains available solely for fallback/reproduction. All eight sources are free CC0 Poly Haven materials, listed with width, official URL and checksum in cloud/medium/relief-sources.json. tools/medium_relief_atlas.py regenerates them, with exact source hashes, without a production network request.
+
+The matched-browser workflow renders actual source-map representative houses, downtown and industrial areas at the same camera/time/quality, measures draw/geometry/GPU-finished render cost, and checks collision envelope and walking. Software Chromium timing is not laptop hardware FPS.

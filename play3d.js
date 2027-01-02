@@ -38,7 +38,7 @@ import {BASIS, boards, civicExteriorKind, civicFacadePanels, civicExteriorBoards
 import {makeCrown, updateCrowns, eastmanHQ, sibleySquare, sibleyClock, plazaMast} from '/landmarks3d.js';
 import {RECON, listReconstructions, loadReconstructions} from '/recon3d.js';
 import {isHouse, planHouse, buildHouses, blockFamily, storeysFor, roofColourFrom} from '/houses3d.js';
-import {mediumPhotoSurface} from '/medium_building_photo.js';
+import {mediumPhotoSurface,setMediumPhotoLighting} from '/medium_building_photo.js';
 import {faceWeather,wearVertex} from '/facade_weathering_core.mjs';
 import {rooftopUnits, rooftopMesh} from '/rooftop_core.mjs';
 import {estimatedRoof, roofPhotoTone, MEDIUM_SOURCE, regionalHouseFamily, representativeHouseWall} from '/medium_building_core.mjs';
@@ -55,6 +55,7 @@ import {createShell, worldFrameMode, createActorStartupGate} from '/game_shell.j
 import {previewMissionFromQuery,normalStoryURL} from '/story_menu.mjs';
 import {GameClock, skyAt, density, START_HOUR, SAVE_KEY, readSave} from '/world_sim.js';
 import {Weather, SNOW, NIGHT, WET, SIGHT, snowify, WET_SKY_TOP, WET_SKY_HORIZON} from '/weather.js';
+setMediumPhotoLighting({skyTop:FX.skyTop,skyHorizon:FX.skyHorizon,night:NIGHT});
 import {Radio} from '/radio.js';
 import {Life} from '/life.js';
 import {mainCurbPlan, curbPanels, roadJunctions} from '/curb_layout.mjs';
@@ -2319,7 +2320,8 @@ function buildChunk(id, features, d, streets, packedStalls) {
               wall = painted.get(s);
             }
             wall.datum=[base,top];
-            wall.weather=(!look&&!exported&&!textured&&!registration&&!powers&&(GENERIC.has(s)||/^(?:auto_|fam_)/.test(s)))?faceWeather(f,{family:family?.family||s,style:s,a:a0,b:b0,base,height:top-base,street:street!==null,covered,adjacent:against,ground:part.lo==null,allowIvy:!shopfront&&!recess}):null;
+            const mediumEligible=!look&&!exported&&!textured&&!registration&&!powers&&(GENERIC.has(s)||/^(?:auto_|fam_)/.test(s));
+            wall.weather=mediumEligible?(faceWeather(f,{family:family?.family||s,style:s,a:a0,b:b0,base,height:top-base,street:street!==null,covered,adjacent:against,ground:part.lo==null,allowIvy:!shopfront&&!recess})||(/glass/i.test(s)?{ax:a0[0],ay:a0[1],dx:0,dy:0,base,anchor:0,strength:.001,ivyHeight:0}:null)):null;
             if (!(textured && wall===libertyBatches.get(lp.name) &&
                 recessedPhoto(lp.name,wall,p,q,lo,hi,u0,u1,v0,v1,nrm))) {
               wall.tri(V(p[0], p[1], lo), V(q[0], q[1], lo), V(q[0], q[1], hi), nrm, [u0, v0], [u1, v0], [u1, v1], col);
@@ -2524,7 +2526,7 @@ function buildChunk(id, features, d, streets, packedStalls) {
         roofColour: roofTag || sampled || h.f.roof_swatch || frontage?.roofColour || roofPhotoTone(h.f) || (h.f.regional_placeholder?estimatedRoof(h.f,h.height):null), garage: h.garage,
         preserveHeight:!!h.f.regional_placeholder, heightEvidence:h.heightEvidence,
         roofSource: roofTag ? 'OSM roof:colour' : sampled ? 'aerial photo sample' : h.f.roof_swatch ? 'NYS aerial estimate' : frontage?.roofColour ? 'NYS ITS spring 2023 ortho; interpreted roof tone' : roofPhotoTone(h.f) ? MEDIUM_SOURCE : h.f.regional_placeholder ? "estimated representative roof finish" : null,
-        wallColour: wallColour(h.f), wallMaterial: mappedMaterial || representative, wallMaterialSource:representative ? "representative neighborhood material estimate" : null, roofShape: h.f.tags?.['roof:shape'] || frontage?.roofShape, sourceSiding:!mappedMaterial?frontage?.sidingKind:null, weatherFeature:{id:h.f.id,tags:h.f.tags,architecture:h.f.architecture}};
+        wallColour: wallColour(h.f), wallMaterial: mappedMaterial || representative, wallMaterialSource:representative ? "representative neighborhood material estimate" : null, roofShape: h.f.tags?.['roof:shape'] || frontage?.roofShape, roofOrientation:h.f.tags?.['roof:orientation'], roofDirection:h.f.tags?.['roof:direction'], visualProtected:!!(frontage||wallColour(h.f)||h.f._zoningProtected), sourceSiding:!mappedMaterial?frontage?.sidingKind:null, weatherFeature:{id:h.f.id,tags:h.f.tags,architecture:h.f.architecture}};
       let plan = planHouse(args);
       // A dated style must not displace the measured roof height.
       if (assessed && plan && h.height!=null && Math.abs(plan.eave+plan.rise-h.base-h.height)>.35) plan=planHouse({...args,family:inferred});

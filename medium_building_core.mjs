@@ -42,6 +42,7 @@ export function representativeHouseWall(f,height,area,x,y){
 }
 export function materialRole(style){
   if(/glass/i.test(style))return null;
+  if(style==='fam_school')return 'brick'; // this family paints wide ribbon windows into red brick
   if(/clapboard|wood|door|timber/i.test(style))return 'clapboard';
   if(/vinyl|house/i.test(style))return 'vinyl';
   if(/shingle|weathered/i.test(style))return 'weathered';
@@ -52,6 +53,9 @@ export function materialRole(style){
   if(/concrete|precast|school|hospital|stucco|block/i.test(style))return 'concrete';
   return null;
 }
+// Four representative sash proportions sampled from the existing stable edge seed.
+// Geometry and material bins are unchanged; the same scale aligns shallow sills.
+export function houseWindowScale(seed,protectedVisual=false){if(protectedVisual)return 1;return [.86,1,1.15,1.03][Math.max(0,Math.min(3,Math.floor(seed*4)))];}
 // Limit extras to shallow, visual-only facade details. No changes to collision.
 export function frontageDetails(plan,bays,max=8){
   const e=plan.frontEdge;if(!e||plan.garage||e.L<4||max<=0)return [];
@@ -59,13 +63,13 @@ export function frontageDetails(plan,bays,max=8){
   if(height<1.8)return [];
   if(bays<2)return [];
   const courses=Math.max(1,Math.floor(plan.storeys)),floorH=Math.min(2.75,height/courses);
-  const floors=Math.min(2,courses),out=[];
+  const floors=Math.min(2,courses),out=[],scale=houseWindowScale(hash(String(plan.id)+'|'+e.i)/4294967295,plan.visualProtected);
   for(let row=0;row<floors;row++)for(let i=0;i<bays;i++){
     if(out.length>=max)return out;
     const t=(i+.5)/bays, x=e.ax+(e.bx-e.ax)*t+e.nx*.07,y=e.ay+(e.by-e.ay)*t+e.ny*.07;
     // Only sills that align with the actual repeated texture bay (centre entry excluded).
     if(row===0&&Math.abs(t-.5)*e.L<1.0)continue;
-    out.push({x,y,z:floor+(.85/2.75)*floorH+row*floorH-.07,w:Math.min(.98,e.L/bays*.5),h:.085,depth:.16,rot:Math.atan2(e.by-e.ay,e.bx-e.ax)});
+    out.push({x,y,z:floor+(.85/2.75)*floorH+row*floorH-.07,w:Math.min(.98*scale,e.L/bays*.5),h:.085,depth:.16,rot:Math.atan2(e.by-e.ay,e.bx-e.ax)});
   }
   return out;
 }
