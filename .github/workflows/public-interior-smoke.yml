@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   browser:
-    if: startsWith(github.head_ref, 'dot/riverside-public-interiors') || github.head_ref == 'dot/terrain-interior-integration'
+    if: startsWith(github.head_ref, 'dot/riverside-public-interiors') || github.head_ref == 'dot/terrain-interior-integration' || github.head_ref == 'dot/parking-lot-overhaul'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     strategy:
