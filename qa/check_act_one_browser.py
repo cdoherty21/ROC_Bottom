@@ -379,9 +379,14 @@ try:
     p=info()['state'];assert not page.evaluate('roc3d.ow().story.cinematic.active');progress({'mission':mid,'step':old['step'],'work':old['work'],'type':typ,'next':p['step'],'index':p['index']})
     if os.environ.get('ROC_QA_DRIVE_ONLY')=='1':assert mid==2 and old['step']==0 and p['step']==1 and not errors;record('result','PASS');browser.close();sys.exit(0)
     if mid==1 and old['step']==4 and depot_inside() and p['active']:
-     before=loc();state=p.copy();page.evaluate('roc3d.writeSave()');reload_title(mid);after=loc();now=info()['state']
+     # Let normal locomotion finish before saving, then compare against the
+     # actual persisted position (not a pre-save frame sampled while moving).
+     wait('Math.abs(roc3d.me.speed||0)<.025&&Math.hypot(roc3d.me.vx||0,roc3d.me.vy||0)<.04',10000)
+     state=p.copy();saved=page.evaluate("""()=>{const r=roc3d;if(!r.writeSave())throw Error('physical world save refused');return JSON.parse(localStorage.getItem('roc.save.v1'))}""")
+     assert not saved.get('storyInterior') and not saved['driving'],saved
+     before=saved['player'];reload_title(mid);after=loc();now=info()['state']
      assert (now['index'],now['step'],now['work'])==(state['index'],state['step'],state['work'])
-     assert not indoor_active() and math.hypot(before['x']-after['x'],before['y']-after['y'])<.20,(before,after);record('physicalDepotReload',after)
+     assert not indoor_active() and math.hypot(before['x']-after['x'],before['y']-after['y'])<.045 and abs(before['z']-after['z'])<.10,(before,after);record('physicalDepotReload',{'saved':before,'restored':after})
     if not checkpoint_done and p['active'] and (indoor_active() or mid==4 and p['step']>=2):
      checkpoint_done=True;before=p.copy();inside_before=room_position() if indoor_active() else None;room_id=page.evaluate('roc3d.storyInterior().id') if inside_before else None
      page.evaluate('roc3d.writeSave()');reload_title(mid);after=info()['state'];assert (before['index'],before['step'],before['work'],before.get('vehicleToken'))==(after['index'],after['step'],after['work'],after.get('vehicleToken'));record(f'checkpointReload{mid}',after)
