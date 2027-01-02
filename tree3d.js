@@ -202,7 +202,7 @@ function treeFallMatrix(matrix,angle){
 export function tipTree(x,y,angle){
  const key=breakawayKey('sapling',x,y);if(fallenTrees.has(key))return;
  fallenTrees.set(key,angle);
- for(const rec of planted)for(const B of rec.buckets)for(const t of B.trees)if(t.key===key){treeFallMatrix(t.matrix,angle);treeFallMatrix(t.stem,angle);}
+ for(const rec of planted)for(const B of rec.buckets)for(const t of B.trees)if(t.key===key){treeFallMatrix(t.matrix,angle);treeFallMatrix(t.stem,angle);t.farBounds=null;B.farBounds=null;B.farDirty=true;}
  // Force the existing instance pools to reflect the fallen pose on their
  // next bounded refresh, even if the camera is stationary.
  lastWinter=null;lastTime=0;
@@ -213,7 +213,7 @@ export function plantTrees(trees, group, {groundAt, woodMat, leafMat, seed = 1, 
   const q = new THREE.Quaternion(), s = V3(), p = V3();
   lists.forEach((list, k) => {
     if (!list.length) return;
-    const B = {k, trees: list.map(({t:[x,y,h,r],look,record,bark}) => {
+    const B = {k, farDirty:true, culled:false, trees: list.map(({t:[x,y,h,r],look,record,bark}) => {
       // Height from LiDAR; the crown width follows the measured radius but only within 25-30 % of the archetype's own shape.
       const hh = Math.max(4, h), rr = Math.max(1.6, Math.min(7, r || hh * .3)), sxz = hh * Math.max(.75, Math.min(1.3, rr / (hh * arch[k].ratio)));
       const matrix=new THREE.Matrix4().compose(p.set(x, groundAt(x,y,record)-.02,-y),q.setFromAxisAngle(UP,look.angle),s.set(sxz*look.width,hh,sxz*look.depth));
@@ -225,29 +225,48 @@ export function plantTrees(trees, group, {groundAt, woodMat, leafMat, seed = 1, 
     })};
     for (const lod of ['far', 'dist']) {
       const g = arch[k][lod], wood = new THREE.InstancedMesh(g.wood, woodMat, list.length), leaves = new THREE.InstancedMesh(g.leaves, leafMat, list.length); leaves.setColorAt(0, new THREE.Color(1, 1, 1)); wood.setColorAt(0,new THREE.Color(1,1,1));
-      wood.castShadow = leaves.castShadow = shadows; leaves.receiveShadow = true; group.add(wood, leaves); B[lod] = {wood, leaves};
+      wood.castShadow = leaves.castShadow = shadows; leaves.receiveShadow = true; wood.name='roc-tree-'+lod+'-wood';leaves.name='roc-tree-'+lod+'-leaves';group.add(wood, leaves); B[lod] = {wood, leaves};
     }
     deal(B); rec.buckets.push(B);
   });
   planted.add(rec);
 }
 const tint = new THREE.Color();
-function deal(B, winter = false) {
+function deal(B, winter = false, cull = false) {
   for (const [lod, level] of [['far', 1], ['dist', 0]]) {
     const {wood, leaves} = B[lod]; let n = 0;
-    for (const t of B.trees) if (t.level === level) { wood.setMatrixAt(n, t.matrix); wood.setColorAt(n,tint.setRGB(...t.bark)); leaves.setMatrixAt(n, t.matrix); leaves.setColorAt(n, tint.setRGB(...t.color)); n++; }
+    for (const t of B.trees) if (t.level === level && (!cull || t.farInView)) { wood.setMatrixAt(n, t.matrix); wood.setColorAt(n,tint.setRGB(...t.bark)); leaves.setMatrixAt(n, t.matrix); leaves.setColorAt(n, tint.setRGB(...t.color)); n++; }
     wood.count = leaves.count = n;
     // The active subset changes with LOD and when a tree falls.
-    if (n) { wood.computeBoundingSphere(); leaves.computeBoundingSphere(); }
+    wood.frustumCulled=leaves.frustumCulled=!cull;
+    if(n&&!cull){wood.computeBoundingSphere();leaves.computeBoundingSphere();}
     wood.visible = n > 0; leaves.visible = n > 0 && (!winter || B.k === 4); wood.instanceMatrix.needsUpdate = wood.instanceColor.needsUpdate = leaves.instanceMatrix.needsUpdate = leaves.instanceColor.needsUpdate = true;
   }
+  B.culled=cull;B.farDirty=false;
 }
 
 // Choose detail by distance on the normal streaming cadence. On Low (no
 // shadow or mirror passes), also check the selected trees on every turn.
 // Keep the full selection for other cameras and for offscreen shadow casters.
 let pool = null, lastAt = V3(1e9, 0, 0), lastTime = -Infinity, lastWinter = null;
-let selected = [];
+let selected = [], farViewCull=true, farWasCulled=false;
+// Diagnostics used by the matched-camera regression; disabling this does not
+// disable the older near-tree or native Three mesh-frustum culling.
+export function setFarTreeCullingEnabled(enabled,refresh=false){
+ farViewCull=!!enabled;
+ // Review harness may force the normal LOD update before a matched pair.
+ // Production never passes refresh; its distance/cadence is unchanged.
+ if(refresh){lastTime=-Infinity;lastAt.set(1e9,0,0);}
+}
+export function treeCullingStats(){
+ let resident=0,farSelected=0,farDrawn=0,buckets=0,culledBuckets=0,nearDrawn=0;
+ for(const r of planted)if(r.group.parent)for(const B of r.buckets){
+   buckets++;resident+=B.trees.length;farSelected+=B.trees.reduce((n,t)=>n+(t.level!==2?1:0),0);
+   farDrawn+=B.far.wood.count+B.dist.wood.count;if(B.culled)culledBuckets++;
+ }
+ if(pool)for(const B of pool)nearDrawn+=B.w.count;
+ return {resident,farSelected,farDrawn,nearSelected:selected.length,nearDrawn,buckets,culledBuckets,hidden:farSelected-farDrawn};
+}
 const frustum = new THREE.Frustum(), projection = new THREE.Matrix4();
 const partBox = new THREE.Box3();
 function nearBounds(t, geometry) {
@@ -261,12 +280,66 @@ function nearBounds(t, geometry) {
   return box.expandByScalar(.01);
 }
 
+// AABB classification without allocating corners. Use complete geometry bounds,
+// which already include the maximum wind displacement. A subtree completely
+// outside the live camera contributes no Low-mode draw, while all world data,
+// LOD selection, transforms, collisions and simulation remain resident.
+export function treeBoxClass(frustum,box){
+  let inside=true;
+  for(const p of frustum.planes){
+    const {x,y,z}=p.normal,a=box.min,b=box.max;
+    const hi=x*(x>=0?b.x:a.x)+y*(y>=0?b.y:a.y)+z*(z>=0?b.z:a.z)+p.constant;
+    if(hi<0)return -1;
+    const lo=x*(x>=0?a.x:b.x)+y*(y>=0?a.y:b.y)+z*(z>=0?a.z:b.z)+p.constant;
+    if(lo<0)inside=false;
+  }
+  return inside?1:0;
+}
+function farBounds(B){
+  if(B.farBounds)return B.farBounds;
+  const arch=treeArchetypes()[B.k],bounds=new THREE.Box3().makeEmpty();
+  for(const t of B.trees){
+    if(!t.farBounds){
+      const box=new THREE.Box3().makeEmpty();
+      for(const lod of ['far','dist'])for(const part of ['wood','leaves']){
+        const g=arch[lod][part];if(!g.boundingBox)g.computeBoundingBox();
+        box.union(partBox.copy(g.boundingBox).applyMatrix4(t.matrix));
+      }
+      t.farBounds=box.expandByScalar(.06);
+    }
+    bounds.union(t.farBounds);
+  }
+  return B.farBounds=bounds;
+}
+function showFar(cull,winter,lowCamera){
+  if(!cull&&!lowCamera&&!farWasCulled)return;
+  farWasCulled=cull;
+  for(const rec of planted){
+    if(!rec.group.parent)continue;
+    for(const B of rec.buckets){
+      if(!cull){if(B.culled||B.farDirty)deal(B,winter,false);continue;}
+      const mode=treeBoxClass(frustum,farBounds(B));
+      // Whole-tree groups inside/outside don't require individual tests.
+      // On a camera turn, compact only batches whose visible subset changed.
+      let dirty=B.farDirty||!B.culled||B.viewMode!==mode;
+      if(mode===0||dirty){
+        for(const t of B.trees){
+          const visible=mode===1||mode===0&&frustum.intersectsBox(t.farBounds);
+          if(t.farInView!==visible){t.farInView=visible;dirty=true;}
+        }
+      }
+      B.viewMode=mode;
+      if(dirty)deal(B,winter,true);
+    }
+  }
+}
 function showNear(camera, cull, refresh) {
   if (!pool) return;
   if (cull) {
     camera.updateWorldMatrix(true, false);
     frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
   }
+  showFar(cull&&farViewCull,lastWinter??false,cull);
   for (const t of selected) {
     const visible = !cull || frustum.intersectsBox(t.bounds);
     if (visible !== t.inView) { t.inView = visible; pool[t.k].dirty = true; }
@@ -291,7 +364,7 @@ function showNear(camera, cull, refresh) {
 }
 
 export function tickTrees(scene, camera, {woodMat, leafMat, low = false, shadows = true,winter=false}) {
-  const cull = low && !shadows;
+  const cull=low&&!shadows;
   const now = performance.now();
   if (now - lastTime < 350) return showNear(camera, cull, false);
   lastTime = now;
@@ -302,7 +375,7 @@ export function tickTrees(scene, camera, {woodMat, leafMat, low = false, shadows
   const near = [], turned = winter !== lastWinter; lastWinter = winter; lastAt.copy(c);
   for (const rec of planted) if (rec.live) for (const B of rec.buckets) for (const t of B.trees) { t.d = Math.hypot(t.x - c.x, t.z - c.z); if (t.d < range) near.push(t); }
   near.sort((a, b) => a.d - b.d); near.length = Math.min(near.length, cap); const next = new Set(near);
-  for (const rec of planted) if (rec.live) for (const B of rec.buckets) { let moved = turned; for (const t of B.trees) { const l = next.has(t) ? 2 : t.d < mid + (t.level ? 8 : -8) ? 1 : 0; if (l !== t.level) { t.level = l; moved = true; } } if (moved) deal(B, winter); }
+  for (const rec of planted) if (rec.live) for (const B of rec.buckets) { let moved = turned; for (const t of B.trees) { const l = next.has(t) ? 2 : t.d < mid + (t.level ? 8 : -8) ? 1 : 0; if (l !== t.level) { t.level = l; moved = true; } } if(moved){if(cull)B.farDirty=true;else deal(B,winter);} }
   selected = near;
   if (cull) for (const t of selected) nearBounds(t, arch[t.k].near);
   showNear(camera, cull, true);
