@@ -14,7 +14,7 @@ with sync_playwright() as p:
  try:
   page.goto(f'http://127.0.0.1:{server.server_port}/?quality=low&fresh=1&hold=1',wait_until='domcontentloaded',timeout=120000)
   page.wait_for_selector('#gs-start:not(.gs-hide)',timeout=240000);page.locator('#gs-free-roam').click()
-  page.wait_for_function("""async v=>{const H=await import('./humanoid.js?v='+v);return roc3d?.me?.ready&&H.humanoidReady()&&!roc3d.shell()?.opaqueMenu}""",arg=version,timeout=300000)
+  page.wait_for_function("""async v=>{const H=await import('./humanoid.js?v='+v);return roc3d?.me?.ready&&H.humanoidReady()&&roc3d.ow()?.car?.placed&&!!roc3d.clock()&&!!roc3d.weather()&&!roc3d.shell()?.opaqueMenu}""",arg=version,timeout=300000)
   result=page.evaluate("""async v=>{
     const R=roc3d,T=await import('./vendor/three.module.min.js'),O=await import('./open_world.js?v='+v);
     R.clock().running=false;
