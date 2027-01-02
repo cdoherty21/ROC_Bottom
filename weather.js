@@ -1,4 +1,5 @@
 import {illuminate} from '/optics.mjs';
+import {Airborne} from '/weather_volume.js';
 // Weather and seasons for the browser build: sun, gloom, rain and snow (falling particles, wet streets,
 // snow cover on ground and roofs), four seasons for the trees (lilac spring, green summer, red-orange fall,
 // bare winter) and time of day (day, golden hour, dusk). Auto weather changes every few minutes, weighted
@@ -57,11 +58,7 @@ export class Weather {
     for (let i = 0; i < n; i++) { const x = (Math.random() - .5) * 70, y = Math.random() * 40, z = (Math.random() - .5) * 70; rp.set([x, y, z, x + .05, y - .9, z], i * 6); }
     const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.BufferAttribute(rp, 3));
     this.rain = new THREE.LineSegments(rg, new THREE.LineBasicMaterial({color: 0xaebac4, transparent: true, opacity: .45, depthWrite: false}));
-    const sp = new Float32Array(n * 3); for (let i = 0; i < n; i++) sp.set([(Math.random() - .5) * 70, Math.random() * 40, (Math.random() - .5) * 70], i * 3);
-    const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sp, 3));
-    const flake = document.createElement('canvas'); flake.width = flake.height = 32; const g = flake.getContext('2d');
-    const grd = g.createRadialGradient(16, 16, 0, 16, 16, 16); grd.addColorStop(0, '#fff'); grd.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = grd; g.fillRect(0, 0, 32, 32);
-    this.snow = new THREE.Points(sg, new THREE.PointsMaterial({size: .32, map: new THREE.CanvasTexture(flake), transparent: true, depthWrite: false, opacity: .9}));
+    this.airborne=new Airborne(api.low);this.snow=this.airborne.mesh;
     for (const o of [this.rain, this.snow]) { o.frustumCulled = false; o.visible = false; o.renderOrder = 5; api.scene.add(o); }
     this.road0 = {color: api.road.color.clone(), rough: api.road.roughness};
     this.walk0 = {color: api.walk.color.clone(), rough: api.walk.roughness};
@@ -166,7 +163,7 @@ export class Weather {
     TREE_WINTER.value = s === 'winter' ? 1 : 0; this.crownMat.visible = true; // deciduous leaves hidden; evergreens remain
     this.targetSnow = this.kind === 'snow' ? 1 : s === 'winter' ? .7 : 0;
     this.targetWet = this.kind === 'rain' || this.kind === 'wet' ? 1 : this.kind === 'snow' ? .4 : 0; // wet: just after rain, puddles and reflections without falling rain
-    this.rain.visible = this.kind === 'rain'; this.snow.visible = this.kind === 'snow';
+    this.rain.visible = this.kind === 'rain' && !a.blocked?.();
   }
   tick(dt) {
     const a = this.api, c = a.camera.position; TREE_WIND.value=(TREE_WIND.value+Math.min(.1,dt))%4096;
@@ -178,10 +175,15 @@ export class Weather {
     a.road.roughness = this.road0.rough + (.47 - this.road0.rough) * WET.value; a.road.color.copy(this.road0.color).multiplyScalar(1 - .19 * WET.value);
     a.walk.roughness = this.walk0.rough + (.58 - this.walk0.rough) * WET.value; // damp, not mirror-like
     a.walk.color.copy(this.walk0.color).multiplyScalar(1 - .2 * WET.value).lerp(new THREE.Color(.95, .96, .98), SNOW.value * .5);
+    const blocked=!!a.blocked?.();
+    this.rain.visible=this.kind==='rain'&&!blocked;
+    this.airborne.tick(dt,a.camera,a.renderer,this.kind,this.season,blocked,a.haze,NIGHT.value);
     if (this.rain.visible) { this.rain.position.set(c.x, c.y - 20, c.z); const p = this.rain.geometry.attributes.position, arr = p.array;
-      for (let i = 0; i < arr.length; i += 6) { arr[i + 1] -= 22 * dt; arr[i + 4] -= 22 * dt; if (arr[i + 4] < 0) { arr[i + 1] += 40; arr[i + 4] += 40; } } p.needsUpdate = true; }
-    if (this.snow.visible) { this.snow.position.set(c.x, c.y - 20, c.z); const p = this.snow.geometry.attributes.position, arr = p.array, t = performance.now() / 1000;
-      for (let i = 0; i < arr.length; i += 3) { arr[i + 1] -= 1.3 * dt; arr[i] += Math.sin(t + i) * .4 * dt; if (arr[i + 1] < 0) arr[i + 1] += 40; } p.needsUpdate = true; }
+      // Lean the streaks with wind, wrap horizontally to preserve density.
+      const drift=2.3*dt;
+      for (let i = 0; i < arr.length; i += 6) { arr[i] += drift; if(arr[i]>35)arr[i]-=70; arr[i+3]=arr[i]+.105;
+        arr[i + 1] -= 22 * dt; arr[i + 4] -= 22 * dt; if (arr[i + 4] < 0) { arr[i + 1] += 40; arr[i + 4] += 40; } } p.needsUpdate = true; }
+
   }
   get label() { return {sun: 'Sunny', gloom: 'Gloomy', rain: 'Rain', wet: 'After the rain', snow: 'Snow'}[this.kind] + ' · ' + this.season[0].toUpperCase() + this.season.slice(1); }
 }

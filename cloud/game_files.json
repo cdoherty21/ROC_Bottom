@@ -201,6 +201,7 @@
   "/wardrobe.js": "wardrobe.js",
   "/water3d.js": "water3d.js",
   "/weather.js": "weather.js",
+  "/weather_volume.js": "weather_volume.js",
   "/wet_reflect.js": "wet_reflect.js",
   "/world.js": "world.js",
   "/world_sim.js": "world_sim.js",
