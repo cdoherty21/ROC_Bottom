@@ -52,6 +52,15 @@ assert(sourcePlan.markings.length<=HIGHWAY_VISUAL_LIMITS.low.markings);assert(re
 assert(optical.every(o=>o.material.transparent&&!o.material.depthWrite&&!o.castShadow&&o.geometry.getAttribute('position').count>0));
 assert(render.group.children.filter(o=>o.isInstancedMesh).length<=5,'members, footings, lenses and route plates batched');
 assert(render.disposables.every(x=>typeof x.dispose==='function'));
-render.group.traverse(o=>{if(o.isInstancedMesh)o.dispose()});for(const x of render.disposables)x.dispose();
-delete globalThis.document;
 console.log('Highway render planning: source tags, exact map tile, non-paved support gates, deterministic bounded wear, bridge end joints and two batched optical meshes passed.');
+
+const leftOnly=planHighwayVisuals([main,ramp],bounds,{...options,safeSupport:(x,y)=>y>5}).signs.find(s=>s.label.exit==='25');
+assert(leftOnly&&leftOnly.kind==='cantilever'&&leftOnly.left&&!leftOnly.right,'median-only sign may use clear left support');
+for(const s of sourcePlan.signs.filter(s=>s.kind!=='route'))for(const p of [s.left,s.right].filter(Boolean))for(const f of [0,.28,1.18])assert(!sourcePavement(p[0]+s.dx*f,p[1]+s.dy*f),'each gantry footing clear of mapped pavement');
+assert(sourcePlan.delineators.length>0&&sourcePlan.delineators.length<=HIGHWAY_VISUAL_LIMITS.low.delineators);
+assert(sourcePlan.delineators.every(p=>!sourcePavement(p.x,p.y)&&p.side!==0));
+assert.equal(render.group.getObjectByName('highway-ramp-reflectors').count,sourcePlan.delineators.length);
+const leftRender=buildHighwayVisuals({features:[main,ramp],bounds,onRoad,safeSupport:(x,y)=>y>5,ground:()=>0,low:true});
+assert(leftRender.group.userData.rocHighway.signs.some(s=>s.left&&!s.right&&s.kind==='cantilever'));
+for(const r of [render,leftRender]){r.group.traverse(o=>{if(o.isInstancedMesh)o.dispose()});for(const x of r.disposables)x.dispose();}
+delete globalThis.document;
