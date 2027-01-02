@@ -63,19 +63,19 @@ with sync_playwright() as pw:
    p.on('pageerror',lambda e:errors.append(str(e)))
    p.on('console',lambda m:errors.append(m.text) if m.type=='error' and ('Shader Error' in m.text or 'WebGLProgram' in m.text) else None)
    p.on('response',lambda r:requests[version].append((r.url,r.status)) if 'building-relief.webp' in r.url or 'building-detail.webp' in r.url else None)
-   p.goto(url+f'?quality={quality}&hold=1&fresh=1',wait_until='commit',timeout=120000)
-   p.wait_for_selector('#gs-start:not(.gs-hide)',timeout=240000);p.evaluate("document.querySelector('#gs-free-roam').click()")
+   p.goto(url+f'?quality={quality}&hold=1&fresh=1',wait_until='domcontentloaded',timeout=120000);print(version,'page loaded',flush=True)
+   p.wait_for_selector('#gs-start:not(.gs-hide)',timeout=240000);p.locator('#gs-free-roam').click();print(version,'free roam selected',flush=True)
    p.wait_for_function("roc3d?.me?.ready&&roc3d.ow()?.car?.placed&&!roc3d.shell()?.opaqueMenu",timeout=240000)
-   report[version]={}
+   print(version,'ready',flush=True);report[version]={}
    for spec in scenarios:
     p.evaluate("s=>roc3d.respawnAt({x:s.x,y:s.y,name:s.name},[])",spec)
     p.wait_for_function("()=>{const R=roc3d,S=R.stream();return R.me.ready&&!R.travel()&&S.target.size>=9&&[...S.target].every(t=>S.cache.has(t)&&R.chunks.get(t)?.group)&&S.pending.size===0}",timeout=240000)
-    p.evaluate(FREEZE)
+    print(version,spec['name'],'chunks ready',flush=True);p.evaluate(FREEZE)
     if version=='before':v=p.evaluate(PICK,spec);fixed[spec['name']]=v
     else:v=fixed[spec['name']]
     # Candidate must load the actual packed photo source before screenshots.
     if version=='after':p.wait_for_function("async()=>{const v=(await fetch('release.json').then(r=>r.json())).version,M=await import('./medium_building_photo.js?v='+v);return M.mediumPhotoDiagnostics?.().packed===true;}",timeout=120000)
-    d=p.evaluate(CAPTURE,{'v':v,'ratio':report['before'][spec['name']]['capture']['ratio'] if version=='after' else None})
+    print(version,spec['name'],'view picked',flush=True);d=p.evaluate(CAPTURE,{'v':v,'ratio':report['before'][spec['name']]['capture']['ratio'] if version=='after' else None})
     (out/f'{version}-{spec["kind"]}.png').write_bytes(base64.b64decode(d.pop('png')))
     d['p50']=statistics.median(d['time']);d['p95']=max(d['time'])
     report[version][spec['name']]={'view':v,'capture':d}

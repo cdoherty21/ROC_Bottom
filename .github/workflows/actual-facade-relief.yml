@@ -45,7 +45,7 @@ jobs:
         if: matrix.quality == 'low'
         run: |
           mkdir -p qa-facade-low
-          python tools/medium_coverage.py --map work/live/map --photoreal work/live/photoreal > qa-facade-low/coverage.json
+          PYTHONPATH=. python tools/medium_coverage.py --map work/live/map --photoreal work/live/photoreal > qa-facade-low/coverage.json
           python - <<'PY'
           from PIL import Image
           import numpy as np
