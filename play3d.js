@@ -8,6 +8,7 @@ import {coat,air,coatScene,wear,setSunlight} from '/surface.js';
 import {ShaftPass} from '/shafts.js';
 import {SnowVolumePass} from '/weather_volume.js';
 import {mountRiverside} from './public_interior3d.js';
+import {localRiverside,insideRiverside,RIVERSIDE} from './public_interior.mjs';
 import {mountSibley,mercantileDoor} from './sibley.js';
 import {interiors} from '/interiors.js';
 import {GREG_DEPOT,depotCleared,gregDoorNear,buildGregDepot} from '/greg_depot.mjs';
@@ -2834,7 +2835,9 @@ function* collisionCandidates(x,y){
  for(const c of chunks.values())if(c.colliders){yield* (c.collisionCells?cellItems(c.collisionCells,x,y):c.colliders);yield* (c.group?.userData.runtimeColliders||[]);}
  if(SHARED?.colliders)yield* SHARED.colliders;
 }
+function roomHit(b,x,y,z){if(OW?.driving)return null;if(b.civic==='osm-way-108282591')return riversideHall.hit(x,y,z);if(b.civic==='osm-way-108356292'&&z<36.73&&z>10)return sibleyHall.hit(x,y,z);return null;}
 function interiorDecision(b,x,y,feet,height=CHARACTER.height){
+ if(OW?.driving||!["osm-way-108282591","osm-way-108356292"].includes(b.civic))return null;
  const q=[feet+.35,feet+height*.5,feet+height-.35].map(z=>roomHit(b,x,y,z));
  return q.includes(true)?true:q.every(v=>v===false)?false:null;
 }
@@ -3436,6 +3439,12 @@ function respawn(home = true) {
     Object.assign(me,{x,y,z:walkGroundAt(x,y)+.08,heading:cam.yaw+Math.PI/2,vz:0,ready:true});
     return true;
   }
+  // Whilst the exact source facade is unpacking, keep initial save restoration
+  // pending instead of mistakenly treating its still-solid envelope as permanent.
+  // This is normal game startup only, never a doorway transition.
+  if(!home&&SAVE&&!SAVE.driving&&insideRiverside(...localRiverside(SAVE.player.x,SAVE.player.y))&&Math.abs((SAVE.player.z??RIVERSIDE.floor)-RIVERSIDE.floor)<.7&&!riversideHall.ready()&&loadWait<14){
+    camera.position.set(SAVE.player.x,RIVERSIDE.floor+1.7,-SAVE.player.y);return false;
+  }
   const target = !home && SAVE ? [SAVE.player.x, SAVE.player.y] : spawnPoint;
   const s = findSpawn(target); if (!s) return false;
   if(home){
@@ -3677,7 +3686,7 @@ function reviewFrame(now,dt){
 const sibleyHall = mountSibley(THREE,scene,LOW);
 const riversideHall=mountRiverside(THREE,scene,()=>{const e=photoreal('osm-way-108282591');return !!(e?.level>0&&e.publicDoor);});
 const interiorFloorAt=(x,y,z)=>riversideHall.height(x,y,z)??sibleyHall.height(x,y,z);
-function roomHit(b,x,y,z){if(OW?.driving)return null;if(b.civic==='osm-way-108282591')return riversideHall.hit(x,y,z);if(b.civic==='osm-way-108356292'&&z<36.73&&z>10)return sibleyHall.hit(x,y,z);return null;}
+
 const missionInteriorSites={home:'a1Home',depot:'a1Depot',freight:'a1Freight',pittsford:'a1Pittsford',estate:'a1Irondequoit',casino:'a1Casino'};
 const storyInterior=createStoryInteriorRuntime(THREE,{canvas,renderer,keys,hero:()=>hero,anim:()=>heroAnim,world:scene,story:()=>OW?.story,companion:()=>OW?.ringo,toast,
   saveNow:writeSave,input:()=>input,paused:()=>!SHELL?.playing||!!SHELL?.paused,wakeVisible:()=>!TRAVEL&&travelEl.style.opacity==='0'&&travelEl.style.pointerEvents==='none',

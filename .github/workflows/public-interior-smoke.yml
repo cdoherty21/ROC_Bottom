@@ -8,7 +8,11 @@ jobs:
   browser:
     if: github.head_ref == 'dot/riverside-public-interiors'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [public, mission]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -28,11 +32,14 @@ jobs:
           python -m pip install playwright
           if ! command -v google-chrome && ! command -v chromium; then python -m playwright install chromium; fi
           python qa/stage_published_runtime.py
-          python -u qa/check_public_interior_browser.py work/main-fixture qa-public-interiors
+      - if: matrix.suite == 'public'
+        run: python -u qa/check_public_interior_browser.py work/main-fixture qa-public-interiors
+      - if: matrix.suite == 'mission'
+        run: python -u qa/check_mission_walkthrough_browser.py work/main-fixture qa-public-interiors
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: public-interior-evidence
+          name: public-interior-evidence-${{ matrix.suite }}
           path: |
             qa-public-interiors
             work/main-fixture/qa-candidate.json

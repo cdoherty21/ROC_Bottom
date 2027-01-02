@@ -229,7 +229,7 @@ export function createStoryInteriorRuntime(T,api){
     const norm=Math.max(1,Math.hypot(f,side)),mag=Math.min(1,Math.hypot(f,side)),want=mag*(keys.has('shift')||val('sprint')>.55?3.5:keyboardWalkIntent(keys)?1.55:2.05);
     p.speed+=(want-p.speed)*Math.min(1,dt*12);
     if(mag>.001){const dx=(Math.sin(p.yaw)*f+Math.cos(p.yaw)*side)/norm, dz=(Math.cos(p.yaw)*f-Math.sin(p.yaw)*side)/norm;
-     if(a.walkThrough&&dz<-.2&&Math.abs(p.x-a.layout.entry.x)<.60&&p.z<a.layout.entry.z-.30&&atExit()){if(exit({walkThrough:true}))return false;}
+     if(a.walkThrough&&dz<-.2&&Math.abs(p.x-a.layout.entry.x)<.60&&p.z<.63&&atExit()){if(exit({walkThrough:true}))return false;}
      const move=moveInterior(a.layout,p,dx*p.speed*Math.min(.1,dt),dz*p.speed*Math.min(.1,dt),{hidden:a.hidden});
      const distance=Math.hypot(move.x-p.x,move.z-p.z);p.heading=Math.atan2(-dz,dx);Object.assign(p,move);if(distance<.0001)p.speed=0;
     }
