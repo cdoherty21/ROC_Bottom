@@ -119,6 +119,8 @@ export function createStoryInteriorRuntime(T,api){
   reset();api.resetExterior?.();if(!silent){story()?.route();soundCue('room-door',{gain:.70});fade();}
   if(saveNow)api.saveNow?.();return true;
  }
+ // Generic map travel may leave the room only through its validated exterior anchor.
+ function travelExit(){if(!active||active.waking||story()?.phoneOpen||story()?.working)return false;if(!api.restoreAnchor?.(active.anchor)){toast('The room entrance is temporarily blocked.');return false;}return exit({force:true,saveNow:false,silent:true});}
  const atExit=()=>active&&interiorNear(active.layout,active.p,active.layout.entry,1.55);
  function interact(){
   if(!active)return false;
@@ -251,7 +253,7 @@ export function createStoryInteriorRuntime(T,api){
  // existing focus/accessibility behavior. Touch controls emit the same keys.
  addEventListener('keydown',e=>{
   if(!active||story()?.phoneOpen||api.paused?.()||e.ctrlKey||e.metaKey||e.altKey)return;
-  const k=e.key.toLowerCase();if(k==='k'||k==='p'||k==='escape')return;
+  const k=e.key.toLowerCase();if(k==='k'||k==='p'||k==='m'||k==='escape')return;
   e.stopImmediatePropagation();e.preventDefault();
   if(k==='c'&&!e.repeat&&roomCatCommand())return;
   if(k==='e'&&!e.repeat){interact();return;}if(k==='v'&&!e.repeat){active.p.first=!active.p.first;return;}
@@ -263,5 +265,5 @@ export function createStoryInteriorRuntime(T,api){
  canvas.addEventListener('pointerdown',e=>{if(active&&e.pointerType!=='mouse'&&e.clientX>=innerWidth*.45)drag={id:e.pointerId,x:e.clientX,y:e.clientY};});
  canvas.addEventListener('pointermove',e=>{if(!active||drag?.id!==e.pointerId)return;active.p.yaw+=(e.clientX-drag.x)*.005;active.p.pitch=Math.max(-.55,Math.min(.65,(active.p.pitch||0)-(e.clientY-drag.y)*.004));drag.x=e.clientX;drag.y=e.clientY;});
  for(const k of ['pointercancel','pointerup'])canvas.addEventListener(k,e=>{if(drag?.id===e.pointerId)drag=null;});
- return{enter,exit,interact,roomCatCommand,context,loaded,ground,resolveWalk,faceWork,draw,save,restore,maybeRestore,atExit,requestWake,clearPending:()=>{pending=null;pendingWake=false;},get active(){return!!active;},get scene(){return active?.room??null;},get camera(){return camera;},get id(){return active?.layout.id??null;},get label(){return active?.layout.label??null;},get position(){return active?{...active.p}:null;},stats:()=>active?{id:active.layout.id,x:active.p.x,y:active.p.y,z:active.p.z,contacts:active.p.contacts||0,motion:active.motion,ringoOutside:!!active.catOutside,ringo:active.cat?{x:active.cat.cat.x,y:active.cat.cat.y,mode:active.cat.cat.mode,anim:active.cat.cat.anim,assist:active.cat.last??null}:null,waking:!!active.waking,wakeElapsed:active.waking?.elapsed??null,wakeVoice:active.waking?.voice?.debug??null,woke:active.woke,hidden:[...active.hidden],localMap:active.hud.mini?.getAttribute('aria-label')?.startsWith('Interior minimap:'),draws:renderer.info.render.calls,triangles:renderer.info.render.triangles}:null};
+ return{enter,exit,travelExit,interact,roomCatCommand,context,loaded,ground,resolveWalk,faceWork,draw,save,restore,maybeRestore,atExit,requestWake,clearPending:()=>{pending=null;pendingWake=false;},get active(){return!!active;},get scene(){return active?.room??null;},get camera(){return camera;},get id(){return active?.layout.id??null;},get label(){return active?.layout.label??null;},get position(){return active?{...active.p}:null;},stats:()=>active?{id:active.layout.id,x:active.p.x,y:active.p.y,z:active.p.z,contacts:active.p.contacts||0,motion:active.motion,ringoOutside:!!active.catOutside,ringo:active.cat?{x:active.cat.cat.x,y:active.cat.cat.y,mode:active.cat.cat.mode,anim:active.cat.cat.anim,assist:active.cat.last??null}:null,waking:!!active.waking,wakeElapsed:active.waking?.elapsed??null,wakeVoice:active.waking?.voice?.debug??null,woke:active.woke,hidden:[...active.hidden],localMap:active.hud.mini?.getAttribute('aria-label')?.startsWith('Interior minimap:'),draws:renderer.info.render.calls,triangles:renderer.info.render.triangles}:null};
 }
