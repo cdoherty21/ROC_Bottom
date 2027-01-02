@@ -47,6 +47,25 @@ with sync_playwright() as p:
   }""",{"registry":registry,"base":f"http://127.0.0.1:{baseline.server_port}"})
   assert result['count']==len(registry) and result['gameReady'] and not errors, (result,errors)
   page.screenshot(path=str(out/'actual-free-roam.png'))
-  (out/'result.json').write_text(json.dumps({'transport':report,'browser':result,'errors':errors},indent=2)); print('ACTUAL PROP PACK',json.dumps({'transport':{k:v for k,v in report.items() if k!='registry'},'browser':result,'errors':errors}),flush=True)
+  # Controlled transport timing: close GPU-heavy game first. Same browser and
+  # local servers, no 3D frame contention, alternating request order and no HTTP cache.
+  page.close()
+  version=json.loads((site/'release.json').read_text())['version']
+  (site/'roc-prop-benchmark.html').write_text('<!doctype html><title>Transport QA</title><div id="loading"></div><script src="static_api.js?v='+version+'"></script>')
+  bench=browser.new_page()
+  bench.goto(f'http://127.0.0.1:{server.server_port}/roc-prop-benchmark.html',wait_until='load',timeout=120000)
+  measurement=bench.evaluate("""async ({registry,base})=>{
+   const samples=[];let bytes=0;
+   const run=async(url,want)=>{const start=performance.now(),r=await fetch(new Request(url,{cache:'no-store'})),data=await r.arrayBuffer();if(!r.ok||data.byteLength!==want)throw Error('Benchmark wrong bytes '+url);return performance.now()-start;};
+   for(let repeat=0;repeat<2;repeat++)for(const [name,proof] of Object.entries(registry)){
+    const raw=base+'/map/props/'+name,packed=ROC.url('/api/prop/'+name);
+    let rawMs,packedMs;if((repeat+samples.length)%2){packedMs=await run(packed,proof.bytes);rawMs=await run(raw,proof.bytes);}else{rawMs=await run(raw,proof.bytes);packedMs=await run(packed,proof.bytes);}
+    samples.push({name,repeat,rawMs,packedMs});bytes+=proof.bytes;
+   }
+   const version=await (await fetch(new Request('release.json'))).json();
+   if(!version.version)throw Error('Ordinary Request regression');
+   return {samples,decodedBytes:bytes};
+  }""",{"registry":registry,"base":f"http://127.0.0.1:{baseline.server_port}"})
+  (out/'result.json').write_text(json.dumps({'transport':report,'browser':result,'controlled':measurement,'errors':errors},indent=2)); print('ACTUAL PROP PACK',json.dumps({'transport':{k:v for k,v in report.items() if k!='registry'},'browser':result,'controlled':measurement,'errors':errors}),flush=True)
  finally:
   browser.close();server.shutdown();baseline.shutdown()
