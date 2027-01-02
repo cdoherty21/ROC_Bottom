@@ -30,32 +30,94 @@ export function createMover(x = 0, y = 0, z = 0, heading = 0) {
     coyote: 0, jumpBuf: 0, slow: 0, action: null, airTime: 0, minVz: 0, stride: 0, turnRate: 0};
 }
 
-// Height of the top of whatever stands in front of the feet (null when the way is clear at chest height
-// or the thing is taller than climbable).
-function obstacleAhead(m, env, dirX, dirY) {
-  for (const reach of [.4, .6, MOVE.reach]) {
-    const px = m.x + dirX * reach, py = m.y + dirY * reach, g = env.ground(px, py, m.z + MOVE.climbMax);
-    // Raised ground (a ledge, a platform, a loading dock) counts too.
-    const ledge = g - m.z > MOVE.stepUp && g - m.z <= MOVE.climbMax ? g - m.z : null;
-    if (!env.solid(px, py, m.z + .9) && !env.solid(px, py, m.z + .5)) { if (ledge != null) return ledge; continue; }
-    for (let h = .3; h <= MOVE.climbMax + .05; h += .1) if (!env.solid(px, py, m.z + h + .05)) return Math.max(h, ledge || 0);
-    return null;
-  }
-  return null;
-}
-// Where a vault lands: the first free spot past the obstacle, within 2.6 m.
-function landingPast(m, env, dirX, dirY) {
-  for (let d = MOVE.reach + .4; d <= 2.6; d += .2) {
-    const x = m.x + dirX * d, y = m.y + dirY * d, g = env.ground(x, y, m.z + 1);
-    if (!env.solid(x, y, g + .4) && !env.solid(x, y, g + 1.2) && Math.abs(g - m.z) < 1.2) return {x, y, z: g};
-  }
-  return null;
-}
-// Standing surface: the terrain, or the top of a solid thing (a crate, a car roof, a wall) near the feet.
-function floorAt(env, x, y, z) {
-  let g = env.ground(x, y, z);
-  if (z - g > .1) for (let h = z + MOVE.stepUp; h >= Math.max(g, z - MOVE.stepDown - .6); h -= .05) if (env.solid(x, y, h) && !env.solid(x, y, h + .05)) { g = Math.max(g, h + .05); break; }
+// Ground and bounded object-top support. A separate reference cap prevents
+// querying an unrelated roof/bridge above the player's feet.
+export function moverFloor(env,x,y,z,allowance=MOVE.stepUp) {
+  let g=env.ground(x,y,z);
+  if(env.supportAt)return z-g>.065||allowance>MOVE.stepUp?Math.max(g,env.supportAt(x,y,z+allowance)??-Infinity):g;
+  if(z-g>.1||allowance>MOVE.stepUp) for(let h=z+allowance;h>=Math.max(g,z-MOVE.stepDown-.6);h-=.05)if(env.solid(x,y,h)&&!env.solid(x,y,h+.05)){g=Math.max(g,h+.05);break;}
   return g;
+}
+function floorAt(env,x,y,z){
+ const g=moverFloor(env,x,y,z);
+ if(!env.supportAt||z-g<.10)return g;
+ // A capsule can rest on the last few centimetres of a ledge while
+ // walking off or after a blocked transfer. Only a contact already within
+ // 9cm below the feet counts; this never pulls the character onto a lip.
+ for(const [dx,dy] of [[.13,0],[-.13,0],[0,.13],[0,-.13]]){
+   const h=env.supportAt(x+dx,y+dy,z+.015);
+   if(Number.isFinite(h)&&h>=z-.09&&h<=z+.015)return Math.max(g,h);
+ }
+ return g;
+}
+const eased=p=>{p=clamp(p,0,1);return p*p*(3-2*p);};
+function actionPose(a,k){
+ const rise=a.kind==='vault'?.30:.43,transfer=a.kind==='vault'?.76:.83;
+ const shift=eased((k-rise)/(transfer-rise));
+ const z=k<rise?a.from.z+(a.crest-a.from.z)*eased(k/rise):k<transfer?a.crest:a.crest+(a.to.z-a.crest)*eased((k-transfer)/(1-transfer));
+ return {x:a.from.x+(a.to.x-a.from.x)*shift,y:a.from.y+(a.to.y-a.from.y)*shift,z};
+}
+function supported(env,x,y,z){
+  // No balancing on a knife edge, unsupported roof or an unloaded tile.
+  const r=.19;
+  return [[0,0],[r,0],[-r,0],[0,r],[0,-r]].every(([dx,dy])=>{
+    const X=x+dx,Y=y+dy;
+    return (!env.loaded||env.loaded(X,Y))&&Math.abs(moverFloor(env,X,Y,z+.025,.025)-z)<.09;
+  });
+}
+function traverseClear(a,env){
+ let last=a.from;
+ // Validate the entire continuous path in small samples before committing.
+ // Runtime sweeps repeat these checks against moving/newly loaded obstacles.
+ for(let i=1;i<=48;i++){
+  const p=actionPose(a,i/48);
+  if(env.loaded&&!env.loaded(p.x,p.y)||env.rail?.(last.x,last.y,p.x,p.y,p.z)||!free(env,p.x,p.y,p.z))return false;
+  const terrain=env.ground(p.x,p.y,p.z);
+  if(!Number.isFinite(terrain)||terrain>p.z+.035)return false;
+  last=p;
+ }
+ return true;
+}
+// Find the first reachable lip and distinguish a narrow obstacle from a
+// genuine supported platform. Long jumps and moving vehicle roofs are not
+// selected; the player can still jump normally against anything taller.
+export function traversalPlan(m,env,fx,fy){
+ const from={x:m.x,y:m.y,z:m.z};let lip=null;
+ for(let d=.24;d<=MOVE.reach+.12;d+=.055){
+  const x=m.x+fx*d,y=m.y+fy*d;
+  if(env.loaded&&!env.loaded(x,y))return null;
+  const terrain=env.ground(x,y,m.z+MOVE.climbMax);
+  const object=env.supportAt?.(x,y,m.z+MOVE.climbMax+.015);
+  let top=Number.isFinite(object)?object:terrain;
+  if(!env.supportAt&&env.solid(x,y,m.z+.3)){
+   let h=.35;while(h<=MOVE.climbMax+.05&&env.solid(x,y,m.z+h))h+=.05;
+   top=Math.max(terrain,m.z+h);
+  }
+  if(terrain>top)top=terrain;
+  if(top<=m.z+MOVE.stepUp){
+   if(env.solid(x,y,m.z+.45)||env.solid(x,y,m.z+1.2))return null; // non-eligible/tall obstacle
+   continue;
+  }
+  if(top>m.z+MOVE.climbMax+.001)return null;
+  lip={x,y,z:top,d};break;
+ }
+ if(!lip)return null;
+ const h=lip.z-m.z,crest=lip.z+.12;
+ const build=(kind,to)=>({kind,t:0,dur:kind==='vault'?.65+h*.18:.90+h*.23,from,to,crest,top:h,lip,speed:Math.min(2.5,m.speed)});
+ // Landing must be truly supported and enough clear space to stand. Prefer
+ // a short vault if there is a similar-height landing beyond the barrier.
+ if(h<=MOVE.vaultMax)for(let d=lip.d+.55;d<=2.45;d+=.10){
+   const x=m.x+fx*d,y=m.y+fy*d,z=moverFloor(env,x,y,m.z+.04,.20);
+   if(!Number.isFinite(z)||Math.abs(z-m.z)>.85||!supported(env,x,y,z)||!free(env,x,y,z))continue;
+   const a=build('vault',{x,y,z});if(traverseClear(a,env))return a;
+ }
+ // On a deep ledge, stand on its top rather than inventing a landing behind.
+ for(let d=lip.d+.25;d<=Math.min(1.55,lip.d+.80);d+=.075){
+   const x=m.x+fx*d,y=m.y+fy*d,z=moverFloor(env,x,y,lip.z,.035);
+   if(Math.abs(z-lip.z)>.08||!supported(env,x,y,z)||!free(env,x,y,z))continue;
+   const a=build('climb',{x,y,z});if(traverseClear(a,env))return a;
+ }
+ return null;
 }
 function free(env, x, y, z) {
   // The game collider already tests the player capsule. Do not apply a
@@ -63,7 +125,7 @@ function free(env, x, y, z) {
   if(env.capsuleSolid)return !env.capsuleSolid(x,y,z);
   if(env.bodySolid)return !env.bodySolid(x,y,z+.35);
   const r = MOVE.radius * .7;
-  return !env.solid(x, y, z + .35) && !env.solid(x + r, y, z + .35) && !env.solid(x - r, y, z + .35) && !env.solid(x, y + r, z + .35) && !env.solid(x, y - r, z + .35);
+  return [.15,.75,1.6].every(h=>!env.solid(x,y,z+h)&&!env.solid(x+r,y,z+h)&&!env.solid(x-r,y,z+h)&&!env.solid(x,y+r,z+h)&&!env.solid(x,y-r,z+h));
 }
 
 // A genuine terrace/curb can auto-step up to 35 cm, but it must offer
@@ -95,7 +157,7 @@ export function sweepCharacter(m,dx,dy,env){
    if(m.grounded&&rise>MOVE.stepUp+EPSILON)return true;
    if(m.grounded&&rise>1e-6&&!terrainStep(env,ox,oy,x,y,m.z,g,rise))return true;
    // Airborne characters don't climb ledges by probing their ground sample.
-   const foot=m.grounded?Math.max(g,m.z-MOVE.stepDown):m.z;
+   const foot=m.grounded&&g>=m.z-MOVE.stepDown?Math.max(g,m.z-MOVE.stepDown):m.z;
    if(!m.grounded&&g>m.z+.02)return true;
    return !free(env,x,y,foot);
  });
@@ -111,7 +173,7 @@ export function sweepCharacter(m,dx,dy,env){
  return swept;
 }
 function verticalSweep(m,target,env){
- const physical=env.physicsMove?.(m,0,0,target-m.z);
+ const physical=!env.exactGround&&env.physicsMove?.(m,0,0,target-m.z);
  if(physical)return {z:physical.z,blocked:physical.blocked};
  const dz=target-m.z,n=Math.max(1,Math.ceil(Math.abs(dz)/CHARACTER.substep));let z=m.z;
  for(let i=1;i<=n;i++){
@@ -121,7 +183,8 @@ function verticalSweep(m,target,env){
    return {z:z+(next-z)*lo,blocked:true};
   }z=next;
  }
- return {z,blocked:false};
+ const actual=env.exactGround&&env.physicsMove?.(m,0,0,z-m.z);
+ return actual?{z:actual.z,blocked:actual.blocked}:{z,blocked:false};
 }
 
 // inp: {dx, dy} desired direction in the world (length 0..1, already camera-relative), sprint, walk, crouch
@@ -133,18 +196,19 @@ export function stepMover(m, inp, dt, env) {
   if (m.action) {
     const a = m.action; a.t += dt; const k = clamp(a.t / a.dur, 0, 1);
     if (a.kind === 'vault' || a.kind === 'climb') {
-      const e = k * k * (3 - 2 * k); // ease in/out
-      const lift = a.kind === 'vault' ? Math.sin(Math.PI * k) * (a.top + .25) : (k < .6 ? a.top * (k / .6) : a.top);
-      const nx=a.from.x+(a.to.x-a.from.x)*(a.kind==='climb'?Math.max(0,(k-.55)/.45):e),ny=a.from.y+(a.to.y-a.from.y)*(a.kind==='climb'?Math.max(0,(k-.55)/.45):e),nz=a.kind==='vault'?a.from.z+(a.to.z-a.from.z)*e+lift:a.from.z+lift;
-      if(!env.capsuleSolid){m.x=nx;m.y=ny;m.z=nz;}
-      else{
-        // Scripted vault/climb retains its authored arc, but cannot teleport
-        // through a new obstacle in the way. Rise first when approaching a lip.
-        if(nz>=m.z){m.z=verticalSweep(m,nz,env).z;}
-        const move=env.physicsMove?.(m,nx-m.x,ny-m.y,0)||sweepMove(m,nx-m.x,ny-m.y,(x,y)=>!free(env,x,y,m.z));m.x=move.x;m.y=move.y;
-        if(nz<m.z)m.z=verticalSweep(m,nz,env).z;
+      const p=actionPose(a,k);
+      // Keep motion physically swept even during animation. Abort at the
+      // last free pose if someone moves into the space after we committed.
+      const oldZ=m.z;
+      if(p.z>=m.z)m.z=verticalSweep(m,p.z,env).z;
+      const clear=sweepMove(m,p.x-m.x,p.y-m.y,(x,y,ox,oy)=>!free(env,x,y,m.z)||env.loaded&&!env.loaded(x,y)||env.rail?.(ox,oy,x,y,m.z)||env.ground(x,y,m.z)>m.z+.035);
+      const move=env.physicsMove?.(m,clear.dx,clear.dy,0)||clear;
+      m.x=move.x;m.y=move.y;if(Number.isFinite(move.z))m.z=move.z;
+      if(p.z<m.z)m.z=verticalSweep(m,p.z,env).z;
+      m.vz=(m.z-oldZ)/Math.max(dt,1e-4);m.speed=0;
+      if(Math.hypot(m.x-p.x,m.y-p.y)>.065||Math.abs(m.z-p.z)>.065){
+        m.action=null;m.vx=m.vy=0;m.vz=Math.min(0,m.vz);m.grounded=false;return ev;
       }
-      m.speed = a.kind === 'vault' ? a.speed : 0;
     } else { // knocked down or staggering: slide to a stop, still blocked by walls
       const f = Math.max(0, 1 - 5 * dt); m.vx *= f; m.vy *= f; m.speed = Math.hypot(m.vx, m.vy);
       const swept=sweepCharacter(m,m.vx*dt,m.vy*dt,env);m.x=swept.x;m.y=swept.y;if(swept.blocked){m.vx=swept.dx/Math.max(dt,1e-4);m.vy=swept.dy/Math.max(dt,1e-4);}
@@ -153,8 +217,10 @@ export function stepMover(m, inp, dt, env) {
     if (k >= 1) {
       if (a.kind === 'knockdown') { m.action = {kind: 'getup', t: 0, dur: 1.1,physicalImpact:!!a.physicalImpact}; ev.push('getup'); return ev; }
       if (a.kind === 'vault' || a.kind === 'climb') {
-        if(!env.capsuleSolid){m.x=a.to.x;m.y=a.to.y;m.z=a.to.z;m.vz=0;m.grounded=true;ev.push('land');}
-        else {const floor=floorAt(env,m.x,m.y,m.z);m.vz=0;m.grounded=Math.abs(m.z-floor)<.09;if(m.grounded){m.z=floor;ev.push('land');}}
+        const floor=floorAt(env,m.x,m.y,m.z);
+        m.vz=0;m.grounded=Math.abs(m.z-floor)<.09&&free(env,m.x,m.y,floor);
+        if(m.grounded){m.z=floor;m.lastFall=0;ev.push('land');}
+
       }
       m.action = null; if (a.kind === 'vault'&&m.grounded) { m.vx = Math.cos(m.heading) * a.speed; m.vy = Math.sin(m.heading) * a.speed; }
     }
@@ -184,16 +250,10 @@ export function stepMover(m, inp, dt, env) {
   m.jumpBuf = inp.jump ? MOVE.buffer : Math.max(0, m.jumpBuf - dt);
   m.coyote = m.grounded ? MOVE.coyote : Math.max(0, m.coyote - dt);
   if (m.jumpBuf > 0 && m.coyote > 0 && !m.crouch) {
-    const fx = mag > .05 ? dirX : Math.cos(m.heading), fy = mag > .05 ? dirY : Math.sin(m.heading), h = obstacleAhead(m, env, fx, fy);
-    m.jumpBuf = 0; m.coyote = 0;
-    if (h != null && h <= MOVE.vaultMax) {
-      const land = landingPast(m, env, fx, fy);
-      if (land) { m.heading = Math.atan2(fy, fx); m.action = {kind: 'vault', t: 0, dur: .38 + h * .22, from: {x: m.x, y: m.y, z: m.z}, to: land, top: h, speed: Math.max(2.5, m.speed)}; ev.push('vault'); return ev; }
-    }
-    if (h != null && h <= MOVE.climbMax) {
-      const x = m.x + fx * (MOVE.reach + .35), y = m.y + fy * (MOVE.reach + .35), z = m.z + h;
-      if (free(env,x,y,z)) { m.heading = Math.atan2(fy, fx); m.action = {kind: 'climb', t: 0, dur: .7 + h * .25, from: {x: m.x, y: m.y, z: m.z}, to: {x, y, z}, top: h}; m.vx = m.vy = 0; ev.push('climb'); return ev; }
-    }
+    const fx=mag>.05?dirX:Math.cos(m.heading),fy=mag>.05?dirY:Math.sin(m.heading);
+    m.jumpBuf=0;m.coyote=0;
+    const a=m.grounded&&!inp.aim?traversalPlan(m,env,fx,fy):null;
+    if(a){m.heading=Math.atan2(fy,fx);m.action=a;m.grounded=false;m.vx=m.vy=m.vz=0;m.speed=0;ev.push(a.kind);return ev;}
     m.vz = MOVE.jump + (m.gait === 'sprint' ? .4 : 0); m.grounded = false; ev.push('jump');
   }
   // Sweep rather than teleporting to an axis endpoint. Contacts glide along their
@@ -216,7 +276,7 @@ export function stepMover(m, inp, dt, env) {
     const startVz=m.vz;
     m.vz -= MOVE.gravity * dt; m.airTime += dt; m.minVz = Math.min(m.minVz, m.vz);
     const proposed=m.z+(startVz+m.vz)*.5*dt;let land=proposed<=g;
-    if(env.capsuleSolid){const swept=verticalSweep(m,land?g:proposed,env);m.z=swept.z;if(swept.blocked){if(m.vz>0)m.vz=0;else land=true;}}
+    if(env.capsuleSolid){const swept=verticalSweep(m,land?g:proposed,env);m.z=swept.z;if(swept.blocked){if(m.vz>0)m.vz=0;else {land=Math.abs(m.z-g)<.09;if(!land)m.vz=0;}}}
     else m.z=proposed;
     if (land) {
       const fall = m.minVz; m.z = Math.max(g,m.z); m.vz = 0; m.grounded = true; m.coyote = MOVE.coyote;
