@@ -22,6 +22,23 @@ try:
   data=page.evaluate("""async()=>{const r=roc3d,v=(await fetch('./release.json').then(x=>x.json())).version,T=await import('./vendor/three.module.min.js?v='+v),A=(await import('./camera_rig.js?v='+v)).CameraRig,B=(await import('./camera-before.js')).CameraRig;
   const m=r.me,h=m.heading,c=r.camera.clone(),origin=[m.x,m.y],result={},shots={};
   const state=JSON.stringify(r.ow().story.story.state),cash=r.ow().police.cash;
+  const {SkeletonUtils}=await import('./vendor/three_addons.js?v='+v),{ClipAnimator}=await import('./humanoid.js?v='+v),OldAnim=(await import('./humanoid-before.js')).ClipAnimator;
+  const current=r.anim().rig,jump={};
+  for(const [name,Anim] of [['before',OldAnim],['after',ClipAnimator]]){
+   const root=SkeletonUtils.clone(current.root),model=root.children[0],rig={...current,root,model,mixer:new T.AnimationMixer(model)},group=new T.Group();group.add(root);r.scene.add(group);
+   // A native clip on the real skeleton; short descending airborne phase
+   // cannot modify the actual campaign actor. A marked fresh cord is a
+   // structural fixture to verify optional accessory response, not new art.
+   const cord=new T.Group();cord.userData.rocLooseCord=1;model.add(cord);
+   const a=new Anim(rig,{seed:1}),s={speed:0,grounded:true,vz:0,heading:h};
+   for(let i=0;i<12;i++)a.update(1/60,s);
+   for(let i=0;i<12;i++)a.update(1/60,{...s,grounded:false,vz:-2.8});
+   a.update(1/60,s);const land=a.shot===a.once.Jump_Land;
+   const scale=root.scale.toArray();for(let i=0;i<15;i++)a.update(1/60,{...s,speed:2.4,turnRate:1});
+   const cordMotion=Math.hypot(cord.rotation.x,cord.rotation.z);
+   for(let i=0;i<75;i++)a.update(1/60,{...s,driving:true});
+   jump[name]={land,scale,afterScale:root.scale.toArray(),cordMotion,cordRest:Math.hypot(cord.rotation.x,cord.rotation.z)};rig.mixer.stopAllAction();r.scene.remove(group);
+  }
   for(const [name,R] of [['before',B],['after',A]]){
    const rig=new R({yaw:h-Math.PI/2,pitch:.22},{camera:'mid'}),rows=[];
    for(let i=0;i<90;i++){const d=Math.min(2.4,i*.04),x=origin[0]+d*Math.cos(h),y=origin[1]+d*Math.sin(h);if(i===60)rig.shake(.45);
@@ -31,10 +48,13 @@ try:
    }result[name]=rows;
   }
   if(state!==JSON.stringify(r.ow().story.story.state)||cash!==r.ow().police.cash)throw Error('camera review changed game state');
-  return {result,shots};}""")
+  return {result,shots,jump};}""")
   for name,png in data.pop('shots').items():(out/(name+'.png')).write_bytes(base64.b64decode(png))
   rows=data['result']['after'];assert .15<rows[45]['lead']<=.45
   assert rows[60]['fov']<rows[60]['base'] and rows[89]['base']-rows[89]['fov']<.02
+  assert not data['jump']['before']['land'] and data['jump']['after']['land'],data['jump']
+  assert data['jump']['after']['scale']==data['jump']['after']['afterScale']
+  assert data['jump']['after']['cordMotion']>.01 and data['jump']['after']['cordRest']<.001,data['jump']
   assert not errors,errors
   (out/'report.json').write_text(json.dumps({'walk_distance':math.dist(p0,p1),**data},indent=2))
   print('Actual keyboard distance',math.dist(p0,p1),'matched lead',rows[45]['lead'],'impact',rows[60]['base']-rows[60]['fov'],flush=True);b.close()

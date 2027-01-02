@@ -37,6 +37,9 @@ jobs:
           old=subprocess.check_output(['git','show','598d66efbe46fa1a5617f0c3acafd767faad1e4c:camera_rig.js'],text=True)
           old=re.sub(r"""(['"])/([\w./-]+\.(?:js|mjs))\1""",lambda m:m[1]+'./'+m[2].replace('.mjs','.js')+'?v='+q['version']+m[1],old)
           (p/'camera-before.js').write_text(old)
+          old=subprocess.check_output(['git','show','598d66efbe46fa1a5617f0c3acafd767faad1e4c:humanoid.js'],text=True)
+          old=re.sub(r"""(['"])/([\w./-]+\.(?:js|mjs))\1""",lambda m:m[1]+'./'+m[2].replace('.mjs','.js')+'?v='+q['version']+m[1],old)
+          (p/'humanoid-before.js').write_text(old)
           PY
       - run: python -u qa/check_visual_motion_feel.py work/main-fixture qa-visual-motion
       - uses: actions/upload-artifact@v4
