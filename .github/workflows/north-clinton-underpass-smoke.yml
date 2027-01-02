@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   actual:
-    if: github.head_ref == 'dot/north-clinton-underpass' || github.head_ref == 'dot/terrain-interior-integration'
+    if: github.head_ref == 'dot/north-clinton-underpass' || github.head_ref == 'dot/terrain-interior-integration' || github.head_ref == 'dot/parking-lot-overhaul'
     runs-on: ubuntu-latest
     timeout-minutes: 55
     steps:
