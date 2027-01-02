@@ -150,9 +150,67 @@ const area2=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
 // only the touched outer cells; their interiors use the original two
 // triangle planes. The visual terrain, ground query and pavement use one
 // exact triangle partition.
+// Keep native 2m samples where the 4m Low/Auto terrain would hide a
+// measured grade break. Flat/planar cells keep their original two faces.
+// Bounded by the highest native-sample residuals, not camera movement.
+export function prepareAdaptiveTerrain(terrain, limit=384) {
+ const {n,grid,h:H,meshStep:step}=terrain||{};
+ if(!H||grid!==2||step!==2||terrain.coarse||!Number.isInteger((n-1)/step))return 0;
+ const count=(n-1)/step,candidates=[];
+ for(let j=0;j<count;j++)for(let i=0;i<count;i++){
+  const k=j*2*n+i*2,a=H[k],b=H[k+2],c=H[k+2*n],d=H[k+2*n+2];
+  const actual=[H[k+1],H[k+n+2],H[k+2*n+1],H[k+n],H[k+n+1]];
+  const coarse=[(a+b)/2,(b+d)/2,(c+d)/2,(a+c)/2,(a+d)/2];
+  const residual=Math.max(...actual.map((v,m)=>Math.abs(v-coarse[m]))),range=Math.max(a,b,c,d,...actual)-Math.min(a,b,c,d,...actual);
+  if(residual>=.28&&range>=.85)candidates.push([j*count+i,residual]);
+ }
+ candidates.sort((a,b)=>b[1]-a[1]||a[0]-b[0]);
+ terrain.adaptiveCells=new Set(candidates.slice(0,Math.max(0,Math.min(384,limit))).map(x=>x[0]));
+ terrain.adaptiveCount=count;
+ return terrain.adaptiveCells.size;
+}
+function adaptiveCellAt(terrain,i,j){
+ const n=terrain?.adaptiveCount,A=terrain?.adaptiveCells;
+ if(!A||i<0||j<0||i>=n||j>=n)return false;
+ return A.has(j*n+i);
+}
+function adaptiveTouched(terrain,i,j){
+ return adaptiveCellAt(terrain,i,j)||adaptiveCellAt(terrain,i-1,j)||adaptiveCellAt(terrain,i+1,j)||adaptiveCellAt(terrain,i,j-1)||adaptiveCellAt(terrain,i,j+1);
+}
+function adaptiveCellTriangles(terrain,i,j){
+ if(!adaptiveTouched(terrain,i,j))return null;
+ const {n,grid,h:H,x0,y0}=terrain,count=terrain.adaptiveCount,k=j*2*n+i*2,x=x0+i*grid*2,y=y0+j*grid*2,active=adaptiveCellAt(terrain,i,j);
+ if(i<0||j<0||i>=count||j>=count)return null;
+ const at=(u,v)=>[x+u*grid,y+v*grid,H[k+v*n+u]];
+ const a=at(0,0),b=at(2,0),c=at(0,2),d=at(2,2),q=at(1,1);
+ if(!active){
+  // Split only the measured side(s) of each old pair of triangles; their
+  // diagonal is untouched. Keep every shared midpoint without a centre fan.
+  const m=at(1,0),r=at(2,1),t=at(1,2),l=at(0,1);
+  const B=j>0&&adaptiveCellAt(terrain,i,j-1),R=i<count-1&&adaptiveCellAt(terrain,i+1,j),T=j<count-1&&adaptiveCellAt(terrain,i,j+1),L=i>0&&adaptiveCellAt(terrain,i-1,j);
+  const lower=B&&R?[[a,m,d],[m,b,r],[m,r,d]]:B?[[a,m,d],[m,b,d]]:R?[[a,b,r],[a,r,d]]:[[a,b,d]];
+  const upper=T&&L?[[a,d,t],[a,t,l],[t,c,l]]:T?[[a,d,t],[a,t,c]]:L?[[a,d,l],[d,c,l]]:[[a,d,c]];
+  return [...lower,...upper];
+ }
+ const path=[a];
+ // Only interior tile sides may add measured midpoint vertices. A coarse
+ // neighbour receives the same vertex through its transition cell; tile
+ // edges remain the original shared two endpoints on both quality tiers.
+ if(j>0&&(active||adaptiveCellAt(terrain,i,j-1)))path.push(at(1,0));
+ path.push(b);if(i<count-1&&(active||adaptiveCellAt(terrain,i+1,j)))path.push(at(2,1));
+ path.push(d);if(j<count-1&&(active||adaptiveCellAt(terrain,i,j+1)))path.push(at(1,2));
+ path.push(c);if(i>0&&(active||adaptiveCellAt(terrain,i-1,j)))path.push(at(0,1));
+ return path.map((p,m)=>[q,p,path[(m+1)%path.length]]);
+}
+
 const edgeMeshes=new WeakMap();
 export function seamCellTriangles(terrain,i,j){
- const edges=terrain?.fineEdges;if(!edges)return null;
+ const edges=terrain?.fineEdges;
+ if(terrain?.adaptiveCells?.size){
+  let cache=edgeMeshes.get(terrain);if(!cache){cache=new Map();edgeMeshes.set(terrain,cache);}const key=i+':'+j;
+  if(cache.has(key))return cache.get(key);const mesh=adaptiveCellTriangles(terrain,i,j);if(mesh){cache.set(key,mesh);return mesh;}
+ }
+ if(!edges)return null;
  const {n,grid:sourceGrid,h:H,x0,y0}=terrain,step=terrain.meshStep||1,grid=sourceGrid*step,last=(n-1)/step-1;
  if(i<0||j<0||i>last||j>last)return null;
  const sides={bottom:j===0&&edges.bottom,right:i===last&&edges.right,top:j===last&&edges.top,left:i===0&&edges.left};
@@ -182,9 +240,22 @@ export function seamCellTriangles(terrain,i,j){
  cache.set(key,mesh);return mesh;
 }
 export function terrainNeedsSeamConform(terrain,tri){
- if(!terrain?.fineEdges)return false;
+ if(!terrain?.fineEdges&&!terrain?.adaptiveCells?.size)return false;
  const {x0,y0,grid,meshStep,n,fineEdges}=terrain,g=grid*meshStep,L=(n-1)*grid;
  const xs=tri.map(p=>p[0]),ys=tri.map(p=>p[1]);
+ if(terrain.adaptiveCells?.size){
+  // Broad but thin mapped triangles often have large bounding boxes.
+  // Only actual overlap with a changed plane triggers draping, rather than
+  // splitting unrelated sidewalks/parking across every underlying cell.
+  for(let i=Math.floor((Math.min(...xs)-x0)/g);i<=Math.floor((Math.max(...xs)-x0)/g);i++)
+   for(let j=Math.floor((Math.min(...ys)-y0)/g);j<=Math.floor((Math.max(...ys)-y0)/g);j++)if(adaptiveTouched(terrain,i,j)){
+    const X=x0+i*g,Y=y0+j*g;
+    if(tri.every(p=>p[0]===tri[0][0]&&p[1]===tri[0][1]))return true;
+    let poly=tri;for(const side of [p=>p[0]-X,p=>X+g-p[0],p=>p[1]-Y,p=>Y+g-p[1]]){poly=cut(poly,side);if(poly.length<3)break;}
+    if(poly.length>=3&&poly.some((p,k)=>k>0&&k<poly.length-1&&Math.abs(area2(poly[0],p,poly[k+1]))>1e-7))return true;
+   }
+ }
+ if(!fineEdges)return false;
  return !!(fineEdges.left&&Math.min(...xs)<=x0+g||fineEdges.right&&Math.max(...xs)>=x0+L-g||fineEdges.bottom&&Math.min(...ys)<=y0+g||fineEdges.top&&Math.max(...ys)>=y0+L-g);
 }
 export function conformTerrainTriangle(tri,x0,y0,grid,terrain=null){
