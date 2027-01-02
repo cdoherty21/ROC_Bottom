@@ -1,0 +1,27 @@
+name: Actual published storage inventory
+on:
+  pull_request:
+    types: [opened,synchronize,reopened,ready_for_review]
+permissions:
+  contents: read
+jobs:
+  inventory:
+    if: github.head_ref == 'dot/lossless-release-fat-audit'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: "${{ github.event.pull_request.head.sha }}"}
+      - uses: actions/checkout@v4
+        with:
+          ref: 9481ac8f8875434d1da79f1b9ffbe4b931511de4
+          path: work/live
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: python qa/audit_release_storage.py work/live
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: actual-release-inventory
+          path: qa-storage-inventory.json
+          retention-days: 1
