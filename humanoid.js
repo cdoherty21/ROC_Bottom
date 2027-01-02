@@ -913,15 +913,21 @@ export class ClipAnimator {
   }
   traverseGrip(action,heading){
     const lip=action?.lip;if(!lip||!Number.isFinite(lip.z))return;
-    const p=Math.min(1,Math.max(0,action.t/action.dur)),t=action.kind==='vault'?.43:.54;
-    const w=Math.max(0,Math.min(1,p/.13,(t-p)/.17))*.86;
+    const p=Math.min(1,Math.max(0,action.t/action.dur)),climbing=action.kind==='climb',t=climbing?.94:.78;
+    const w=Math.max(0,Math.min(1,p/.14,(t-p)/.17))*.86;
     if(w<.01)return;
     const c=Math.cos(heading),s=Math.sin(heading);
     for(let i=0;i<2;i++){
       const side=i===0?.19:-.19,target=new THREE.Vector3(lip.x-s*side+c*.025,lip.z+.045,-lip.y-c*side-s*.025),arm=this.reaching[i];
       // Use existing bounded two-bone IK; no skeletal scaling or root motion.
-      if(!arm?.upper||arm.upper.getWorldPosition(new THREE.Vector3()).distanceTo(target)>.82)continue;
-      reachArmTo(arm,target,w);
+      if(!arm?.upper)continue;
+      const shoulder=arm.upper.getWorldPosition(new THREE.Vector3());
+      // Once the lip is below shoulder reach, transition to a compact
+      // forward/downward balance posture rather than holding the jump
+      // loop's outstretched arms. No forced hand placement beyond reach.
+      const brace=shoulder.distanceTo(target)<.70&&p<(climbing?.56:.46);
+      const hand=brace?target:shoulder.clone().add(new THREE.Vector3(c*.28-s*side*.22,-.39,-s*.28-c*side*.22));
+      reachArmTo(arm,hand,w);
     }
   }
   // Foot planting (call after the character is placed): on a slope or a kerb each foot reaches for the

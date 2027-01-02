@@ -30,7 +30,11 @@ setup="""({height,depth,ceiling=false})=>{const r=roc3d,T=qaThree,m=r.me,p=qaPad
  const x=p.x-1.8*C,y=p.y-1.8*S,z=r.walkGround(x,y);Object.assign(m,{x,y,z,drawZ:z,heading:p.h,vx:0,vy:0,vz:0,speed:0,grounded:true,action:null,coyote:0,jumpBuf:0,airTime:0,minVz:0});
  r.cam.yaw=p.h-Math.PI/2;r.rig.pivot=null;r.rig.touched(performance.now());r.keys.clear();r.tapped.clear();return {x,y,z,heading:p.h};}"""
 cleanup="""()=>{const r=roc3d,list=r.shared().colliders;for(const o of window.qaObjects||[]){r.scene.remove(o.mesh);o.mesh.geometry.dispose();o.mesh.material.dispose();const i=list.indexOf(o.shape);if(i>=0)list.splice(i,1);}window.qaObjects=[];return list.length;}"""
-trace="""()=>{window.qaTrace=[];window.qaTrack=true;const track=()=>{if(!qaTrack)return;const r=roc3d,m=r.me;qaTrace.push({x:m.x,y:m.y,z:m.z,g:m.grounded,a:m.action?.kind||null,phase:m.action?.t/m.action?.dur||0,solid:r.characterSolid(m.x,m.y,m.z),cam:r.camera.position.toArray(),draw:m.drawZ,health:m.health});if(qaTrace.length<900)requestAnimationFrame(track);};requestAnimationFrame(track);}"""
+trace="""()=>{window.qaTrace=[];window.qaFixed=[];window.qaTrack=true;const m=roc3d.me;
+ const names=['z','grounded'],original=names.map(k=>Object.getOwnPropertyDescriptor(m,k));
+ names.forEach((k,i)=>{let value=m[k];Object.defineProperty(m,k,{configurable:true,enumerable:true,get:()=>value,set:v=>{value=v;if(window.qaFixed.length<9000)qaFixed.push({k,v});}});});
+ window.qaRestore=()=>names.forEach((k,i)=>Object.defineProperty(m,k,{...original[i],value:m[k]}));
+ const track=()=>{if(!qaTrack)return;const r=roc3d,m=r.me;qaTrace.push({x:m.x,y:m.y,z:m.z,g:m.grounded,a:m.action?.kind||null,phase:m.action?.t/m.action?.dur||0,solid:r.characterSolid(m.x,m.y,m.z),cam:r.camera.position.toArray(),draw:m.drawZ,health:m.health});if(qaTrace.length<900)requestAnimationFrame(track);};requestAnimationFrame(track);}"""
 report={'cases':{},'errors':[]}
 def world(page,touch=False):
  page.goto(url+'?quality=low&fresh=1'+('&touch=1' if touch else ''),wait_until='domcontentloaded',timeout=120000)
@@ -59,24 +63,25 @@ def test(page,name,h,d,kind,input_kind='keyboard',ceiling=False):
   page.wait_for_function("()=>roc3d.me.action&&roc3d.me.action.t/roc3d.me.action.dur>.25",timeout=90000)
   page.screenshot(path=str(out/(name+'-action.png')),timeout=90000)
  else:
-  page.wait_for_function("()=>!roc3d.me.grounded||qaTrace.some(q=>!q.g)",timeout=90000)
+  page.wait_for_function("()=>qaFixed.some(q=>q.k==='grounded'&&q.v===false)",timeout=30000)
   if input_kind=='controller':page.evaluate('qaController.buttons[2].value=0;qaController.buttons[2].pressed=false')
  page.wait_for_function('()=>roc3d.me.grounded&&!roc3d.me.action',timeout=90000);page.wait_for_timeout(350)
- end=page.evaluate(snap);samples=page.evaluate('qaTrack=false;qaTrace');pad=page.evaluate('qaPad')
+ end=page.evaluate(snap);samples=page.evaluate('qaTrack=false;qaRestore();qaTrace');fixed=page.evaluate('qaFixed');pad=page.evaluate('qaPad')
  def along(q):return (q['x']-pad['x'])*math.cos(pad['h'])+(q['y']-pad['y'])*math.sin(pad['h'])
  assert samples and not any(q['solid'] or not all(math.isfinite(v) for v in q['cam']) for q in samples),samples
  assert end['ground'] and end['health']==100 and not end['solid'],end
- apex=max(q['z'] for q in samples);actions=set(q['a'] for q in samples)
+ apex=max([q['z'] for q in samples]+[q['v'] for q in fixed if q['k']=='z']);actions=set(q['a'] for q in samples)
  if kind=='vault':assert along(end)>d+.15 and abs(end['z']-pad['z'])<.15 and apex>pad['z']+h, (end,apex,pad,actions)
  elif kind=='climb':assert along(end)>.17 and abs(end['z']-pad['z']-h)<.09 and apex>pad['z']+h,(end,apex,pad,actions)
  else:
   assert not any(q['a'] in ('vault','climb') for q in samples)
   if h:assert along(end)<-.2,(end,pad)
+  if ceiling:assert apex-start['z']<.30,(apex,start)
   elif not ceiling:assert apex-start['z']>.85,(apex,start)
  if kind:assert kind in actions,actions
  assert all(abs(q['draw']-q['z'])<.7 for q in samples if q['draw'] is not None)
  page.screenshot(path=str(out/(name+'-completed.png')),timeout=90000)
- result={'start':start,'end':end,'apex':apex,'forward':along(end)-along(start),'samples':len(samples),'actions':list(actions),'ground':pad,'input':input_kind}
+ result={'start':start,'end':end,'apex':apex,'forward':along(end)-along(start),'samples':len(samples),'fixedSamples':len(fixed),'actions':list(actions),'ground':pad,'input':input_kind}
  print(name,json.dumps(result),flush=True)
  if kind=='climb':
   page.keyboard.down('w')
@@ -98,7 +103,7 @@ try:
    assert not report['errors'],report['errors'];report['status']='PASS'
   except BaseException as e:
    report['failure']=str(e)
-   try:report['lastState']=page.evaluate(snap);report['lastTrace']=page.evaluate('window.qaTrace||[]')
+   try:report['lastState']=page.evaluate(snap);report['lastTrace']=page.evaluate('window.qaTrace||[]');report['lastFixed']=page.evaluate('window.qaFixed||[]')
    except:pass
    try:page.screenshot(path=str(out/'failure.png'),timeout=20000)
    except:pass
