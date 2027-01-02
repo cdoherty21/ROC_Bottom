@@ -18,11 +18,12 @@ vm.runInContext(between(play,'function* collisionCandidates(','function ringDist
 vm.runInContext(between(play,'function pickBuilding()','function inspectorText()'),env);
 assert.equal(vm.runInContext('pickBuilding().f.id',env),'building','inspector skips circular props when selecting building');
 assert.equal(vm.runInContext('characterSolid(8,0,0,{includeOccupied:true})',env),true,'actual walking/exit adapter includes car');
+assert.equal(occupiedFlag,true);
 env.subwayPortalSolid=(x,y,z)=>x===22&&y===3&&z<4;
 assert.equal(vm.runInContext('characterSolid(22,3,0)',env),true,'subway pavilion blocks walking through walls');
 assert.equal(vm.runInContext('characterSolid(22,3,5)',env),false,'subway pavilion does not block above roof');
 env.subwayPortalSolid=null;
-assert.equal(occupiedFlag,true);assert.equal(vm.runInContext('characterSolid(8,0,6)',env),false,'grade-separated live car');
+assert.equal(vm.runInContext('characterSolid(8,0,6)',env),false,'grade-separated live car');
 const asyncPost={x:12,y:0,r:.2,box:[11.8,-.2,12.2,.2],base:0,top:2};c.group.userData.runtimeColliders.push(asyncPost);
 assert.equal(vm.runInContext('characterSolid(12,0,0)',env),true,'loaded runtime prop queried by capsule');
 env.poly=hullRing(12,0,0,{len:4.5,width:1.8});assert.equal(vm.runInContext('vehicleHullHit(poly,0,1.5)',env),true,'loaded runtime prop queried by chassis');
