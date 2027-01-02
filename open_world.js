@@ -100,12 +100,17 @@ function pedGesture(g,p,d,dt) {
   if(working&&u.serviceTool){u.serviceTool.position.copy(g.worldToLocal(hand.getWorldPosition(new THREE.Vector3())));u.serviceTool.position.z-=.09;u.serviceTool.rotation.z=sweep&&p.serviceTask.phase==='wait'?.24*Math.sin(p.serviceTask.left*4):0;}
   u.phone.position.copy(g.worldToLocal(hand.getWorldPosition(new THREE.Vector3())));u.phone.position.z-=.056;u.phone.position.y+=.018;u.phone.rotation.x=-.88;
 }
-// Police officers: the same rig in a navy uniform (generic, no real department's insignia).
-function officerModel(i) {
-  const look = {...CIVILIANS[i % CIVILIANS.length], hoodie: 0x1b2a4a, jeans: 0x172238, shoe: 0x0d0d0f, sole: 0x111111,
-    outfit: {top: 'uniform', bottom: 'slacks', feet: 'boots', hat: 'police'}};
-  if (humanoidReady()) { const rig = makeSkinned(look, {height: 1.8, shadows: false}), g = new THREE.Group(); g.add(rig.root); g.userData.anim = new ClipAnimator(rig, {seed: i * 2.3}); return g; }
-  const rig = makeHuman(look, {shadows: false, detail: false}); rig.root.userData.anim = new Animator(rig, {seed: i * 2.3, walk: 1.4, run: 5}); return rig.root;
+// Fictional local patrol visual families; agency is appearance only.
+export function officerModel(i, agency='city') {
+  const state=agency==='state', base=CIVILIANS[i % CIVILIANS.length];
+  const look={...base,name:undefined,hoodie:state?0x74777a:0x202c40,jeans:state?0x74777a:0x1b2535,shoe:0x101113,sole:0x141518,
+    beard:!state&&!!base.beard,hairStyle:base.female?'Hair_Buns':'Hair_Buzzed',glasses:undefined,
+    outfit:{top:state?'statePatrol':'cityPatrol',bottom:'slacks',feet:'boots',hat:state?'campaign':i%4===0?'police':null}};
+  if(humanoidReady()){
+    const rig=makeSkinned(look,{height:base.height,shadows:false}),g=new THREE.Group();
+    g.add(rig.root);g.userData.anim=new ClipAnimator(rig,{seed:i*2.3});g.userData.patrolAgency=state?'state':'city';return g;
+  }
+  const rig=makeHuman(look,{shadows:false,detail:false});rig.root.userData.anim=new Animator(rig,{seed:i*2.3,walk:1.4,run:5});rig.root.userData.patrolAgency=state?'state':'city';return rig.root;
 }
 function billboard(ad) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 256; const g = c.getContext('2d');
