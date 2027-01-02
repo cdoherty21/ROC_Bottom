@@ -36,9 +36,14 @@ with sync_playwright() as p:
      });
      const lane=s.aisle?tile.colliders.filter(c=>String(c.id).startsWith('lot-car:')&&c.box[0]<=s.aisle[0]&&c.box[2]>=s.aisle[0]&&c.box[1]<=s.aisle[1]&&c.box[3]>=s.aisle[1]).length:0;
      const batch=R.scene.children.find(o=>o.name==='global-parking-lot-batches');
-     return {png,stalls:data?.stalls||0,cars:cars.length,collisions,lane,batch:batch?.userData.parkedStats||null,calls:R.renderer.info.render.calls,triangles:R.renderer.info.render.triangles};
+     const rendered={calls:R.renderer.info.render.calls,triangles:R.renderer.info.render.triangles};let without=null,noLotPng=null;
+     if(batch){batch.visible=false;R.renderer.render(R.scene,R.camera);without={calls:R.renderer.info.render.calls,triangles:R.renderer.info.render.triangles};noLotPng=R.renderer.domElement.toDataURL('image/png').split(',')[1];batch.visible=true;R.renderer.render(R.scene,R.camera);}
+     return {png,noLotPng,without,stalls:data?.stalls||0,cars:cars.length,collisions,lane,batch:batch?.userData.parkedStats||null,calls:rendered.calls,triangles:rendered.triangles};
     }""",site)
-    (out/(k+'.png')).write_bytes(base64.b64decode(result.pop('png')));result['errors']=errors;results[k]=result
+    (out/(k+'.png')).write_bytes(base64.b64decode(result.pop('png')));
+    no=result.pop('noLotPng');
+    if no:(out/'same-scene-no-lot-cars.png').write_bytes(base64.b64decode(no))
+    result['errors']=errors;results[k]=result
     assert not errors,errors
    finally:page.close();server.shutdown()
  finally:browser.close()
@@ -46,4 +51,7 @@ with sync_playwright() as p:
  print(site,results,flush=True)
  a=results['after'];b=results['before']
  assert b['cars']==0 and 1<=a['cars']<=14 and a['stalls']>=site['stalls'] and a['lane']==0
+ assert a['batch']['active']>=a['cars'] and a['batch']['visible']>0 and a['without'] is not None
+ assert 0<a['calls']-a['without']['calls']<=a['batch']['drawMeshes']+8
+ assert a['triangles']>a['without']['triangles']
  assert all(p['prism'] and p['hit'] and max(abs(v) for v in p['contacts'])<=.091 for p in a['collisions'])
