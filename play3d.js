@@ -3202,7 +3202,10 @@ const steps = new Footsteps();let previousSwim=false,swimDistance=0,swimXY=null;
 // Solid for the mover: buildings, parked cars and walls (colliderHit), and bridge rails.
 const moveEnv = {exactGround:true,solid: characterPointSolid, capsuleSolid: characterSolid, physicsMove: (m,dx,dy,dz)=>{
  if(!loaded(m.x+dx,m.y+dy)||Water.railBlocks(m.x,m.y,m.x+dx,m.y+dy,m.z))return {x:m.x,y:m.y,z:m.z,dx:0,dy:0,dz:0,blocked:true,grounded:m.grounded};
- if(interiorFloorAt(m.x,m.y,m.z)!==null||interiorFloorAt(m.x+dx,m.y+dy,m.z)!==null)return null; // authored interior/elevator
+ // A capsule reaches a doorway before its centre reaches the indoor floor.
+ // In that narrow approach use the same precise public hall capsule tests,
+ // rather than a cached whole-building Rapier prism.
+ if(sibleyThreshold(m.x,m.y,m.z)||sibleyThreshold(m.x+dx,m.y+dy,m.z)||interiorFloorAt(m.x,m.y,m.z)!==null||interiorFloorAt(m.x+dx,m.y+dy,m.z)!==null)return null; // authored interior/elevator
  return physics.moveCharacter(m,dx,dy,dz,m.grounded,true);
 }, rail: (x,y,nx,ny,z)=>Water.railBlocks(x,y,nx,ny,z), ground: (x, y, z) => walkGroundAt(x, y, z), loaded: (x, y) => loaded(x, y)};
 let lookTarget = null; // where Connor's head turns (play3d sets it from points of interest)
@@ -3693,6 +3696,13 @@ function reviewFrame(now,dt){
 const sibleyHall = mountSibley(THREE,scene,LOW);
 const riversideHall=mountRiverside(THREE,scene,()=>{const e=photoreal('osm-way-108282591');return !!(e?.level>0&&e.publicDoor);});
 const interiorFloorAt=(x,y,z)=>riversideHall.height(x,y,z)??sibleyHall.height(x,y,z);
+function sibleyThreshold(x,y,z){
+ if(x< -855||x> -716||y<505||y>615||z<10.8||z>13.2)return false;
+ const [u,v]=sibleyHall.local(x,y);
+ return (v>=-5.8&&v<=.4&&(Math.abs(u-10)<1.3||Math.abs(u-34.6)<1.3))||
+        (u>=-2.6&&u<=.4&&Math.abs(v-42.075)<1.1);
+}
+
 
 const missionInteriorSites={home:'a1Home',depot:'a1Depot',freight:'a1Freight',pittsford:'a1Pittsford',estate:'a1Irondequoit',casino:'a1Casino'};
 const storyInterior=createStoryInteriorRuntime(THREE,{canvas,renderer,keys,hero:()=>hero,anim:()=>heroAnim,world:scene,story:()=>OW?.story,companion:()=>OW?.ringo,toast,

@@ -22,7 +22,8 @@ try:
    wait('roc3d.me.ready&&!roc3d.travel()&&document.getElementById("gs-loading").classList.contains("gs-hide")')
   page.goto(url,wait_until='domcontentloaded',timeout=120000);ready()
   def shot(name):
-   page.wait_for_timeout(1300)
+   wait('()=>{const e=document.getElementById("travel-fade");return !e||getComputedStyle(e).opacity<.01}',timeout=12000)
+   page.wait_for_timeout(500)
    page.evaluate('()=>{const r=roc3d;r.renderer.__qaDraw(r.scene,r.camera)}')
    page.screenshot(path=str(out/(name+'.png')),timeout=60000)
   def pose():return page.evaluate('()=>({x:roc3d.me.x,y:roc3d.me.y,z:roc3d.me.z,room:roc3d.storyInterior().active,travel:!!roc3d.travel()})')
