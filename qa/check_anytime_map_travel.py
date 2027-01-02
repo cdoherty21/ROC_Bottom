@@ -19,7 +19,8 @@ def ready(story=False):
  p.wait_for_selector('#gs-start:not(.gs-hide)',timeout=240000)
  if story:p.locator('#gs-play').click();p.wait_for_selector('[data-mission="1"][data-state=current]',timeout=120000);p.locator('[data-mission="1"]').click()
  else:p.locator('#gs-free-roam').click()
- wait('roc3d.me.ready&&roc3d.ow()?.car.placed&&!roc3d.shell().opaqueMenu&&document.getElementById("gs-loading").classList.contains("gs-hide")',240000)
+ wait('roc3d.me.ready&&!roc3d.shell().opaqueMenu&&document.getElementById("gs-loading").classList.contains("gs-hide")',240000)
+ if not story:wait('roc3d.ow()?.car.placed',180000)
 def openmap():p.keyboard.press('m');wait('roc3d.gps().opened')
 def select(id):
  p.locator('#gps-destinations').select_option(id);wait('roc3d.gps().route&&!roc3d.gps().routing&&roc3d.gps().canFastTravel()')
