@@ -2965,7 +2965,7 @@ function physicalKnock(fx,fy,strength,impulse=null){
   const direction=Math.hypot(impulse.x,impulse.z);if(direction>.001){me.vx=impulse.x/direction*strength;me.vy=-impulse.z/direction*strength;}
   me.action.physicalImpact=true;me.crouchOn=false;me.aimZoom=false;keys.clear();tapped.clear();
   hero.root.position.set(me.x,me.z,-me.y);hero.root.rotation.set(0,me.heading-Math.PI/2,0);hero.root.updateMatrixWorld(true);
-  const body=createFailureBody(THREE,hero,'flatlined',(x,y,z)=>walkGroundAt(x,y,z),me.heading,{x:0,y:0,z:0},{impact:impulse,solid:colliderHit});
+  const body=createFailureBody(THREE,hero,'flatlined',(x,y,z)=>walkGroundAt(x,y,z),me.heading,{x:0,y:0,z:0},{impact:impulse,solid:impulse.exit?(x,y,z,r)=>colliderHit(x,y,z,r)||!!OW?.vehicleCollisionShapes?.(x,y,z).some(b=>pointHitsPrism(x,y,z,b,r)):colliderHit});
   impactBody={body,pose:null,impulse,cameraMode:rig.mode};if(rig.first)rig.mode='mid';rig.pivot=null;hero.root.visible=true;
   return true;
 }
@@ -3308,9 +3308,12 @@ function update(dt) {
   // Before the open-world drive/boarding early return: right stick and R3
   // must work both on foot and seated. Modals own their controls.
   if(!OW?.wheelOpen&&!OW?.shopOpen&&(!OW?.carAction||OW?.boardingView))rig.padLook(dt,input,{driving:!!OW?.driving,heading:OW?.driving?OW.car.heading:me.heading,now:performance.now()});
+  // The unoccupied chassis consumes this fixed step before walking.
+  const coastStepped=!OW?.driving&&!!OW?.advanceCoasting?.(dt);
   if(!OW?.driving){
-    physics.disposeCar();preparePhysics(me,false);physics.syncCharacter(me,true);
-    if(physics.dirty)physics.step();
+    if(!OW?.coasting){physics.disposeCar();preparePhysics(me,false);}
+    physics.syncCharacter(me,true);
+    if(physics.dirty&&!coastStepped)physics.step();
   }
   if (OW?.preUpdate(dt)) {
     tapped.clear();
@@ -3374,7 +3377,7 @@ function update(dt) {
     me.aimZoom = aiming;
   }
   if(me.swimming){if(!previousSwim){soundCue('water-entry',{gain:.8});swimDistance=0;swimXY=null;}if(swimXY)swimDistance+=Math.min(.2,Math.hypot(me.x-swimXY[0],me.y-swimXY[1]));if(swimDistance>.75){swimDistance%=.75;soundCue('swim',{gain:.6,cooldown:.3});}swimXY=[me.x,me.y];}else{swimXY=null;if(previousSwim)soundCue('swim',{gain:.4});}previousSwim=me.swimming;
-  physics.syncCharacter(me,true);physics.stepWalking(dt);
+  physics.syncCharacter(me,true);if(!coastStepped&&!OW?.coasting)physics.stepWalking(dt);
   const syncSteps=heroAnim?.rig?.stockGait&&me.grounded&&!me.swimming&&!me.action&&!me.crouchOn&&!OW?.aiming&&!heroAnim.shot&&hero.root.visible;
   const stepGain=me.gait==='sprint'?1:me.gait==='crouch'?.25:me.gait==='walk'?.5:.75;
   for (const e of events) {
@@ -3454,7 +3457,7 @@ function placeCamera() {
     solid: (x, y, z) => colliderHit(x, y, z), ground: (x, y) => OW?.driving?vehicleGroundAt(x,y,(OW.car.z??me.z)+.6):groundAt(x, y)});
   camera.position.copy(v.position); camera.lookAt(v.lookAt); SIGHT.value.copy(rig.pivot);
   if (Math.abs(camera.fov - v.fov) > .01) { camera.fov = v.fov; camera.updateProjectionMatrix(); }
-  hero.root.visible = !OW?.driving && (!v.hideBody||!!impactBody);
+  hero.root.visible = (!OW?.driving||!!OW?.bailing) && (!v.hideBody||!!impactBody);
   if (OW?.sights > .01 && !OW.driving&&!impactBody) {
     const eye = new THREE.Vector3(me.x, (me.drawZ ?? me.z) + (me.gait === "crouch" ? 1.1 : 1.62), -me.y);
     camera.position.lerp(eye, OW.sights); hero.root.visible = false;

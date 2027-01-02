@@ -15,7 +15,7 @@ const dims={len:4.5,width:1.85,height:1.53};
 let blocked=false,streaming=true,liveBlock=false;
 const car={kind:'hatch',variant:0,placed:false},me={x:pc.x,y:pc.y,z:116.8,heading:0,speed:0};
 const hero={root:{visible:true}},carMesh={visible:false},resets=[],trailBreaks=[];
-const c=vm.createContext({tireFX:{breakTrail:()=>trailBreaks.push(true)},readGarage,garage:readGarage(null),car,me,hero,carMesh,carBody:{userData:{setDoor:()=>{}}},carColor:0,pendingCar:null,driving:false,boarding:null,entering:null,occupant:null,graph:{edges:[]},seatOccupant:(look,source)=>{c.occupant={look,source}},equipMotion:0,ow:{},
+const c=vm.createContext({tireFX:{breakTrail:()=>trailBreaks.push(true)},readGarage,garage:readGarage(null),car,me,hero,carMesh,carBody:{userData:{setDoor:()=>{}}},carColor:0,pendingCar:null,driving:false,coast:null,boarding:null,entering:null,occupant:null,graph:{edges:[]},seatOccupant:(look,source)=>{c.occupant={look,source}},equipMotion:0,ow:{},
  loaded:()=>!streaming,vehicleGroundAt:()=>116.5,bodyDims:()=>dims,CLASSES,footprint,vehicleGroundContact,capsuleHitsPrism,vehiclePrism,hullRing,polygonHitsPrism,normalizedFuel,
  contactEnv:{loaded:()=>!streaming,vehicleGroundAt:()=>116.5,railBlocks:()=>false,waterAt:()=>null,colliderHit:()=>blocked},
  vehicleHullHit:()=>false,vehicleCollisionShapes:()=>liveBlock?[vehiclePrism({...pc},dims,116.5)]:[],

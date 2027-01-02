@@ -13,7 +13,7 @@ const me={x:borrowed.x,y:borrowed.y,z:4};
 const hero={root:{visible:true}},traffic={cars:[borrowed],peds:[],nextId:1,knock:p=>p.state='down'},crimes=[],pedPool=new Map();
 const actor={position:{copy(v){[this.x,this.y,this.z]=v;}},updateMatrixWorld(){},rotation:{},userData:{anim:{update(){}}}};
 const storyLayer={interact:()=>false},sideLayer={interact:()=>false},explorer={interact:()=>false};const sounds=[];let trailBreaks=0;
-const ctx=vm.createContext({api:{gregEntry:()=>false},tireFX:{breakTrail:()=>{trailBreaks++;}},soundCue:n=>sounds.push(n),archiveOwnedRide:()=>{},storyLayer,sideLayer,explorer,car,carMesh,me,hero,traffic,driving:false,entering:null,boarding:null,occupant:null,pedPool,police:{crime:k=>crimes.push(k)},root:{add(){}},pedModel:()=>actor,V3:(...v)=>v,pendingCar:{x:5,y:5},carColor:0,carColors:[0x112233],wreckSaid:false,
+const ctx=vm.createContext({api:{gregEntry:()=>false},tireFX:{breakTrail:()=>{trailBreaks++;}},soundCue:n=>sounds.push(n),archiveOwnedRide:()=>{},storyLayer,sideLayer,explorer,car,carMesh,me,hero,traffic,driving:false,movingExit:null,coast:null,entering:null,boarding:null,occupant:null,pedPool,police:{crime:k=>crimes.push(k)},root:{add(){}},pedModel:()=>actor,V3:(...v)=>v,pendingCar:{x:5,y:5},carColor:0,carColors:[0x112233],wreckSaid:false,
   setCarBody:()=>{},carBody:{userData:{setDoor:()=>{}}},carDims:{len:4.6,width:1.8},ow:{},equipMotion:0,hornHeld:false,TRAFFIC_MIX:['sedan'],idNum:Number,fleetVariant:()=>0,say:()=>{},vehicleGroundAt:(_x,_y,z)=>z-.6,
   normalizedFuel:(_kind,v)=>v,initializeFuel:()=>{},playerDrive:{reset:()=>{},initialized:false},speedHud:{update:()=>{}},chasePitch:.3455,ignition:0,carAudio:{crank:()=>{},horn:()=>{},stop:()=>{}},ringo:{x:0,y:0},toast:()=>{},cam:{},
   nav:{nearestWalkable:(x,y)=>({x,y})},walkGroundAt:()=>4,keys:new Set(),rideZ:()=>4,loaded:()=>true,colliderHit:()=>false,Water:{waterAt:()=>null},vehiclePoint:(car,s,f)=>({x:car.x-Math.sin(car.heading)*s+Math.cos(car.heading)*f,y:car.y+Math.cos(car.heading)*s+Math.sin(car.heading)*f}),});
@@ -61,10 +61,10 @@ assert.equal(ctx.occupant.model,actor);assert.equal(traffic.peds.length,0);
   assert.equal(ctx.occupant,null);assert.equal(traffic.peds.length,1);assert.equal(traffic.peds[0].state,'down');assert.equal(pedPool.values().next().value,actor);assert.deepEqual(crimes,['assault']);
   assert.equal(door,0,'the actual hinge closes');
   assert.deepEqual(sounds,['door-open','seat','door-close'],'timed entry plays one cue at each actual door phase');
-  // At speed the driver remains in their seat; stopped, reverse the same
-  // choreography with the car and character both visible.
-  car.speed=8;vm.runInContext('startExit()',ctx);assert.equal(ctx.driving,true);
-  car.speed=0;externalBlock=true;vm.runInContext('startExit()',ctx);assert.equal(ctx.driving,true,'blocked exterior keeps player seated');assert.equal(ctx.boarding,null);externalBlock=false;
+  // A moving blocked exit must retain seating and damage nothing. Stopped,
+  // reverse the same original choreography with car and character visible.
+  car.speed=8;car.vx=8;externalBlock=true;vm.runInContext('startExit()',ctx);assert.equal(ctx.driving,true);assert.equal(ctx.movingExit,null);
+  car.speed=0;car.vx=0;externalBlock=true;vm.runInContext('startExit()',ctx);assert.equal(ctx.driving,true,'blocked exterior keeps player seated');assert.equal(ctx.boarding,null);externalBlock=false;
   vm.runInContext('startExit()',ctx);assert.equal(ctx.driving,false);
   assert.ok(ctx.boarding);
   for(let i=0;i<24;i++)vm.runInContext('advanceBoarding(1/30)',ctx);
@@ -81,5 +81,14 @@ assert.equal(ctx.occupant.model,actor);assert.equal(traffic.peds.length,0);
   assert.equal(carMesh.visible,true,'the parked borrowed car stays visible after exit');
   assert.deepEqual(sounds,['door-open','seat','door-close','door-open','seat','door-close'],'blocked exit silent; successful exit emits only one cue per phase');
   assert.ok(trailBreaks>=2,'enter and exit break the visual tire trails');
-  console.log('Car adoption, grade handoff, timed entry, speed-gated exit and visibility passed');
+  // A clear moving exit owns a short transfer, leaves the live chassis
+  // speed unmodified, and requests physical ragdoll and health loss once.
+  let knockCount=0,hurt=0;
+  ctx.api.knock=()=>{knockCount++;return true;};ctx.police.hurt=v=>{hurt+=v;};ctx.api.shake=()=>{};
+  vm.runInContext('enterCar()',ctx);car.vx=8;car.speed=8;
+  vm.runInContext('startExit()',ctx);assert.ok(ctx.movingExit&&ctx.driving);
+  for(let i=0;i<30&&ctx.movingExit;i++)vm.runInContext('advanceMovingExit(1/60)',ctx);
+  assert.ok(!ctx.driving&&ctx.coast&&car.vx===8&&car.placed);
+  assert.equal(knockCount,1);assert.ok(hurt>=3&&hurt<=18);
+  console.log('Car adoption, grade handoff, timed entry, blocked/stationary/moving exit and visibility passed');
 })().catch(e=>{console.error(e);process.exitCode=1;});
