@@ -3006,6 +3006,95 @@
    ],
    "next_step": "Owner review.",
    "owner_reviewed": false
+  },
+  {
+   "id": "cox",
+   "name": "Cox and Edwards Buildings",
+   "district": "downtown-core",
+   "osm_id": "osm-way-298002689",
+   "map_names": [
+    "Cox and Edwards Buildings"
+   ],
+   "model": "photographic model (photoreal/cox)",
+   "published_height_m": null,
+   "current_status": "Vacant (Cox since June 2020)",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Cox_Building",
+    "https://rbj.net/2024/03/29/city-of-rochester-asks-supreme-court-to-order-repairs-to-blighted-cox-building/",
+    "https://www.wxxinews.org/local-news/2024-12-12/city-seeks-to-take-ownership-of-blighted-historic-building-downtown"
+   ],
+   "next_step": "Owner review.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "warner",
+   "name": "H. H. Warner Building",
+   "district": "downtown-core",
+   "osm_id": "osm-way-290746124",
+   "map_names": [
+    "H. H. Warner Building"
+   ],
+   "model": "photographic model (photoreal/warner)",
+   "published_height_m": null,
+   "current_status": "Warner Lofts: open",
+   "sources": [
+    "https://en.wikipedia.org/wiki/H._H._Warner_Building",
+    "https://www.warnerloftsny.com/"
+   ],
+   "next_step": "Owner review.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "stern",
+   "name": "Michaels-Stern Building",
+   "district": "downtown-core",
+   "osm_id": "osm-way-290746121",
+   "map_names": [
+    "Michaels-Stern Building"
+   ],
+   "model": "photographic model (photoreal/stern)",
+   "published_height_m": null,
+   "current_status": "The Lofts at Michaels-Stern: open",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Michaels%E2%80%93Stern_Building",
+    "https://www.apartments.com/the-lofts-at-michaels-stern-rochester-ny/6lh3gmr/"
+   ],
+   "next_step": "Owner review.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "hive",
+   "name": "Hive lofts, 151-169 St. Paul Street",
+   "district": "downtown-core",
+   "osm_id": "osm-way-136629778",
+   "map_names": [
+    "Hive lofts, 151-169 St. Paul Street"
+   ],
+   "model": "photographic model (photoreal/hive)",
+   "published_height_m": null,
+   "current_status": "Hive@155 and Hive Andrews: open",
+   "sources": [
+    "https://www.apartments.com/hive155-and-hive-andrews-rochester-ny/hlf8cq2/"
+   ],
+   "next_step": "Owner review.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "searle",
+   "name": "Searle Building",
+   "district": "downtown-core",
+   "osm_id": "osm-way-290746125",
+   "map_names": [
+    "Searle Building"
+   ],
+   "model": "photographic model (photoreal/searle)",
+   "published_height_m": null,
+   "current_status": "The Lofts at Searle: open",
+   "sources": [
+    "https://www.apartments.com/the-lofts-at-searle-rochester-ny/9h1c0t4"
+   ],
+   "next_step": "Owner review.",
+   "owner_reviewed": false
   }
  ]
 }

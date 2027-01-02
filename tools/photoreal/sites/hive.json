@@ -1,0 +1,84 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2027-01-01",
+  "use": "Apartments and shops",
+  "address": "151-169 St. Paul Street",
+  "built": "about 1900",
+  "about": "Old clothing works now holding loft apartments over shops.",
+  "tenants": [
+   {
+    "name": "Hive@155",
+    "kind": "Apartments",
+    "where": "painted fronts, upper floors",
+    "status": "open"
+   },
+   {
+    "name": "Hive Andrews",
+    "kind": "Apartments",
+    "where": "not checked",
+    "status": "open"
+   }
+  ],
+  "evidence": "The street front follows two listing photographs. The upper storeys of the red south part, the river side and both ends are estimates, and so is the exact line between the fronts.",
+  "sources": [
+   "https://www.apartments.com/hive155-and-hive-andrews-rochester-ny/hlf8cq2/"
+  ],
+  "signs": {
+   "hive": {
+    "text": "HIVE",
+    "style": "letters",
+    "fg": "#e6e3da",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   }
+  }
+ },
+ "photos": [
+  {
+   "url": "https://www.apartments.com/hive155-and-hive-andrews-rochester-ny/hlf8cq2/",
+   "credit": "Listing photograph (looked at only)",
+   "shows": "St. Paul Street front"
+  }
+ ],
+ "evidence": "Two photographs, OSM outline, LiDAR height, aerial photograph.",
+ "views": {
+  "hive-front": {
+   "note": "St. Paul Street, painted fronts",
+   "x": -1107,
+   "y": 812,
+   "h": 1.7,
+   "yaw": 75,
+   "pitch": 15,
+   "fov": 90,
+   "hour": 9,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "hive-street": {
+   "note": "Looking south down St. Paul Street",
+   "x": -1122,
+   "y": 845,
+   "h": 1.7,
+   "yaw": 150,
+   "pitch": 13,
+   "fov": 80,
+   "hour": 9,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

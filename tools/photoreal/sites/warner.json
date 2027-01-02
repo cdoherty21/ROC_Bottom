@@ -1,0 +1,70 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2027-01-01",
+  "use": "Apartments and shops",
+  "address": "72-82 St. Paul Street",
+  "built": "1883-1884",
+  "about": "Seven-storey patent medicine works with a cast-iron front, now lofts.",
+  "tenants": [
+   {
+    "name": "Warner Lofts",
+    "kind": "Apartments",
+    "where": "upper floors",
+    "status": "open"
+   }
+  ],
+  "evidence": "The St. Paul Street front and the Pleasant Street corner follow one photograph of 2012; the south and east walls are estimates and the carving is simplified. Shop names were not found, so the shop fronts carry none.",
+  "sources": [
+   "https://en.wikipedia.org/wiki/H._H._Warner_Building",
+   "https://www.warnerloftsny.com/"
+  ],
+  "signs": {}
+ },
+ "photos": [
+  {
+   "url": "https://commons.wikimedia.org/wiki/File:H._H._Warner_Building_RocPX.jpg",
+   "credit": "RocPX, Wikimedia Commons, 2012 (looked at only)",
+   "shows": "Corner of St. Paul and Pleasant Streets"
+  }
+ ],
+ "evidence": "One photograph, OSM outline, LiDAR height, aerial photograph.",
+ "views": {
+  "warner-corner": {
+   "note": "From Pleasant Street",
+   "x": -1104,
+   "y": 667,
+   "h": 1.7,
+   "yaw": 236,
+   "pitch": 18,
+   "fov": 85,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "warner-front": {
+   "note": "St. Paul Street",
+   "x": -1097,
+   "y": 622,
+   "h": 1.7,
+   "yaw": 290,
+   "pitch": 22,
+   "fov": 90,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

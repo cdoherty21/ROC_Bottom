@@ -3942,6 +3942,60 @@
     630
    ],
    "quality": "low"
+  },
+  "river-wall": {
+   "note": "River wall under the convention center",
+   "x": -1160,
+   "y": 345,
+   "h": 5,
+   "yaw": 275,
+   "pitch": 0,
+   "fov": 75,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1120,
+    630
+   ],
+   "quality": "low"
+  },
+  "river-wall-west": {
+   "note": "West bank by the aqueduct",
+   "x": -1085,
+   "y": 130,
+   "h": 7,
+   "yaw": 75,
+   "pitch": 0,
+   "fov": 75,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1120,
+    630
+   ],
+   "quality": "low"
+  },
+  "river-wall-hotel": {
+   "note": "River walk below the hotel",
+   "x": -1240,
+   "y": 560,
+   "h": 6,
+   "yaw": 235,
+   "pitch": 2,
+   "fov": 75,
+   "time": "day",
+   "hour": 13,
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1120,
+    630
+   ],
+   "quality": "low"
   }
  },
  "parcel-five-turf": {

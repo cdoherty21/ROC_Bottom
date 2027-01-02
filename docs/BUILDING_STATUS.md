@@ -4,7 +4,7 @@ Made by `python3 tools/photoreal/status.py`; do not edit by hand. The same mark 
 
 | Mark | Meaning | Count |
 |---|---|---|
-| Built from real pictures | At least the main front follows photographs or video of that building | 147 buildings, 0 homes |
+| Built from real pictures | At least the main front follows photographs or video of that building | 152 buildings, 0 homes |
 | Estimate | Real outline, style, year and size from public records; no picture was used for its looks | 9541 homes |
 | Invented | Made for the story | 1 |
 | Plain map shape | Not built yet | everything else |
@@ -949,6 +949,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Columbus Building (`columbus`) | The south and east sides repeat the pattern and are estimates, as is the back of the auditorium wing. |
 | Connor's House (`crescent`) | The back, the east end and the depth of the side porch are estimates. |
 | Court Street Garage (`courtgarage`) | Bays west of the skyway repeat the photographed ones. The skyway is missing and the back is an estimate. |
+| Cox and Edwards Buildings (`cox`) | Most of the Mortimer Street side, the east end and the court walls are estimates. |
 | Crossroads Building (`crossroads`) | The north and east sides and the roof are estimates. |
 | David F. Gantt Recreation Center (`gantt`) | North and east sides are estimates. |
 | ESL Federal Credit Union (`esl`) | South and west walls are estimates. |
@@ -973,12 +974,14 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Geva Theatre Center (`geva`) | The west wall is an estimate. |
 | Gibbs Place, 35 Chestnut Street (`chestnut35`) | South and west walls are estimates. |
 | Granite Building (`granite`) | nothing noted |
+| H. H. Warner Building (`warner`) | the south and east walls are estimates and the carving is simplified. |
 | Hall of Justice (`hoj`) | The other sides repeat it. The low wings, gallery and roof are estimates from laser heights and glimpses in other photos. |
 | Hallman's Chevrolet building (`chevrolet`) | The east end follows one older photograph along the sidewalk, and the back is an estimate. |
 | Hampton Inn & Suites Rochester Downtown (`hampton`) | West and south sides and the height (five storeys) are estimates. |
 | Harper's Corner (`clinton`) | Mizaj Cafe's lettering is a plain stand-in: its real sign was not found. |
 | High Falls: the brick mill and the stone ruin (`highfalls`) | West sides, depths and the power-station pier are estimates; |
 | Hiram Sibley Building (`hiramsibley`) | Carving is simplified. the other shops have no signs because their present lettering was not seen. South and west walls are estimates. |
+| Hive lofts, 151-169 St. Paul Street (`hive`) | The upper storeys of the red south part, the river side and both ends are estimates, and so is the exact line between the fronts. |
 | Hochstein School (`hochstein`) | The back, the far end of the south side and the far end of Church Street are estimates. |
 | Hotel Cadillac (`cadillac`) | The two back walls are estimates. |
 | Hoyer Building (`hoyer`) | The extra width of the rear part, the north side and the back are estimates. |
@@ -993,6 +996,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | MCC Downtown Campus (`mcc`) | the back, the Plymouth side, slit spacing and roof are estimates. |
 | Main Street Armory (`armory`) | Back, west side and hall walls are estimates. |
 | Martin Luther King Jr. Memorial Park entrance (`mlkpark`) | nothing noted |
+| Michaels-Stern Building (`stern`) | The back and south walls are estimates. |
 | Monroe Building (`monroe`) | the west side and roof are estimates. |
 | Monroe County Crime Laboratory (`crimelab`) | The south and east sides, the roof and small sizes are estimates. |
 | Monroe County Jail and Public Safety Building (`jail`) | Court, south and plaza sides, and the exact place of the door along Plymouth Avenue, are estimates; |
@@ -1018,6 +1022,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Royal Cafe (`royalcafe`) | Sides and back are estimates. |
 | Rundel Memorial Library (`rundel`) | South side, roof parts, planting and steps are estimates. |
 | SUNY Rochester Educational Opportunity Center (`eoc`) | South and west sides are estimates. |
+| Searle Building (`searle`) | Shop fronts, north wall and river side are estimates. |
 | Seneca Building (`seneca`) | Lettering is plain and its place is an estimate. |
 | Shorts Bar & Grill (`shorts`) | The door's place, the gable above the porch and the side and back walls are estimates. |
 | Sibley Square (`sibley`) | Which bay the banks, the gallery and the grocery use is an estimate. |

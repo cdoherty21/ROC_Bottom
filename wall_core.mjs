@@ -1,6 +1,6 @@
 // Retaining walls beside sunken roads: the ground has two levels there, and the step between them is upright.
 // A wall is a line of points [x, y, foot, top, back]: heights in metres; the high ground lies to the LEFT of the line, and `back` is its height WALL_BACK metres behind the face.
-export const WALL_BACK=9;
+export const WALL_BACK=11.5;
 const CELL=16;
 export function wallIndex(walls){
  if(!walls?.length)return null;const cells=new Map();

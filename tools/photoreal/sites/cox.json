@@ -1,0 +1,75 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2027-01-01",
+  "use": "Vacant",
+  "address": "26-48 St. Paul Street",
+  "built": "1888",
+  "about": "Two old department stores side by side: the Romanesque Cox Building and the cream terracotta Edwards Building.",
+  "tenants": [],
+  "vacant": "Cox Building vacant since June 2020; Edwards Building not checked",
+  "evidence": "Both St. Paul Street fronts and the south side follow photographs; the light court follows the aerial photograph. Most of the Mortimer Street side, the east end and the court walls are estimates. Ground floor shown boarded as in a news photograph.",
+  "sources": [
+   "https://en.wikipedia.org/wiki/Cox_Building",
+   "https://rbj.net/2024/03/29/city-of-rochester-asks-supreme-court-to-order-repairs-to-blighted-cox-building/",
+   "https://www.wxxinews.org/local-news/2024-12-12/city-seeks-to-take-ownership-of-blighted-historic-building-downtown"
+  ],
+  "signs": {}
+ },
+ "photos": [
+  {
+   "url": "https://www.wxxinews.org/local-news/2024-12-12/city-seeks-to-take-ownership-of-blighted-historic-building-downtown",
+   "credit": "WXXI News, 2024 (looked at only)",
+   "shows": "Corner of St. Paul and Mortimer Streets"
+  },
+  {
+   "url": "https://commons.wikimedia.org/wiki/File:Cox_Building_Rochester_NY.jpg",
+   "credit": "Wikimedia Commons, 2012 (looked at only)",
+   "shows": "St. Paul Street front"
+  },
+  {
+   "url": "https://commons.wikimedia.org/wiki/File:EdwardsDepartmentStoreBuildingRochesterNewYork.JPG",
+   "credit": "Wikimedia Commons (looked at only)",
+   "shows": "Edwards front and south side"
+  }
+ ],
+ "evidence": "Four photographs, OSM outline, LiDAR height, aerial photograph.",
+ "views": {
+  "cox-corner": {
+   "note": "From Mortimer Street",
+   "x": -1081,
+   "y": 582,
+   "h": 1.7,
+   "yaw": 228,
+   "pitch": 20,
+   "fov": 85,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "cox-edwards": {
+   "note": "Edwards front",
+   "x": -1058,
+   "y": 488,
+   "h": 1.7,
+   "yaw": 325,
+   "pitch": 22,
+   "fov": 85,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

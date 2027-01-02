@@ -1,4 +1,4 @@
-import assert from 'node:assert/strict'; import {findWalls} from '../tools/wall_fit.mjs'; import {wallIndex, wallAt, wallGround, wallSplit, WALL_BACK} from '../wall_core.mjs'; import {terrainMeshHeight} from '../road_grade_core.mjs'; import {highwayLayout} from '../highway_visual_core.mjs';
+import assert from 'node:assert/strict'; import {findWalls, findBanks} from '../tools/wall_fit.mjs'; import {wallIndex, wallAt, wallGround, wallSplit, WALL_BACK} from '../wall_core.mjs'; import {terrainMeshHeight} from '../road_grade_core.mjs'; import {highwayLayout} from '../highway_visual_core.mjs';
 const road = {id: 'loop', kind: 'road', tags: {highway: 'motorway', lanes: '2', oneway: 'yes'}, points: [[0, 0], [0, 120]]}, edge = highwayLayout(road.tags).edge;
 const trench = (x, y) => ({z: Math.max(0, Math.min(6, (Math.abs(x) - 7) * 3)), river: false}), bank = (x, y) => ({z: Math.max(0, Math.min(6, (Math.abs(x) - 7) * .6)), river: false});
 const walls = findWalls([road], trench); assert.equal(walls.length, 2, 'both sides of a trench'); assert.equal(findWalls([road], bank).length, 0, 'a grass bank stays a bank');
@@ -12,4 +12,7 @@ const top = findWalls([road], trench, () => null, [{id: 'st', tags: {highway: 'p
 // paving is cut at the face, nothing is lost
 const tri = [[6, 58], [14, 58], [10, 62]], parts = wallSplit(index, tri), area = q => Math.abs((q[1][0] - q[0][0]) * (q[2][1] - q[0][1]) - (q[1][1] - q[0][1]) * (q[2][0] - q[0][0])) / 2;
 assert.ok(parts.length > 1); assert.ok(Math.abs(parts.reduce((s, q) => s + area(q), 0) - area(tri)) < .05); assert.equal(wallSplit(null, tri).length, 1); assert.ok(WALL_BACK > 4);
+// the river: a bank that drops in one step is a wall standing in the water's edge, a sloping bank is not
+const shore = [[[0, 0], [0, 60]], [[0, 60], [0, 120]]], wet = x => x > -.5 ? -2 : null, cliff = x => ({z: x > 0 ? -2.2 : Math.min(5, -2.2 + -x * 4)}), beach = x => ({z: x > 0 ? -2.2 : Math.min(5, -2.2 - x * .5)});
+const quay = findBanks(shore, cliff, wet); assert.equal(quay.length, 1, 'the two pieces of the bank make one wall'); assert.ok(quay[0].points.every(p => p[0] > 0 && p[0] < 2.5 && p[2] < -3 && p[3] > 4.5)); assert.equal(findBanks(shore, beach, wet).length, 0);
 console.log('retaining walls OK');

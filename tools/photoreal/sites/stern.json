@@ -1,0 +1,87 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2027-01-01",
+  "use": "Apartments and offices",
+  "address": "87 North Clinton Avenue",
+  "built": "1893",
+  "about": "Clothing works of Michaels, Stern and Company, now lofts and offices.",
+  "tenants": [
+   {
+    "name": "The Lofts at Michaels-Stern",
+    "kind": "Apartments",
+    "where": "upper floors",
+    "status": "open"
+   }
+  ],
+  "evidence": "Both street fronts follow listing photographs. The back and south walls are estimates. The mapped outline also holds the black and white office wing.",
+  "sources": [
+   "https://en.wikipedia.org/wiki/Michaels%E2%80%93Stern_Building",
+   "https://www.apartments.com/the-lofts-at-michaels-stern-rochester-ny/6lh3gmr/"
+  ],
+  "signs": {
+   "name": {
+    "text": "MICHAELS-STERN",
+    "style": "letters",
+    "fg": "#d9d2c0",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
+   },
+   "lofts": {
+    "text": "THE LOFTS AT MICHAELS-STERN",
+    "style": "letters",
+    "fg": "#ffffff",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
+   }
+  }
+ },
+ "photos": [
+  {
+   "url": "https://www.apartments.com/the-lofts-at-michaels-stern-rochester-ny/6lh3gmr/",
+   "credit": "Listing photographs (looked at only)",
+   "shows": "Both street fronts and the lofts entrance"
+  }
+ ],
+ "evidence": "Three photographs, OSM outline, LiDAR height, aerial photograph.",
+ "views": {
+  "stern-corner": {
+   "note": "Clinton Avenue and Pleasant Street",
+   "x": -872,
+   "y": 716,
+   "h": 1.7,
+   "yaw": 128,
+   "pitch": 17,
+   "fov": 85,
+   "hour": 10,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "stern-pleasant": {
+   "note": "Lofts entrance",
+   "x": -966,
+   "y": 701,
+   "h": 1.7,
+   "yaw": 255,
+   "pitch": 17,
+   "fov": 85,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

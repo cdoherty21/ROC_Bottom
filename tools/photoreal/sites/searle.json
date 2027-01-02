@@ -1,0 +1,140 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2027-01-01",
+  "use": "Apartments and shops",
+  "address": "179-189 St. Paul Street",
+  "built": "1900",
+  "about": "Six-storey loft building with 35 apartments.",
+  "tenants": [
+   {
+    "name": "The Lofts at Searle",
+    "kind": "Apartments",
+    "where": "upper floors",
+    "status": "open"
+   }
+  ],
+  "evidence": "The front and the south wall with its painted name follow one listing photograph. Shop fronts, north wall and river side are estimates.",
+  "sources": [
+   "https://www.apartments.com/the-lofts-at-searle-rochester-ny/9h1c0t4"
+  ],
+  "signs": {
+   "la": {
+    "text": "A",
+    "style": "letters",
+    "fg": "#e6e3da",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "lb": {
+    "text": "B",
+    "style": "letters",
+    "fg": "#e6e3da",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "ld": {
+    "text": "D",
+    "style": "letters",
+    "fg": "#e6e3da",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "le": {
+    "text": "E",
+    "style": "letters",
+    "fg": "#e6e3da",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "lg": {
+    "text": "G",
+    "style": "letters",
+    "fg": "#e6e3da",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "li": {
+    "text": "I",
+    "style": "letters",
+    "fg": "#e6e3da",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "ll": {
+    "text": "L",
+    "style": "letters",
+    "fg": "#e6e3da",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "ln": {
+    "text": "N",
+    "style": "letters",
+    "fg": "#e6e3da",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "lr": {
+    "text": "R",
+    "style": "letters",
+    "fg": "#e6e3da",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "ls": {
+    "text": "S",
+    "style": "letters",
+    "fg": "#e6e3da",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "lu": {
+    "text": "U",
+    "style": "letters",
+    "fg": "#e6e3da",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   }
+  }
+ },
+ "photos": [
+  {
+   "url": "https://www.apartments.com/the-lofts-at-searle-rochester-ny/9h1c0t4",
+   "credit": "Listing photograph (looked at only)",
+   "shows": "Front and south wall from above"
+  }
+ ],
+ "evidence": "One photograph, OSM outline, LiDAR height, aerial photograph.",
+ "views": {
+  "searle-front": {
+   "note": "Front and painted name",
+   "x": -1118,
+   "y": 832,
+   "h": 14,
+   "yaw": 52,
+   "pitch": 0,
+   "fov": 75,
+   "hour": 10,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

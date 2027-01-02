@@ -1,6 +1,8 @@
 # Next session: start here
 
-Riverfront, January 2, 2027: `rrcc` (convention center), `riverside` (closed hotel, pink as in 2024), `andrews`, `rts`, `wyndham`; light parts for big slabs in `tools/photoreal/slabs.py`. Biggest downtown buildings still generic: Eastman's Student Living Center, St. Joseph, South Avenue and Mortimer Street garages, the post office on Cumberland Street, 155 and 176 St. Paul Street, MetroCenter, Frontier Center, The Nathaniel, Michaels-Stern, 131 to 171 East Avenue. Then 454 East Broad Street and Fairport.
+St. Paul Street, January 2, 2027: `cox` (Cox and Edwards in one outline), `warner`, `stern`, `hive`, `searle`; parts for old lofts in `tools/photoreal/lofts.py` (arched rows, bracketed cornices, shop fronts, awnings). Upright river walls from Court to Andrews Street. Next on the street: MetroCenter, 114-118, 169 and 174-180 St. Paul Street, Mortimer Street garage. Then Fairport.
+
+Riverfront, January 2, 2027: `rrcc` (convention center), `riverside` (closed hotel, pink as in 2024), `andrews`, `rts`, `wyndham`; light parts for big slabs in `tools/photoreal/slabs.py`. Biggest downtown buildings still generic: Eastman's Student Living Center, St. Joseph, South Avenue and Mortimer Street garages, the post office on Cumberland Street, MetroCenter, Frontier Center, The Nathaniel, 131 to 171 East Avenue. Then 454 East Broad Street and Fairport.
 
 Neighborhood of Play, January 1, 2027: the filled-in Inner Loop beside the museum has its real buildings: `vidawest`, `vidaloop`, `vidacube` (mostly an estimate), `vidaunion`, `vidaeast`, `hampton`. Shared parts in `tools/photoreal/loopblock.py` (also good for the Charlotte Street rows). Charlotte Square was already done.
 

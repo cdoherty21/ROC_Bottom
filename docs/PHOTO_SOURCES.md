@@ -379,4 +379,9 @@ Links to the reference photos, so any building can be checked again. **No photo 
 | `rts` | [Glass front at night](https://colliersengineering.com/projects/rochester-regional-transit-center/) | Colliers Engineering (looked at only) |
 | `rts` | [Glass front and right-hand gate](https://www.wxxinews.org/local-news/2026-03-19/why-are-the-toilets-closed-rts-regularly-locking-transit-center-bathrooms) | WXXI News (looked at only) |
 | `wyndham` | [State Street front](https://www.rrcc.com/index.cfm?Page=About%20Rochester) | Convention center site (looked at only) |
+| `cox` | [St. Paul Street fronts](https://www.wxxinews.org/local-news/2024-12-12/city-seeks-to-take-ownership-of-blighted-historic-building-downtown) | Wikimedia Commons, WXXI News (looked at only) |
+| `warner` | [St. Paul Street front](https://commons.wikimedia.org/wiki/File:H._H._Warner_Building_RocPX.jpg) | Wikimedia Commons (looked at only) |
+| `stern` | [Clinton Avenue and Pleasant Street](https://www.apartments.com/the-lofts-at-michaels-stern-rochester-ny/6lh3gmr/) | Listing photographs (looked at only) |
+| `hive` | [St. Paul Street front](https://www.apartments.com/hive155-and-hive-andrews-rochester-ny/hlf8cq2/) | Listing photographs (looked at only) |
+| `searle` | [Front and south wall](https://www.apartments.com/the-lofts-at-searle-rochester-ny/9h1c0t4) | Listing photograph (looked at only) |
 | night lights (`CROWNS` in photoreal3d.js) | four dusk photographs sent by the owner, December 31, 2026 | looked at only, not stored |
