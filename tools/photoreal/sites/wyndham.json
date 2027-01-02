@@ -1,0 +1,79 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2027-01-01",
+  "use": "Hotel",
+  "address": "70 State Street",
+  "built": "not checked",
+  "about": "Hotel of 217 rooms round a glazed court.",
+  "tenants": [
+   {
+    "name": "Wyndham Rochester Downtown",
+    "kind": "Hotel",
+    "where": "whole building",
+    "status": "open"
+   }
+  ],
+  "evidence": "State Street front follows one photograph. The other sides are estimates in the same grid. Plain lettering, no logo.",
+  "sources": [
+   "https://www.rrcc.com/index.cfm?Page=About%20Rochester",
+   "https://www.wyndhamhotels.com/wyndham/rochester-new-york/wyndham-rochester-downtown/overview"
+  ],
+  "signs": {
+   "name": {
+    "text": "WYNDHAM",
+    "style": "letters",
+    "fg": "#1f6fa8",
+    "bg": "",
+    "font": "sans",
+    "lit": 1
+   }
+  }
+ },
+ "photos": [
+  {
+   "url": "https://www.rrcc.com/index.cfm?Page=About%20Rochester",
+   "credit": "Convention center site (looked at only)",
+   "shows": "State Street front"
+  }
+ ],
+ "evidence": "One photograph, OSM outline, LiDAR heights, aerial photograph.",
+ "views": {
+  "wyndham-front": {
+   "note": "State Street front",
+   "x": -1379,
+   "y": 449,
+   "h": 5,
+   "yaw": 302,
+   "pitch": 12,
+   "fov": 95,
+   "hour": 12,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "wyndham-air": {
+   "note": "From the air",
+   "x": -1410,
+   "y": 420,
+   "h": 45,
+   "yaw": 310,
+   "pitch": -24,
+   "fov": 70,
+   "hour": 12,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

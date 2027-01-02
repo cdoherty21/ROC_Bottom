@@ -1,0 +1,84 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2027-01-01",
+  "use": "Apartments",
+  "address": "125 St. Paul Street",
+  "built": "1975",
+  "about": "526 apartments in two stepped towers by the river.",
+  "tenants": [
+   {
+    "name": "Andrews Terrace",
+    "kind": "Apartments",
+    "where": "whole building",
+    "status": "open"
+   }
+  ],
+  "evidence": "Shape and steps from LiDAR; brick, windows and balconies follow four photographs. Which floors have balconies where is an estimate in the same pattern.",
+  "sources": [
+   "https://coniferllc.com/properties/andrews-terrace/",
+   "https://commons.wikimedia.org/wiki/File:Andrews_Terrace_Apartments,_Rochester,_New_York_-_20201017.jpg"
+  ],
+  "signs": {
+   "name": {
+    "text": "ANDREWS TERRACE",
+    "style": "letters",
+    "fg": "#4a443d",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   }
+  }
+ },
+ "photos": [
+  {
+   "url": "https://coniferllc.com/properties/andrews-terrace/",
+   "credit": "Conifer Realty (looked at only)",
+   "shows": "From across the river and up close"
+  },
+  {
+   "url": "https://commons.wikimedia.org/wiki/File:Andrews_Terrace_Apartments,_Rochester,_New_York_-_20201017.jpg",
+   "credit": "Wikimedia Commons (looked at only)",
+   "shows": "Corner of St. Paul and Andrews Streets"
+  }
+ ],
+ "evidence": "Three photographs, OSM outline, LiDAR steps.",
+ "views": {
+  "andrews-river": {
+   "note": "From across the river",
+   "x": -1330,
+   "y": 655,
+   "h": 6,
+   "yaw": 284,
+   "pitch": 14,
+   "fov": 70,
+   "hour": 12,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "andrews-corner": {
+   "note": "St. Paul at Andrews Street",
+   "x": -1100,
+   "y": 765,
+   "h": 1.7,
+   "yaw": 142,
+   "pitch": 26,
+   "fov": 90,
+   "hour": 12,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

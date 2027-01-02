@@ -368,4 +368,15 @@ Links to the reference photos, so any building can be checked again. **No photo 
 | `vidaunion` | [Union Street side and Savannah Street corner](https://www.catenaryconstruction.com/projects/vida-apartments-and-townhomes) | Catenary Construction (looked at only) |
 | `vidaeast` | [Union Street side from the south corner](https://pikecs.com/portfolio/neighborhood-of-play-building-e-vida-complex/) | Pike (looked at only) |
 | `hampton` | [Union Street side from the corner](https://rbj.net/2023/07/05/rochesters-newest-hampton-inn-suites-is-perfect-complement-to-neighborhood-of-play/) | Rochester Business Journal (looked at only) |
+| `andrews` | [From across the river and up close](https://coniferllc.com/properties/andrews-terrace/) | Conifer Realty (looked at only) |
+| `andrews` | [Corner of St. Paul and Andrews Streets](https://commons.wikimedia.org/wiki/File:Andrews_Terrace_Apartments,_Rochester,_New_York_-_20201017.jpg) | Wikimedia Commons (looked at only) |
+| `riverside` | [Main Street end](https://rbj.net/2024/11/06/61-million-makeover-planned-for-rochesters-riverside-hotel/) | Rochester Business Journal (looked at only) |
+| `riverside` | [From the bridge](https://spectrumlocalnews.com/nys/rochester/community/2024/11/20/project-to-revamp-vacant-rochester-riverside-hotel-sees-movement) | Spectrum News (looked at only) |
+| `riverside` | [Drawing of the river side](https://www.swbr.com/design/120-east-main/) | SWBR (looked at only) |
+| `rrcc` | [River side and south end](https://en.wikipedia.org/wiki/Joseph_A._Floreano_Rochester_Riverside_Convention_Center) | Wikimedia Commons (looked at only) |
+| `rrcc` | [Bridge end and galleria](https://rbj.net/2025/12/19/rochester-convention-center-59-6m-modernization/) | Rochester Business Journal (looked at only) |
+| `rts` | [The whole St. Paul Street front](https://pikecs.com/portfolio/transit-center-project/) | Pike (looked at only) |
+| `rts` | [Glass front at night](https://colliersengineering.com/projects/rochester-regional-transit-center/) | Colliers Engineering (looked at only) |
+| `rts` | [Glass front and right-hand gate](https://www.wxxinews.org/local-news/2026-03-19/why-are-the-toilets-closed-rts-regularly-locking-transit-center-bathrooms) | WXXI News (looked at only) |
+| `wyndham` | [State Street front](https://www.rrcc.com/index.cfm?Page=About%20Rochester) | Convention center site (looked at only) |
 | night lights (`CROWNS` in photoreal3d.js) | four dusk photographs sent by the owner, December 31, 2026 | looked at only, not stored |

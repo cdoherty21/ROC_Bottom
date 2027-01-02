@@ -1,0 +1,123 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2027-01-01",
+  "use": "Bus station",
+  "address": "60 St. Paul Street",
+  "built": "2014",
+  "about": "Downtown bus station, where nearly all city bus lines meet.",
+  "tenants": [
+   {
+    "name": "RTS Transit Center",
+    "kind": "Bus station",
+    "where": "whole building",
+    "status": "open"
+   }
+  ],
+  "evidence": "St. Paul Street front follows four photographs. The Clinton Avenue end is drawn the same way and the long sides are estimates. Letters are plain.",
+  "sources": [
+   "https://pikecs.com/portfolio/transit-center-project/",
+   "https://www.myrts.com/RTS-Transit-Center"
+  ],
+  "signs": {
+   "rts": {
+    "text": "RTS",
+    "style": "letters",
+    "fg": "#c9cdcd",
+    "bg": "",
+    "font": "sans",
+    "lit": 1
+   },
+   "in": {
+    "text": "BUSES ONLY",
+    "style": "letters",
+    "fg": "#d8d6cf",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "out": {
+    "text": "DO NOT ENTER",
+    "style": "letters",
+    "fg": "#d8d6cf",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   }
+  }
+ },
+ "photos": [
+  {
+   "url": "https://pikecs.com/portfolio/transit-center-project/",
+   "credit": "Pike (looked at only)",
+   "shows": "The whole St. Paul Street front"
+  },
+  {
+   "url": "https://colliersengineering.com/projects/rochester-regional-transit-center/",
+   "credit": "Colliers Engineering (looked at only)",
+   "shows": "Glass front at night"
+  },
+  {
+   "url": "https://www.wxxinews.org/local-news/2026-03-19/why-are-the-toilets-closed-rts-regularly-locking-transit-center-bathrooms",
+   "credit": "WXXI News (looked at only)",
+   "shows": "Glass front and right-hand gate"
+  }
+ ],
+ "evidence": "Four photographs, OSM outline, LiDAR heights.",
+ "views": {
+  "rts-front": {
+   "note": "From St. Paul Street",
+   "x": -1062,
+   "y": 596,
+   "h": 1.7,
+   "yaw": 272,
+   "pitch": 12,
+   "fov": 90,
+   "hour": 12,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "rts-side": {
+   "note": "Mortimer Street side",
+   "x": -985,
+   "y": 575,
+   "h": 1.7,
+   "yaw": 345,
+   "pitch": 10,
+   "fov": 95,
+   "hour": 12,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "rts-air": {
+   "note": "From the air",
+   "x": -1100,
+   "y": 540,
+   "h": 45,
+   "yaw": 300,
+   "pitch": -24,
+   "fov": 70,
+   "hour": 12,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}
