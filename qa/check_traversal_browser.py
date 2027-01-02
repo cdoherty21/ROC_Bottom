@@ -47,6 +47,9 @@ def test(page,name,h,d,kind,input_kind='keyboard',ceiling=False):
  start=page.evaluate(snap);page.evaluate(trace)
  if input_kind=='controller':
   page.evaluate("""()=>{window.qaController={connected:true,id:'QA DualSense',index:0,mapping:'standard',timestamp:0,axes:[0,0,0,0],buttons:Array.from({length:18},()=>({value:0,pressed:false,touched:false}))};Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[qaController,null,null,null]});}""")
+  # First poll on a newly connected pad snapshots its current state;
+  # wait for a released packet before introducing the real button edge.
+  page.evaluate('()=>new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(ok))))')
   page.evaluate('qaController.buttons[2].value=1;qaController.buttons[2].pressed=true')
  elif input_kind=='touch':page.locator('#tc-act [aria-label="Jump"]').tap()
  else:page.keyboard.press('Space')
@@ -56,7 +59,7 @@ def test(page,name,h,d,kind,input_kind='keyboard',ceiling=False):
   page.wait_for_function("()=>roc3d.me.action&&roc3d.me.action.t/roc3d.me.action.dur>.25",timeout=90000)
   page.screenshot(path=str(out/(name+'-action.png')),timeout=90000)
  else:
-  page.wait_for_function("()=>!roc3d.me.grounded",timeout=90000)
+  page.wait_for_function("()=>!roc3d.me.grounded||qaTrace.some(q=>!q.g)",timeout=90000)
   if input_kind=='controller':page.evaluate('qaController.buttons[2].value=0;qaController.buttons[2].pressed=false')
  page.wait_for_function('()=>roc3d.me.grounded&&!roc3d.me.action',timeout=90000);page.wait_for_timeout(350)
  end=page.evaluate(snap);samples=page.evaluate('qaTrack=false;qaTrace');pad=page.evaluate('qaPad')
@@ -95,6 +98,8 @@ try:
    assert not report['errors'],report['errors'];report['status']='PASS'
   except BaseException as e:
    report['failure']=str(e)
+   try:report['lastState']=page.evaluate(snap);report['lastTrace']=page.evaluate('window.qaTrace||[]')
+   except:pass
    try:page.screenshot(path=str(out/'failure.png'),timeout=20000)
    except:pass
    raise
