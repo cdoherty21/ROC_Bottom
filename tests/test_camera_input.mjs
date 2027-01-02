@@ -62,3 +62,14 @@ tight.update(1/60,before);
 tight.update(1/60,{...board,solid:(x,y,z)=>(x-carX)*(-Math.sin(carHeading))+(y-carY)*Math.cos(carHeading)>1.3});
 assert(Math.abs(tightCam.yaw-startYaw)<.01,'when all door-side camera probes hit a wall, retain original orbit');
 console.log('Boarding camera: eased door-side shot, manual override, first-person preference, collision fallback passed.');
+
+const follow=new CameraRig({yaw:-Math.PI/2,pitch:.22},{camera:'mid'});
+const walk={...options,driving:false,grounded:true,speed:3,heading:0,now:5000};
+for(let i=0;i<60;i++)follow.update(1/60,{...walk,x:i*3/60,now:5000+i*1000/60});
+assert(follow.lookLead.x>.40&&follow.lookLead.x<=.45,'lead follows real displacement and is bounded');
+follow.touched(7000);follow.update(1/60,{...walk,x:3,now:7000});assert.equal(follow.lookLead.length(),0,'manual camera wins');
+follow.update(1/60,{...walk,x:100,now:10000});assert.equal(follow.lookLead.length(),0,'teleport resets prior velocity');
+follow.shake(.5);const pulse=follow.update(1/60,{...walk,x:100,now:10001});assert(pulse.fov<follow.fov&&follow.fov-pulse.fov<1.28);
+for(let i=0;i<60;i++)follow.update(1/60,{...walk,x:100,now:10002+i*16.7});assert(follow.impact<.001);
+follow.mode='first';follow.shake(.5);assert.equal(follow.update(1/60,{...walk,x:100,now:12000}).fov,follow.fov);
+console.log('Measured lead is bounded, reset by manual control/teleport, lens-only impact decays and first-person is protected.');

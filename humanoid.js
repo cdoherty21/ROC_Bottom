@@ -725,6 +725,8 @@ export class ClipAnimator {
     const layerBones=[...Object.values(this.bones),...this.eyes,this.chest,...this.arms,...this.thighs,...this.clav,...this.fingers.map(([b])=>b),...this.legs.flatMap(l=>[l.hip,l.knee,l.ankle]),...this.reaching.flatMap(l=>[l.upper,l.fore,l.hand])];
     this.layerBase=[...new Set(layerBones.filter(Boolean))].map(b=>[b,b.quaternion.clone()]);
     this.layerApplied=false;
+    this.cords=[];rig.model?.traverse(o=>{if(o.userData?.rocLooseCord)this.cords.push([o,o.rotation.clone(),o.userData.rocLooseCord]);});
+    this.cordX=0;this.cordZ=0;this.cordSpeed=0;
     this.blinkBase=this.blinkTargets.map(t=>t.mesh.morphTargetInfluences[t.index]);
     this.drop = 0; this.footOff = [0, 0]; this.lift = 0; this.soles = null; this.footLocks=[null,null]; this.motionSpeed=0; this.pitchLean=0; this.canAnchorFeet=false; this.seatedOffset=false;this.visualRestY=rig.root.position.y;
     this.durations=Object.fromEntries(LOCO.filter(n=>this.a[n]).map(n=>[n,this.a[n].getClip().duration]));
@@ -761,7 +763,7 @@ export class ClipAnimator {
     const speed = Math.max(0, o.speed || 0), target = Object.fromEntries(Object.keys(this.a).map(k => [k, 0]));
     // Air: jump start on take-off, loop while airborne, landing absorb scaled by the fall speed.
     if (!o.grounded && !o.swimming) { this.air += dt; this.minVz = Math.min(this.minVz, o.vz || 0); if (this.wasGrounded && (o.vz || 0) > 1.5) this.play('Jump_Start', .35); }
-    else { if (!this.wasGrounded && this.air > .25 && this.minVz < -3) this.play('Jump_Land', Math.min(.7, .25 + -this.minVz * .05)); this.air = 0; this.minVz = 0; }
+    else { if (!this.wasGrounded && this.air > .16 && this.minVz < -2.25) this.play('Jump_Land', Math.min(.68, .20 + -this.minVz * .05)); this.air = 0; this.minVz = 0; }
     this.wasGrounded = o.grounded || o.swimming;
     if (o.blocked && !this.wasBlocked && speed > 3) this.play('Hit_Chest', .45);
     this.wasBlocked = !!o.blocked;
@@ -887,6 +889,19 @@ export class ClipAnimator {
     for(let i=0;i<this.blinkTargets.length;i++){const t=this.blinkTargets[i];this.blinkBase[i]=t.mesh.morphTargetInfluences[t.index];}
     this.layerApplied=true;
     this.procedural(dt, o, act);
+    // A short damped swing only on existing authored loose drawstrings.
+    // The anchors stay fixed, and neither the rig nor collider is scaled.
+    if(this.cords.length){
+      const acc=dt>0?(speed-this.cordSpeed)/dt:0;this.cordSpeed=speed;
+      const free=!act&&!o.swimming&&!o.carAction&&!o.driving&&!o.sitting;
+      const k=-Math.expm1(-dt*8),bend=free?Math.min(.16,Math.max(-.12,.025*acc+.012*speed)):0;
+      const bank=free?Math.min(.10,Math.max(-.10,(o.turnRate||0)*speed*.015)):0;
+      this.cordX+=(bend-this.cordX)*k;this.cordZ+=(bank-this.cordZ)*k;
+      for(const [cord,rest,side] of this.cords){
+        cord.rotation.x=rest.x+this.cordX+(free?.025*Math.min(1,speed/3)*Math.sin(this.phase*Math.PI*2+side*.35):0);
+        cord.rotation.z=rest.z+this.cordZ;
+      }
+    }
     if(o.carAction?.feet&&this.legs.length===2){
       this.rig.root.parent?.updateMatrixWorld(true);const A=new THREE.Vector3();
       this.legs.forEach((l,i)=>{const f=o.carAction.feet[i];if(!(f?.hold>.01))return;l.ankle.getWorldPosition(A);twoBone(l,(f.y+.095-A.y)*f.hold,(f.x-A.x)*f.hold,(f.z-A.z)*f.hold);});
