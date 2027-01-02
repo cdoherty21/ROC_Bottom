@@ -28,11 +28,12 @@ try:
   for role in roles:
    info=p.evaluate("""role=>{const {V,G,T,scene}=civicReview,kind=G.CITY_SERVICE[role].kind,old=V.legacyServiceVehicleModel(role,kind,0),fresh=V.serviceVehicleModel(role,kind,0);scene.add(old,fresh);old.visible=false;fresh.visible=false;
      const metric=m=>{m.updateMatrixWorld(true);const bounds=new T.Box3().setFromObject(m),wheels=m.userData.wheels.map(w=>{w.updateMatrixWorld(true);const b=new T.Box3().setFromObject(w);return {x:w.position.x,y:w.position.y,z:w.position.z,minY:b.min.y,maxY:b.max.y};});
-       return {dims:m.userData.dims,wheels,bounds:[...bounds.min.toArray(),...bounds.max.toArray()],handcrafted:!!m.userData.handcraftedCivic};};
+       return {dims:m.userData.dims,eye:m.userData.eye||null,wheels,bounds:[...bounds.min.toArray(),...bounds.max.toArray()],handcrafted:!!m.userData.handcraftedCivic};};
      civicReview.models=[old,fresh];return {role,kind,old:metric(old),fresh:metric(fresh)};}""",role)
    assert info['fresh']['handcrafted'] and not info['old']['handcrafted']
    assert info['fresh']['dims']==info['old']['dims']
-   assert info['fresh']['bounds'][4] <= 2.76,info['fresh']['bounds'] # stowed ladder and lamps stay near the original roof envelope
+   assert info['fresh']['bounds'][4] <= 2.76,info['fresh']['bounds']
+   assert info['fresh']['eye'][1]>1.9 and info['fresh']['eye'][2]>2,info['fresh']['eye'] # stowed ladder and lamps stay near the original roof envelope
    assert len(info['fresh']['wheels'])==len(info['old']['wheels'])==4
    for a,c in zip(info['old']['wheels'],info['fresh']['wheels']):
     for k in ('x','y','z'):assert abs(a[k]-c[k])<1e-6,(role,k,a,c)
