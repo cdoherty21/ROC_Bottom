@@ -1,0 +1,44 @@
+name: Actual railway mode ownership and map guard
+on:
+  pull_request:
+    branches: [main]
+    types: [opened,synchronize,reopened,ready_for_review]
+permissions:
+  contents: read
+concurrency:
+  group: roc-rail-travel-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  actual:
+    if: github.head_ref == 'dot/travel-moving-integration'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ROC_NO_LOGON_RESUME: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/checkout@v4
+        with:
+          ref: 7b764ca66356d8b0eb86e97436920edb3aaba0f0
+          path: work/live
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: |
+          python -m pip install playwright pillow
+          python qa/stage_published_runtime.py
+          node tests/test_rail.mjs
+          node tests/test_mission_transit.mjs
+      - run: python -u qa/check_rail_travel_guards.py work/main-fixture
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rail-travel-mode-actual
+          path: qa-rail-travel-output
+          retention-days: 1

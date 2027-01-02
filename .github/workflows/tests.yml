@@ -56,6 +56,8 @@ jobs:
       - run: node --test tests/test_subway.mjs
       - run: node tests/test_play3d_syntax.js
       - run: node tests/test_locomotion.mjs
+      - run: node tests/test_action_core.mjs
+      - run: node tests/test_vehicle_restore.mjs
       - run: node tests/test_air_water_art.mjs
       - run: node tests/test_ringo_assist.mjs
       - run: node tests/test_ringo_art.mjs
@@ -93,6 +95,7 @@ jobs:
       - run: node tests/test_rooftop.mjs
       - run: node tests/test_signal_detail.mjs
       - run: node tests/test_cloud.mjs
+      - run: node tests/test_release_prop_pack.mjs
       - run: node tests/test_landcover.mjs
       - run: node tests/test_street_horizon.mjs
       - run: node tests/test_far_pack.mjs
