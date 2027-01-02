@@ -22,7 +22,7 @@ def ready(active=False):
  wait('roc3d.me.ready&&!roc3d.travel()&&document.getElementById("gs-loading").classList.contains("gs-hide")',240000)
  if p.evaluate('roc3d.ow().story.phoneOpen'):p.keyboard.press('k')
 def pad(i):
- p.evaluate('(i)=>{qaPad.buttons[i].value=1;qaPad.buttons[i].pressed=true}',i);p.wait_for_timeout(350);p.evaluate('(i)=>{qaPad.buttons[i].value=0;qaPad.buttons[i].pressed=false}',i);p.wait_for_timeout(350)
+ p.evaluate('(i)=>{qaPad.buttons[i].value=1;qaPad.buttons[i].pressed=true}',i);p.wait_for_timeout(90 if i==4 else 350);p.evaluate('(i)=>{qaPad.buttons[i].value=0;qaPad.buttons[i].pressed=false}',i);p.wait_for_timeout(350)
 def openmap():
  if case=='mobile':p.locator('#tc-top [aria-label=Map]').tap()
  elif case=='controller':pad(4)
