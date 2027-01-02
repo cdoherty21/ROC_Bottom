@@ -16,6 +16,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
       - uses: actions/checkout@v4
         with:
           ref: d91a1b721dec50cdf8c1c62dc555928bb118ad18
