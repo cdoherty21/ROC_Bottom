@@ -26,8 +26,16 @@ PAIR="""async({site,yaw,version,season})=>{
  const ground=R.walkGround(site.x,site.y),z=ground+1.8,a=yaw*Math.PI/180;
  C.position.set(site.x,z,-site.y);C.lookAt(site.x+Math.sin(a),z-.035,-site.y-Math.cos(a));C.fov=65;C.updateProjectionMatrix();C.updateMatrixWorld(true);
  const sky=R.scene.children.find(o=>o.material?.uniforms?.cover&&o.material?.uniforms?.cloudDark&&o.material?.uniforms?.sunDir);
+ // Prepare the whole original renderer once at the fixed review camera.
+ // Subsequent captures exercise only the real tree pass; no grass refresh,
+ // material streaming or horizon animation can happen between these two
+ // synchronous raw renders.
+ T.setFarTreeCullingEnabled(false,true);R.renderReview();
+ const near=R.scene.children.find(g=>g.name==='near trees');
+ if(!near)throw Error('The actual tree pools are missing');
+ const opts={woodMat:near.children[0].material,leafMat:near.children[2].material,low:R.quality==='low',shadows:R.quality!=='low',winter:season==='winter'};
  const snap=enabled=>{
-   T.setFarTreeCullingEnabled(enabled);R.renderReview();
+   T.setFarTreeCullingEnabled(enabled);T.tickTrees(R.scene,C,opts);
    if(W.TREE_WIND)W.TREE_WIND.value=5;if(F.FOLIAGE_TIME)F.FOLIAGE_TIME.value=5;
    if(sky){sky.position.copy(C.position);if(sky.material.uniforms.time)sky.material.uniforms.time.value=42;}
    R.renderer.setRenderTarget(null);R.renderer.render(R.scene,C);
@@ -36,10 +44,6 @@ PAIR="""async({site,yaw,version,season})=>{
    for(let x=-10;x<=10;x+=5)for(let y=-10;y<=10;y+=5)samples.push(R.walkGround(site.x+x,site.y+y));
    return {png,stats:T.treeCullingStats(),draws:R.renderer.info.render.calls,tri:R.renderer.info.render.triangles,colliders,samples,tiles:[...R.stream().target].sort(),camera:C.position.toArray()};
  };
- // The game loop may have last selected LODs at the player's camera.
- // Force the usual distance-based refresh at this exact fixed camera before
- // capturing the original full batches; the second capture keeps that LOD.
- T.setFarTreeCullingEnabled(false,true);
  const before=snap(false),after=snap(true);return {before,after,quality:R.quality};
 }"""
 with sync_playwright() as p:
