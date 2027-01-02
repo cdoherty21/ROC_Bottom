@@ -14,7 +14,7 @@ import * as THREE from '/vendor/three.module.min.js';
 import {junction, signalFor, crossName, bladeText, walkSignal, axisOf, onewaySigns, stopsApproach, approachControl} from '/gameplay.js';
 import {PROPS} from '/reference_looks.js';
 import {observedAt} from '/street_asset_core.mjs';
-import {FINISH, armLayout, chance, downtown, routePlate, signsFor} from '/signal_detail.mjs';
+import {FINISH, armLayout, chance, downtown, routePlate, signsFor, planLocalSigns} from '/signal_detail.mjs';
 import {NIGHT} from '/weather.js';
 
 const POLE = new THREE.MeshStandardMaterial({color: 0x2b2e31, metalness: .6, roughness: .45});
@@ -294,13 +294,97 @@ function surveyedJunction(plan, groundAt, ctl) {
 }
 const release = o => o.traverse(m => { if (m.userData.own) m.geometry.dispose(); });
 
+
+// Original US-style local wayfinding as two small batches (metal + atlas).
+// Neither the chosen post position nor the individual plate appearance is a
+// surveyed sign. Only the map's street names and explicit road tags supply text.
+const LOCAL_SIGN_ATLAS_CELL=[256,192],LOCAL_SIGN_ATLAS_WIDTH=1024;
+function buildLocalSignBatch(posts){
+ const group=new THREE.Group();group.name='mapped-local-signage';group.userData.posts=posts;
+ if(!posts.length)return group;
+ const boards=[];
+ const kit=new Kit(),metal=0x969d9b,back=0xb1b6b5;
+ const plate=(p,heading,y,w,h,kind,text,double=false)=>{
+  const R=new THREE.Matrix4().makeRotationY(heading).setPosition(p.x,p.z+y,-p.y);
+  kit.box(0,0,0,w,h,.024,back,R);kit.box(0,0,-.055,.11,.06,.1,metal,R);
+  boards.push({p,heading,y,w,h,kind,text,double});
+ };
+ for(const p of posts){
+  const street=p.kind==='street-name',height=street?3.30:p.mph&&p.noParking?3.59:3.28;
+  kit.rod(V(p.x,p.z,-p.y),V(p.x,p.z+height,-p.y),.042,.038,metal);
+  kit.box(p.x,p.z+.025,-p.y,.20,.05,.20,0x97938b);
+  if(street){
+   for(let i=0;i<p.names.length;i++){
+    const q=p.names[i],text=bladeText(q.name).slice(0,42),w=Math.max(.68,Math.min(1.78,(.8+.42*text.length)*.24));
+    plate(p,q.heading,2.88+i*.25,w,.23,downtown(p.x,p.y)?'name-blue':'name-green',text,true);
+   }
+  }else{
+   if(p.mph)plate(p,p.heading,p.noParking?3.18:2.86,.61,.76,'speed',String(p.mph));
+   if(p.noParking)plate(p,p.heading,p.mph?2.47:2.71,.46,.59,'no-parking','');
+  }
+ }
+ const metalMesh=kit.mesh();metalMesh.name='local-sign-metal';metalMesh.castShadow=false;group.add(metalMesh);
+ const [cw,ch]=LOCAL_SIGN_ATLAS_CELL,W=LOCAL_SIGN_ATLAS_WIDTH,H=2**Math.ceil(Math.log2(Math.ceil(boards.length/4)*ch));
+ const canvas=document.createElement('canvas');canvas.width=W;canvas.height=H;const c=canvas.getContext('2d'),pos=[],nor=[],uv=[],index=[];
+ const face=(b,r,heading)=>{
+  const co=Math.cos(heading),si=Math.sin(heading),n=[si,0,co],start=pos.length/3;
+  for(const [a,d] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
+   pos.push(b.p.x+co*a*b.w/2+n[0]*.014,b.p.z+b.y+d*b.h/2,-b.p.y-si*a*b.w/2+n[2]*.014);nor.push(...n);
+   uv.push((r.x+(a+1)*r.w/2)/W,1-(r.y+(1-d)*r.h/2)/H);
+  }
+  index.push(start,start+1,start+2,start,start+2,start+3);
+ };
+ boards.forEach((b,i)=>{
+  const k=Math.min((cw-8)/b.w,(ch-8)/b.h),r={x:(i%4)*cw+4,y:Math.floor(i/4)*ch+4,w:Math.floor(k*b.w),h:Math.floor(k*b.h)};
+  c.save();c.translate(r.x,r.y);c.scale(r.w,r.h);
+  c.fillStyle=b.kind==='name-blue'?'#1b4e9b':b.kind==='name-green'?'#0c6b45':'#f4f4ed';c.fillRect(0,0,1,1);
+  c.lineWidth=.018;c.strokeStyle=b.kind.startsWith('name')?'#f2f5f0':b.kind==='no-parking'?'#b5232d':'#151515';
+  c.strokeRect(.025,.025,.95,.95);c.textAlign='center';c.textBaseline='middle';
+  // Use world-height aware lettering; Canvas x-axis scaling can bias width
+  // for long narrow signs, so fit text in pixel coordinates separately.
+  const txt=(word,x,y,h,color,weight=700)=>{
+   c.save();c.setTransform(1,0,0,1,r.x,r.y);c.fillStyle=color;c.textAlign='center';c.textBaseline='middle';
+   let px=Math.floor(h*r.h);do{c.font=weight+' '+px+'px Arial, sans-serif';if(c.measureText(word).width<=r.w*.87||px<=8)break;px--;}while(true);
+   c.fillText(word,x*r.w,y*r.h);c.restore();
+  };
+  if(b.kind.startsWith('name'))txt(b.text,.5,.53,.69,'#ffffff');
+  else if(b.kind==='speed'){txt('SPEED',.5,.23,.20,'#111111');txt('LIMIT',.5,.42,.20,'#111111');txt(b.text,.5,.72,.43,'#111111',800);}
+  else{txt('NO',.5,.34,.26,'#ae1523',800);txt('PARKING',.5,.64,.19,'#ae1523',800);}
+  // Fill screws / fasteners, at representative plate dimensions.
+  c.fillStyle='#aeb3b5';for(const y of [.09,.91]){c.beginPath();c.ellipse(.5,y,.018,.018,0,0,Math.PI*2);c.fill();}
+  c.restore();
+  face(b,r,b.heading);if(b.double)face(b,r,b.heading+Math.PI);
+ });
+ const geo=new THREE.BufferGeometry();
+ for(const [name,data,size] of [['position',pos,3],['normal',nor,3],['uv',uv,2]])geo.setAttribute(name,new THREE.Float32BufferAttribute(data,size));
+ geo.setIndex(index);geo.computeBoundingSphere();
+ const tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=4;
+ const mat=new THREE.MeshStandardMaterial({map:tex,roughness:.54,metalness:.05});
+ const faceMesh=new THREE.Mesh(geo,mat);faceMesh.name='local-sign-faces';faceMesh.receiveShadow=true;faceMesh.userData.own=true;group.add(faceMesh);
+ group.userData.dispose=()=>{mat.dispose();tex.dispose();canvas.width=canvas.height=0;};
+ return group;
+}
+
 export class Junctions3D {
-  constructor(root, {groundAt, low = false} = {}) { this.root = root; this.groundAt = groundAt; this.low = low; this.pool = new Map(); this.t = 0; this.graph = null; }
+  constructor(root, {groundAt, low = false, signSupport=()=>null} = {}) { this.root = root; this.groundAt = groundAt; this.low = low; this.pool = new Map(); this.t = 0; this.graph = null; this.signSupport=signSupport;this.signAt=null;this.signBatch=null;this.signSignature='';this.signStats={}; }
   // graph: the traffic road graph; clock: Traffic.t (seconds); at: {x, y} of the player.
   update(dt, graph, clock, at) {
     this.t -= dt;
     if (this.t <= 0) { // rebuild the set near the player twice a second
-      this.t = .5; if(this.graph!==graph){this.graph=graph;
+      this.t = .5;
+      // Tiny static batch is rebuilt only after a meaningful position or
+      // graph revision, never every frame. Revalidate source collision.
+      if(this.graph!==graph||!this.signAt||Math.hypot(this.signAt.x-at.x,this.signAt.y-at.y)>8||!this.signBatch){
+        const sourceExisting=(x,y,r)=>PROPS.some(p=>p.kind==='street_sign'&&Math.hypot(p.x-x,p.y-y)<r)||observedAt(x,y,r).some(p=>p.k==='stop_sign'||r<=4&&['meter','power_pole','lamp','utility_box'].includes(p.k));
+        const {posts,stats}=planLocalSigns({graph,at,low:this.low,support:this.signSupport,existing:sourceExisting});
+        this.signStats=stats;this.signAt={x:at.x,y:at.y};
+        const signature=posts.map(p=>p.key+':'+p.x.toFixed(2)+':'+p.y.toFixed(2)+':'+p.z.toFixed(2)+':'+(p.names?.map(n=>n.name+'@'+n.heading.toFixed(3)).join('|')||p.mph+':'+p.noParking)).join(';');
+        if(!this.signBatch||signature!==this.signSignature){
+          if(this.signBatch){this.root.remove(this.signBatch);release(this.signBatch);this.signBatch.userData.dispose?.();}
+          this.signSignature=signature;this.signBatch=buildLocalSignBatch(posts);this.root.add(this.signBatch);
+        }
+      }
+      if(this.graph!==graph){this.graph=graph;
         for(const p of this.pool.values()){this.root.remove(p);release(p);}this.pool.clear();}
       const R = this.low ? 70 : 130, live = new Set();
       for (const n of graph.nodes.values()) {
