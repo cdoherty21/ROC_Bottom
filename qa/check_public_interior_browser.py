@@ -29,6 +29,8 @@ try:
   def move(k,pred,arg):
    page.keyboard.down(k)
    try:wait(pred,arg,60000)
+   except Exception:
+    save('blockedPose',pose());save('blockedCamera',page.evaluate('({yaw:roc3d.cam.yaw,heading:roc3d.me.heading,speed:roc3d.me.speed})'));shot('blocked');raise
    finally:page.keyboard.up(k)
   a=math.radians(16.645)
   def xy(u,v):return [-1061.3+u*math.cos(a)-v*math.sin(a),274+u*math.sin(a)+v*math.cos(a)]
@@ -41,8 +43,8 @@ try:
   save('hall',p);shot('riverside-hall')
   assert page.evaluate('roc3d.writeSave()')
   page.reload(wait_until='domcontentloaded',timeout=120000);ready();wait('roc3d.riverside().ready()');p2=pose();save('reload',p2);assert math.hypot(p['x']-p2['x'],p['y']-p2['y'])<2,(p,p2)
-  page.evaluate('''a=>{roc3d.cam.yaw=a+Math.PI;roc3d.rig.touched(performance.now());}''',a)
-  move('s',pred,[-1,123.5]);save('streetExit',pose());shot('riverside-exit')
+  page.evaluate('''a=>{roc3d.cam.yaw=a;roc3d.rig.touched(performance.now());}''',a)
+  move('w',pred,[-1,123.5]);save('streetExit',pose());shot('riverside-exit')
   door=page.evaluate("""async()=>{const {mercantileDoor}=await import('./sibley.js');return mercantileDoor()}""")
   x,y=door['px']+door['nx']*2.75,door['py']+door['ny']*2.75
   page.evaluate('([x,y])=>roc3d.respawnAt({x,y,name:"Sibley exterior QA"},["Sibley exterior QA"])',[x,y]);wait('!roc3d.travel()')
@@ -50,7 +52,8 @@ try:
   page.evaluate('([x,y,yaw])=>{const r=roc3d,m=r.me,z=r.walkGround(x,y);if(r.characterSolid(x,y,z))throw Error("Sibley exterior blocked");Object.assign(m,{x,y,z,drawZ:z,vx:0,vy:0,vz:0,speed:0,grounded:true,heading:yaw+Math.PI/2});r.cam.yaw=yaw;r.rig.touched(performance.now());}',[x,y,yaw])
   pred="""(v)=>{const m=roc3d.me,d=v.d,t=-(m.x-d.px)*d.nx-(m.y-d.py)*d.ny;return v.sign*(t-v.distance)>0}"""
   shot('sibley-exterior');move('w',pred,{'d':door,'sign':1,'distance':7});save('sibleyHall',pose());shot('sibley-interior')
-  move('s',pred,{'d':door,'sign':-1,'distance':-2});save('sibleyExit',pose());shot('sibley-exit')
+  page.evaluate('a=>{roc3d.cam.yaw=a+Math.PI;roc3d.rig.touched(performance.now());}',yaw)
+  move('w',pred,{'d':door,'sign':-1,'distance':-2});save('sibleyExit',pose());shot('sibley-exit')
   assert not errors,errors;save('result','PASS');browser.close()
 except BaseException as e:save('failure',str(e));save('errors',errors);raise
 finally:server.shutdown()
