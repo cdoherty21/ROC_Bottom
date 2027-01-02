@@ -116,7 +116,7 @@ export class TireFX {
     const k=(j*32+i)*4;img.data[k]=img.data[k+1]=img.data[k+2]=255;img.data[k+3]=Math.round(255*shape*tread);
    }
    ctx.putImageData(img,0,0);const tex=new THREE.CanvasTexture(canvas);
-   this.mesh=new THREE.Mesh(g,new THREE.MeshBasicMaterial({map:tex,vertexColors:true,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-3,side:THREE.DoubleSide}));
+   this.mesh=new THREE.Mesh(g,new THREE.MeshBasicMaterial({map:tex,vertexColors:true,transparent:true,depthWrite:false,forceSinglePass:true,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-3,side:THREE.DoubleSide}));
    this.mesh.name='temporary boot tracks';this.mesh.renderOrder=2;this.mesh.frustumCulled=false;this.mesh.visible=false;parent.add(this.mesh);
   }
   emit(x,y,z,heading){
