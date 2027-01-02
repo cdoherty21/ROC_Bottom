@@ -1862,6 +1862,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       for (const c of commotion) c.t -= rdt; while (commotion.length && commotion[0].t <= 0) commotion.shift();
       const obstacles = [{x: me.x, y: me.y, z: me.z, r: .5}, {x: ringo.x, y: ringo.y, r: .3}];
       if (car.placed) obstacles.push({x: car.x, y: car.y, r: 2.2});
+      for(const c of api.rail?.warnings||[])obstacles.push({x:c.x,y:c.y,r:c.reach});
       const scared = driving && Math.abs(car.speed) > 4 ? [{x: car.x, y: car.y, r: 7, t: 1}] : [];
       for (const c of police.cars) obstacles.push({x: c.v.x, y: c.v.y, r: 2.2, id: c.id});
       const portrait=camera.aspect<.85, reduction=crowdBudget.sample(rdt,api.playing?.()!==false&&!api.review&&!api.busy?.());

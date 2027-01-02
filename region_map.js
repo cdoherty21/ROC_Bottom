@@ -109,7 +109,9 @@ class RegionMap {
       if(!group.length)return;ctx.beginPath();for(const f of group)RegionMap.path(ctx,f.points,project);
       ctx.strokeStyle=opts.minimap?['#617577','#bfcdc6','#d0d8ca','#e5e5d1','#dec58b'][tier]:[MAP_COLOR.minor,MAP_COLOR.local,MAP_COLOR.arterial,MAP_COLOR.main,MAP_COLOR.highway][tier];
       ctx.lineWidth=opts.minimap?[.55,1.05,1.45,1.9,2.65][tier]:RegionMap.roadWidth(tier,scale);ctx.globalAlpha=opts.minimap?[.45,.82,.88,.95,.92][tier]:[.44,.72,.78,.88,.94][tier];ctx.stroke();
-    });ctx.globalAlpha=1;ctx.restore();
+    });ctx.globalAlpha=1;
+    RegionMap.drawRail?.(ctx,w,h,project,scale,!!opts.minimap);
+    ctx.restore();
     if(this.outline.length){ctx.beginPath();for(const it of this.outline)for(const poly of it.polygons)for(const ring of poly)RegionMap.path(ctx,ring,project,true);ctx.strokeStyle=MAP_COLOR.boundary;ctx.lineWidth=1.65;ctx.stroke();}
     if(opts.labels!==false){
       ctx.textAlign='center';ctx.textBaseline='middle';const placed=[];

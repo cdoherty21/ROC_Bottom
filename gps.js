@@ -21,7 +21,9 @@ class GPS {
         <div id="gps-reticle" aria-hidden="true"></div>
         <details id="gps-legend"><summary>Legend</summary>
           <div><span><i></i>Highway</span><span><i></i>Main road</span><span><i></i>Local street</span>
-          <span><i></i>Route</span><span class="gps-boundary"><i></i>Region edge</span><span class="gps-village"><i></i>Village</span></div>
+          <span><i></i>Route</span><span class="gps-boundary"><i></i>Region edge</span><span class="gps-village"><i></i>Village</span>
+          <span class="gps-rails"><i></i>Railroad</span><span class="gps-passenger"><i></i>Passenger train</span>
+          <span class="gps-freight"><i></i>Freight train</span></div>
           <span class="gps-destination-key"><i></i>Fast travel destination</span><span class="gps-subway-key" hidden><i></i>Heritage subway stop</span><small class="gps-source">Census TIGER 2026 · Routes follow mapped public roads and paths.</small>
         </details>
       </div>
