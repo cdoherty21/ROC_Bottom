@@ -1,0 +1,58 @@
+name: Actual named Rochester parking lots
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+concurrency:
+  group: parking-lots-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  actual:
+    if: github.head_ref == 'dot/parking-lot-overhaul'
+    strategy:
+      fail-fast: false
+      matrix:
+        site: [0,1,2]
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/checkout@v4
+        with:
+          ref: 1dc2147e95a88d39947ef89822848951f361459b
+          path: work/live
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - uses: actions/setup-node@v4
+        with: {node-version: "22"}
+      - run: python -m pip install playwright pillow
+      - run: node tests/test_parking_layout.mjs
+      - run: node qa/find_parking_lots.mjs
+      - run: python qa/stage_published_runtime.py
+      - name: Reproduce production parking bake on selected real chunk (cases 0/1); case 2 exercises stale-map fallback
+        if: matrix.site != 2
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs'; import zlib from 'node:zlib'; import {packParking} from './tools/parking_pack.mjs';
+          const site=JSON.parse(fs.readFileSync('qa-parking-sites.json'))[${{ matrix.site }}], map='work/main-fixture/map', file=map+'/chunks/'+site.file;
+          // Stage uses symlinks to keep the pinned baseline immutable; detach only the selected chunk.
+          for(const dir of ['work/main-fixture/map','work/main-fixture/map/chunks'])if(fs.lstatSync(dir).isSymbolicLink()){const source=fs.realpathSync(dir);fs.unlinkSync(dir);fs.mkdirSync(dir);for(const entry of fs.readdirSync(source))fs.symlinkSync(source+'/'+entry,dir+'/'+entry);}
+          const before=fs.readFileSync(file); if(fs.lstatSync(file).isSymbolicLink()){fs.unlinkSync(file);fs.writeFileSync(file,before);}
+          const first=packParking(map,[site.file]), after=fs.readFileSync(file), second=packParking(map,[site.file]);
+          if(first.stalls<site.stalls||!first.chunks||before.equals(after)||!after.equals(fs.readFileSync(file))||JSON.stringify(first)!==JSON.stringify(second))throw Error('Non-reproducible or absent baked parking metadata');
+          const data=JSON.parse(zlib.gunzipSync(after)); if(data.parkingStalls.length!==first.stalls||!data.streets.some(s=>s.parkingPaint))throw Error('Packed paint/stalls absent');
+          console.log('Actual reproducible packed data',first,'compressed bytes',before.length,'->',after.length);
+          JS
+      - run: python -u qa/check_parking_lots_browser.py ${{ matrix.site }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: actual-parking-lot-${{ matrix.site }}
+          path: |
+            qa-parking
+            qa-parking-sites.json
+          retention-days: 1

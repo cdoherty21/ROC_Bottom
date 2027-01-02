@@ -46,7 +46,7 @@ const HEAD = `
   }`;
 // Colours are linear. The asphalt matches ROAD in play3d.js, so a lot and the street beside it agree.
 const BODY = `
-  vec2 gcXY = vec2(vGc.x, -vGc.z); vec3 gc = gcRead(gcXY);
+  vec2 gcXY = vec2(vGc.x, -vGc.z); vec3 gc = gcRead(gcXY); float gcRawPaved=gc.x;
   float gcFoot = max(length(dFdx(gcXY)), length(dFdy(gcXY))), gcNear = 1. - smoothstep(.15, .9, gcFoot);
   float gcN = mix(.5, gcNoise(gcXY * 1.1) * .36 + gcNoise(gcXY * 3.7) * .32 + gcNoise(gcXY * 13.) * .32, gcNear);
   // Real edges jump within a metre or two. A slow in-between value is ground hidden under crowns and shadows, filled in from around it:
@@ -119,15 +119,19 @@ export function groundCover(m, square, kind) {
       ${CLIFF}
       diffuseColor.rgb = mix(gcOut, diffuseColor.rgb, clamp(rocGcSnow * .9, 0., 1.));`
       : kind === 'lot' ? GRASS + `
-      // Only where the photograph clearly shows plants inside the mapped lot: weeds in the seams first, then turf.
-      float gcWeed = 1. - smoothstep(.12, .39, gc.x + (gcN - .5) * .31 * step(.02, gcEdge));
+      // The generic yard shader remaps uncertain aerial pixels toward grass.
+      // A mapped parking surface is stronger evidence: use unmodified aerial
+      // pavement confidence here. Preserve coherent grass islands; mixed/shaded
+      // points stay asphalt with the original colour and binder variation.
+      float gcNatural=max(gcRawPaved,max(max(gcPaved(gcXY+vec2(.8,0.)),gcPaved(gcXY-vec2(.8,0.))),max(gcPaved(gcXY+vec2(0.,.8)),gcPaved(gcXY-vec2(0.,.8)))));
+      float gcWeed = 1. - smoothstep(.14, .33, gcNatural);
       vec3 gcTurf = vec3(.118, .148, .066) * clamp(texture2D(rocGcTurf, gcXY * .5).rgb / vec3(.194, .212, .061), vec3(.5), vec3(1.6)) * gcTint;
       vec3 gcOut = mix(diffuseColor.rgb * exp(clamp(gc.y, -.75, .6)) * mix(vec3(1.), gcWarm, .8), mix(gcTurf, gcSoil, gcWorn), gcWeed);
-      gcOut=mix(gcOut,mix(gcSoil,gcStone,.45+.23*gcN),gcFringe*.40*(1.-gcFarm));
+      gcOut=mix(gcOut,mix(gcSoil,gcStone,.45+.23*gcN),gcFringe*.22*gcWeed*(1.-gcFarm));
       diffuseColor.rgb = mix(gcOut, diffuseColor.rgb, clamp(rocGcSnow * .9, 0., 1.));`
       : `
       diffuseColor.rgb *= mix(exp(clamp(gc.y, -.45, .4) * .85) * mix(vec3(1.), gcWarm, .6), vec3(1.), max(gPaveKnown, clamp(rocGcSnow, 0., 1.)));`} }
       #include <metalnessmap_fragment>`);
   };
-  m.customProgramCacheKey = () => key + '|ground6-edge-transition' + kind; m.needsUpdate = true; return m;
+  m.customProgramCacheKey = () => key + '|ground7-edge-transition' + kind; m.needsUpdate = true; return m;
 }
