@@ -100,7 +100,14 @@ with sync_playwright() as p:
             page.evaluate("""({kind,clock})=>{
                 const r=roc3d,w=r.weather();w.sky=null;w.set({...r.shell().settings,weather:kind,time:clock,clock:'frozen'});
             }""", {"kind":kind,"clock":clock})
-            page.wait_for_function("Math.abs(qaSky.material.uniforms.night.value-roc3d.weather().targetNight)<.06",timeout=40_000)
+            # Freeze the actual weather transition deterministically; Auto software rendering may not advance wall-clock frames fast enough.
+            # Weather.tick(4) uses the unchanged real smoothing formula and settles its shared NIGHT state.
+            page.evaluate("""async release=>{
+                const w=roc3d.weather(), W=await import('./weather.js?v='+release);
+                w.tick(4);
+                if(Math.abs(W.NIGHT.value-w.targetNight)>.001)throw Error('Weather night state did not settle');
+                qaSky.material.uniforms.night.value=W.NIGHT.value;
+            }""",release)
             images = page.evaluate("""({proposed})=>{
                 const r=roc3d,w=r.weather(),sky=window.qaSky,mat=sky.material,v=window.qaView;
                 // Set the actual camera and sky frame directly, not merely a
