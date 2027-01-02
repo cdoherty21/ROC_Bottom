@@ -3095,6 +3095,95 @@
    ],
    "next_step": "Owner review.",
    "owner_reviewed": false
+  },
+  {
+   "id": "cannery",
+   "name": "The Cannery, 25 Parce Avenue, Fairport",
+   "district": "fairport",
+   "osm_id": "osm-way-717599072",
+   "map_names": [
+    "The Cannery"
+   ],
+   "model": "photographic model (photoreal/cannery)",
+   "published_height_m": null,
+   "current_status": "Faircraft Brauhaus; Compane Trattoria; Tin Cup Social; Country Roads; Iron Smoke Distillery; Triphammer Bierwerks: open",
+   "sources": [
+    "https://fairportoced.org/successstory/the-cannery/",
+    "https://www.loopnet.com/Listing/25-Parce-Ave-Fairport-NY/4642192/",
+    "https://www.taylorthebuilders.com/historic-cannery-revitalization-underway-in-the-village-of-fairport/",
+    "https://clevelandprost.substack.com/p/cannery-crawl-fairport-entertainment"
+   ],
+   "next_step": "Owner review.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "cannery75",
+   "name": "75 North Main Street, Fairport",
+   "district": "fairport",
+   "osm_id": "osm-way-717599073",
+   "map_names": [
+    "75 North Main Street"
+   ],
+   "model": "photographic model (photoreal/cannery75)",
+   "published_height_m": null,
+   "current_status": "Preservation Beer Company: open",
+   "sources": [
+    "https://www.loopnet.com/Listing/75-N-Main-St-Fairport-NY/18484777/",
+    "https://rochesterbeacon.com/2026/06/22/how-preservation-beer-and-lock-32-brewing-silenced-the-critics/"
+   ],
+   "next_step": "Owner review.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "mulconry",
+   "name": "Mulconry's Irish Pub, Fairport",
+   "district": "fairport",
+   "osm_id": "osm-way-760429054",
+   "map_names": [
+    "Mulconry's Irish Pub"
+   ],
+   "model": "photographic model (photoreal/mulconry)",
+   "published_height_m": null,
+   "current_status": "Mulconry's Irish Pub: open",
+   "sources": [
+    "https://mulconrys.com/"
+   ],
+   "next_step": "Owner review.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "greystone",
+   "name": "Greystone Church, Fairport",
+   "district": "fairport",
+   "osm_id": "osm-way-256180879",
+   "map_names": [
+    "Greystone Church"
+   ],
+   "model": "photographic model (photoreal/greystone)",
+   "published_height_m": null,
+   "current_status": "Greystone Church: open",
+   "sources": [
+    "https://www.mapquest.com/us/new-york/fairport-community-baptist-church-1823442"
+   ],
+   "next_step": "Owner review.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "tks",
+   "name": "TK's Pizzeria, Fairport",
+   "district": "fairport",
+   "osm_id": "osm-way-1058022202",
+   "map_names": [
+    "TK's Pizzeria"
+   ],
+   "model": "photographic model (photoreal/tks)",
+   "published_height_m": null,
+   "current_status": "TK's Pizzeria: open",
+   "sources": [
+    "https://www.tripadvisor.com/Restaurant_Review-g47698-d415666-Reviews-TK_s_Pizzeria-Fairport_Finger_Lakes_New_York.html"
+   ],
+   "next_step": "Owner review.",
+   "owner_reviewed": false
   }
  ]
 }

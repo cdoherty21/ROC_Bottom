@@ -1,0 +1,97 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2027-01-02",
+  "use": "Pub",
+  "address": "17 Lift Bridge Lane East, Fairport",
+  "built": "not checked",
+  "about": "Irish pub and restaurant, here since 2006.",
+  "tenants": [
+   {
+    "name": "Mulconry's Irish Pub",
+    "kind": "Pub",
+    "where": "whole building",
+    "status": "open"
+   }
+  ],
+  "evidence": "The front follows two photographs. Heights are read off them; sides and back are estimates.",
+  "sources": [
+   "https://mulconrys.com/"
+  ],
+  "signs": {
+   "name": {
+    "text": "MULCONRY'S",
+    "style": "letters",
+    "fg": "#d8b860",
+    "bg": "",
+    "font": "serif",
+    "lit": 1
+   },
+   "irish": {
+    "text": "IRISH PUB",
+    "style": "letters",
+    "fg": "#d8b860",
+    "bg": "",
+    "font": "serif",
+    "lit": 1
+   },
+   "rest": {
+    "text": "RESTAURANT",
+    "style": "letters",
+    "fg": "#d8b860",
+    "bg": "",
+    "font": "serif",
+    "lit": 1
+   },
+   "est": {
+    "text": "EST. 2006",
+    "style": "letters",
+    "fg": "#d8b860",
+    "bg": "",
+    "font": "serif",
+    "lit": 1
+   },
+   "no": {
+    "text": "17",
+    "style": "letters",
+    "fg": "#2b2d2f",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
+   }
+  }
+ },
+ "photos": [
+  {
+   "url": "https://www.dreamstime.com/photos-images/fairport-ny.html",
+   "credit": "Dreamstime preview, 2025 (looked at only)",
+   "shows": "Front"
+  },
+  {
+   "url": "https://mulconrys.com/",
+   "credit": "Mulconry's (looked at only)",
+   "shows": "Front at night"
+  }
+ ],
+ "evidence": "Two photographs, OSM outline.",
+ "views": {
+  "mulconry-front": {
+   "note": "Front",
+   "x": 12460.5,
+   "y": -6063,
+   "h": 1.7,
+   "yaw": 332,
+   "pitch": 9,
+   "fov": 70,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

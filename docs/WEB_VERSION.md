@@ -207,6 +207,11 @@ A full build takes about 15 minutes on 2 cores. `web/car_core.js` is a copy of `
 | Michaels-Stern Building (key `stern`) | `sites/stern.py` | Listing photographs, OSM, LiDAR, State aerial | Both street fronts follow photographs, office wing included. Back and south are estimates. |
 | Hive lofts, 151-169 St. Paul Street (key `hive`) | `sites/hive.py` | Listing photographs, OSM, LiDAR, State aerial | Street front follows two photographs. Upper storeys of the red south part, river side and ends are estimates. |
 | Searle Building (key `searle`) | `sites/searle.py` | Listing photograph, OSM, LiDAR, State aerial | Front and painted south wall follow one photograph. Shop fronts, north wall and river side are estimates. |
+| The Cannery, 25 Parce Avenue, Fairport (key `cannery`) | `sites/cannery.py` | Fairport OCED, Taylor the Builders, WROC, OSM, State aerial | Parking-lot side follows seven photographs. Heights read off them; stack height, Parce Avenue side and the far west works are estimates. |
+| 75 North Main Street, Fairport (key `cannery75`) | `sites/cannery75.py` | Leasing drawing, OSM, State aerial | An estimate: the Main Street end follows a drawing, not a photograph. |
+| Mulconry's Irish Pub, Fairport (key `mulconry`) | `sites/mulconry.py` | Two photographs, OSM | Front follows photographs. Sides, back and heights are estimates. |
+| Greystone Church, Fairport (key `greystone`) | `sites/greystone.py` | One photograph, OSM, State aerial | Street front follows one photograph. Sides, hall and glass are estimates. |
+| TK's Pizzeria, Fairport (key `tks`) | `sites/tks.py` | One photograph, OSM | Front follows one older photograph. Everything else is an estimate. |
 
 **To add one:** give it two files of its own in `tools/photoreal/sites/` (see the README there; `docs/BUILDING_AGENTS.md` is the full working order). The older buildings are functions registered in `SITES` in `gamepack.py` (OSM id, corner, angle, ground height, solid outline), write what is in it in `places.json` (the build stops without it), run `python3 tools/photoreal/gamepack.py <name> quick`, look with `node tools/cloud.mjs shot`. Commit only the code: GitHub bakes it.
 

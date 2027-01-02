@@ -1,0 +1,61 @@
+{
+ "place": {
+  "basis": "records",
+  "checked": "2027-01-02",
+  "use": "Taverns and offices",
+  "address": "75 North Main Street, Fairport",
+  "built": "not checked",
+  "about": "Old warehouse, second building of the Cannery.",
+  "tenants": [
+   {
+    "name": "Preservation Beer Company",
+    "kind": "Brewery",
+    "where": "not checked",
+    "status": "open"
+   }
+  ],
+  "evidence": "An estimate. The Main Street end follows the leasing firm's drawing, not a photograph; the finished building may differ.",
+  "sources": [
+   "https://www.loopnet.com/Listing/75-N-Main-St-Fairport-NY/18484777/",
+   "https://rochesterbeacon.com/2026/06/22/how-preservation-beer-and-lock-32-brewing-silenced-the-critics/"
+  ],
+  "signs": {
+   "preserve": {
+    "text": "PRESERVATION BEER CO.",
+    "style": "letters",
+    "fg": "#1d1f21",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   }
+  }
+ },
+ "photos": [
+  {
+   "url": "https://www.loopnet.com/Listing/75-N-Main-St-Fairport-NY/18484777/",
+   "credit": "Leasing drawing (looked at only)",
+   "shows": "Main Street end as planned"
+  }
+ ],
+ "evidence": "One drawing, OSM outline, aerial photograph.",
+ "views": {
+  "cannery75-main": {
+   "note": "From North Main Street",
+   "x": 12376,
+   "y": -5782,
+   "h": 1.7,
+   "yaw": 118,
+   "pitch": 6,
+   "fov": 80,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

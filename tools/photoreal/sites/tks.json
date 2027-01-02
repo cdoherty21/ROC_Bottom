@@ -1,0 +1,68 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2027-01-02",
+  "use": "Pizzeria",
+  "address": "27 Lift Bridge Lane East, Fairport",
+  "built": "not checked",
+  "about": "Neighborhood pizza shop.",
+  "tenants": [
+   {
+    "name": "TK's Pizzeria",
+    "kind": "Restaurant",
+    "where": "whole building",
+    "status": "open"
+   }
+  ],
+  "evidence": "The front follows one older visitor photograph; the picture panels on it are left plain. Sides, back and most of the joined house are estimates.",
+  "sources": [
+   "https://www.tripadvisor.com/Restaurant_Review-g47698-d415666-Reviews-TK_s_Pizzeria-Fairport_Finger_Lakes_New_York.html"
+  ],
+  "signs": {
+   "glass": {
+    "text": "TK's PIZZERIA",
+    "style": "letters",
+    "fg": "#d8362c",
+    "bg": "",
+    "font": "serif",
+    "lit": 1
+   },
+   "awning": {
+    "text": "PIZZA   SUBS   WINGS",
+    "style": "letters",
+    "fg": "#3a3632",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   }
+  }
+ },
+ "photos": [
+  {
+   "url": "https://www.tripadvisor.com/Restaurant_Review-g47698-d415666-Reviews-TK_s_Pizzeria-Fairport_Finger_Lakes_New_York.html",
+   "credit": "Visitor photograph (looked at only)",
+   "shows": "Shop front"
+  }
+ ],
+ "evidence": "One photograph, OSM outline.",
+ "views": {
+  "tks-front": {
+   "note": "Front",
+   "x": 12524,
+   "y": -6089,
+   "h": 1.7,
+   "yaw": 345,
+   "pitch": 8,
+   "fov": 70,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

@@ -1,5 +1,7 @@
 # Next session: start here
 
+Fairport, January 2, 2027: `cannery` (the can factory with stack, taverns and Iron Smoke silos), `cannery75` (an estimate from a drawing), `mulconry`, `greystone`, `tks`. No LiDAR covers the village, so heights come from photographs. Next there: First Congregational Church (26 East Church; the FaithStreet picture under its name shows a different church), Church of the Assumption (20 East Avenue, one front photograph found), 52 and 66 to 80 North Main, the fire station. Owner asked January 2 about the Unreal Engine plugin: it drives the Unreal Editor on a computer and cannot change the browser game; a PC version would be separate work.
+
 St. Paul Street, January 2, 2027: `cox` (Cox and Edwards in one outline), `warner`, `stern`, `hive`, `searle`; parts for old lofts in `tools/photoreal/lofts.py` (arched rows, bracketed cornices, shop fronts, awnings). Upright river walls from Court to Andrews Street. Next on the street: MetroCenter, 114-118, 169 and 174-180 St. Paul Street, Mortimer Street garage. Then Fairport.
 
 Riverfront, January 2, 2027: `rrcc` (convention center), `riverside` (closed hotel, pink as in 2024), `andrews`, `rts`, `wyndham`; light parts for big slabs in `tools/photoreal/slabs.py`. Biggest downtown buildings still generic: Eastman's Student Living Center, St. Joseph, South Avenue and Mortimer Street garages, the post office on Cumberland Street, MetroCenter, Frontier Center, The Nathaniel, 131 to 171 East Avenue. Then 454 East Broad Street and Fairport.
