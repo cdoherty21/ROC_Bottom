@@ -1,13 +1,13 @@
 import {soundCue,sceneAudio,Footsteps} from '/sfx.js';
-import {STATIONS,closestStop,SubwayTrip,smooth,legDuration} from './subway_core.mjs';
+import {STATIONS,closestStop,SubwayTrip,smooth,legDuration,STAIR,subwayWalk,subwayFloor,DOOR_Z} from './subway_core.mjs';
 
 // Isolated fictional restored transit. No city collision/geometry mutation;
 // return to surface is routed through the existing validated fast travel path.
 export function createSubway(T,renderer,canvas,gps,api){
  const steps=new Footsteps();let stride=0;
- let lastSign=-1,trip=null,room=null,camera=null,train=null,platform=null,tunnel=null,doors=[],stationSigns=[],sceneTextures=[],chosen=0,held=new Set(),yaw=0,look=0,px=4.2,pz=5,drag=null;
+ let lastSign=-1,trip=null,room=null,camera=null,train=null,platform=null,tunnel=null,doors=[],stationSigns=[],sceneTextures=[],chosen=0,held=new Set(),yaw=0,look=0,px=4.2,pz=5,py=2.58,drag=null,origin=-1,portal=null,portalRetry=0,priorDoor=null;
  const root=document.createElement('section');root.id='roc-subway';root.hidden=true;root.setAttribute('aria-label','Restored Rochester Subway');
- root.innerHTML='<button id="subway-view" aria-expanded="true" aria-label="Hide or show route panel">Hide route</button><aside><header><small>ROC BOTTOM · HERITAGE TRANSIT</small><h2 id="subway-station"></h2><p id="subway-status" role="status" aria-live="polite"></p></header><div class="subway-route" aria-label="Historical route"></div><label for="subway-destination">Travel to</label><select id="subway-destination"></select><div class="subway-actions"><button id="subway-board">Board train</button><button id="subway-alight">Get off train</button><button id="subway-exit">Exit to street</button><button id="subway-return">Return to entry</button></div><small>WASD / arrows · look with drag. Fictional restored service; historic stop names, not present-day access points.</small></aside><div class="subway-walk" role="group" aria-label="Platform movement"><button data-key="a" aria-label="Walk left">←</button><button data-key="w" aria-label="Walk forward">↑</button><button data-key="s" aria-label="Walk backward">↓</button><button data-key="d" aria-label="Walk right">→</button></div><div id="subway-tag">ROCHESTER SUBWAY <span>HERITAGE LINE</span></div>';
+ root.innerHTML='<button id="subway-view" aria-expanded="true" aria-label="Hide or show route panel">Hide route</button><aside><header><small>ROC BOTTOM · HERITAGE TRANSIT</small><h2 id="subway-station"></h2><p id="subway-status" role="status" aria-live="polite"></p></header><div class="subway-route" aria-label="Historical route"></div><label for="subway-destination">Travel to</label><select id="subway-destination"></select><div class="subway-actions"><button id="subway-board">Boarding directions</button><button id="subway-alight">Alighting directions</button><button id="subway-exit">Find stairs</button><button id="subway-return">Route back to entry</button></div><small>WASD walk · left/right arrows turn · drag to look. Walk through the open door to board or alight. Fictional restored service; historic stop names, not present-day access points.</small></aside><div class="subway-walk" role="group" aria-label="Platform movement"><button data-key="a" aria-label="Walk left">←</button><button data-key="w" aria-label="Walk forward">↑</button><button data-key="s" aria-label="Walk backward">↓</button><button data-key="d" aria-label="Walk right">→</button></div><div id="subway-tag">ROCHESTER SUBWAY <span>HERITAGE LINE</span></div>';
  const css=document.createElement('style');css.textContent=`
  #roc-subway{position:fixed;inset:0;z-index:100002;pointer-events:none;font:14px system-ui;color:#eae6dd}
  #roc-subway[hidden]{display:none}body[data-subway] :is(#hud,#nav,#prompt,#minimap,#help,#detailHint,#gps-hud,#ow-status,#ow-wanted,#ow-vitals,#ow-ringo-btn,#ow-cross,#ow-talk,#ow-hurt,#tc-act,#tc-top,#tc-ring,#roc-interior-prompt){visibility:hidden!important}#roc-subway aside{position:absolute;top:14px;right:14px;width:min(340px,calc(100vw - 28px));max-height:calc(100% - 28px);overflow:auto;background:#112128ee;border:1px solid #b69c67;padding:16px;box-sizing:border-box;box-shadow:0 8px 28px #0007;pointer-events:auto}
@@ -23,36 +23,71 @@ export function createSubway(T,renderer,canvas,gps,api){
  root.querySelectorAll('[data-key]').forEach(b=>{b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);held.add(b.dataset.key);};for(const ev of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(ev,()=>held.delete(b.dataset.key));});
  STATIONS.forEach((s,i)=>{const o=document.createElement('option');o.value=i;o.textContent=s.name;$('destination').append(o);const b=document.createElement('button');b.textContent=(i+1)+'. '+s.name;b.dataset.stop=s.id;b.onclick=()=>{if(!trip.seated){chosen=i;$('destination').value=i;refresh();}};rail.append(b);});
  $('destination').onchange=()=>{chosen=Number($('destination').value);refresh();};
- const button=document.createElement('button');button.id='gps-subway';button.textContent='Heritage Subway';button.title='Enter an imagined restored historical subway';gps.box.querySelector('header').insertBefore(button,gps.box.querySelector('#gps-close'));button.onclick=()=>{if(!api.canEnter()){gps.status.textContent='Leave your vehicle and finish the current interaction before boarding.';return;}const p=api.position();enter(closestStop(p.x,p.y));};
- // Only broad, fictional game service zones appear as markers, never old entrances.
+ const button=document.createElement('button');button.id='gps-subway';button.textContent='Find Heritage Subway';button.title='Navigate to a fictional heritage station entrance';gps.box.querySelector('header').insertBefore(button,gps.box.querySelector('#gps-close'));button.onclick=()=>{const p=api.position(),s=STATIONS[closestStop(p.x,p.y)];gps.navigate(s.point,s.name+' · Heritage entrance');};
+ // Mark only broad fictional service zones, never historic access points.
  gps.subwayOverlay=(ctx,project,scale)=>{if(scale<.016)return;ctx.save();ctx.fillStyle='#edc47d';ctx.strokeStyle='#203536';ctx.font='11px system-ui';ctx.lineWidth=2;STATIONS.forEach(s=>{const [x,y]=project(s.point);ctx.beginPath();ctx.arc(x,y,5,0,Math.PI*2);ctx.fill();ctx.stroke();if(scale>.065){ctx.strokeText(s.name,x+8,y+4);ctx.fillText(s.name,x+8,y+4);}});ctx.restore();};
- function resetMotion(){held.clear();yaw=.53;look=-.055;px=4.65;pz=10.6;drag=null;api.reset();}
- function enter(index){root.querySelector('aside').hidden=false;$('view').textContent='Hide route';$('view').setAttribute('aria-expanded','true');gps.close();api.before();trip=new SubwayTrip(index);chosen=index===STATIONS.length-1?index-1:index+1;build();resetMotion();root.hidden=false;document.body.dataset.subway='1';$('destination').value=chosen;refresh();$('destination').focus();}
- function exit(returnEntry=false){if(!trip||trip.seated)return;if(!returnEntry&&!api.canSurface(STATIONS[trip.station]))return;
- const s=STATIONS[trip.station];if(!returnEntry&&!api.surface(s))return;trip=null;root.hidden=true;delete document.body.dataset.subway;document.activeElement?.blur();resetMotion();dispose();}
- $('board').onclick=()=>{if(trip.board(chosen)){soundCue('train-bell',{gain:.7});yaw=.12;look=-.04;px=.02;pz=4.9;document.activeElement?.blur();refresh();}};
- $('alight').onclick=()=>{if(trip.alight()){soundCue('step-metal',{gain:.6});document.activeElement?.blur(); resetMotion();refresh();}};
- $('exit').onclick=()=>exit(false);$('return').onclick=()=>exit(true);
+ function resetMotion(){held.clear();yaw=0;look=0;drag=null;api.reset();}
+ function disposePortal(){if(!portal)return;portal.group.removeFromParent();const gs=new Set(),ms=new Set();portal.group.traverse(o=>{if(o.geometry)gs.add(o.geometry);if(o.material)ms.add(o.material);});for(const g of gs)g.dispose();for(const m of ms){m.map?.dispose();m.dispose();}portal=null;priorDoor=null;}
+ function createPortal(index,a){
+   const group=new T.Group(),box=new T.BoxGeometry(1,1,1);
+   const brick=new T.MeshStandardMaterial({color:0x9c7458,roughness:.82}),green=new T.MeshStandardMaterial({color:0x254943,roughness:.49}),stone=new T.MeshStandardMaterial({color:0xb6ad92,roughness:.74}),dark=new T.MeshStandardMaterial({color:0x15201e,roughness:.9});
+   const add=(mat,x,y,z,w,h,d)=>{const m=new T.Mesh(box,mat);m.position.set(x,y,z);m.scale.set(w,h,d);group.add(m);return m;};
+   // A compact, original public-facing heritage pavilion, matching the local
+   // top vestibule. No photos, actual restricted entrance or underground survey.
+   for(const x of [-1.18,1.18]){add(brick,x,1.30,-1.06,.20,2.6,2.12);add(green,x,1.30,-.02,.22,2.6,.20);}
+   add(dark,0,1.27,-2.12,2.5,2.54,.13);add(stone,0,.04,-1.05,2.38,.08,2.1);add(green,0,2.65,-1.03,2.65,.16,2.35);add(stone,0,2.75,-1.03,2.75,.07,2.43);
+   const c=document.createElement('canvas');c.width=768;c.height=144;const g=c.getContext('2d');g.fillStyle='#254943';g.fillRect(0,0,768,144);g.strokeStyle='#c5aa70';g.lineWidth=7;g.strokeRect(8,8,752,128);g.fillStyle='#f5e5bd';g.textAlign='center';g.font='bold 48px serif';g.fillText(STATIONS[index].name.toUpperCase(),384,63,730);g.font='24px sans-serif';g.fillText('HERITAGE SUBWAY · PUBLIC GAME ENTRANCE',384,109,700);const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;
+   const sign=new T.Mesh(new T.PlaneGeometry(2.43,.46),new T.MeshBasicMaterial({map:tex}));sign.position.set(0,2.4,.095);group.add(sign);
+   group.position.set(a.x,a.z,-a.y);group.rotation.y=a.heading-Math.PI/2;api.worldScene.add(group);portal={index,a,group};priorDoor=null;
+ }
+ function portalLocal(a,x,y){const dx=x-a.x,dy=y-a.y;return {along:dx*Math.cos(a.heading)+dy*Math.sin(a.heading),side:-dx*Math.sin(a.heading)+dy*Math.cos(a.heading)};}
+ function worldSolid(x,y,z){if(!portal||z<portal.a.z-.25||z>portal.a.z+2.6)return false;const p=portalLocal(portal.a,x,y),w=Math.abs(p.side);return p.along>=-.1&&p.along<2.45&&(w>.88&&w<1.65||p.along>1.95&&w<1.55);}
+ function worldTick(dt){
+   if(trip)return;
+   portalRetry=Math.max(0,portalRetry-dt);const p=api.position();if(!p.ready)return;
+   const index=closestStop(p.x,p.y),s=STATIONS[index],distance=Math.hypot(p.x-s.point[0],p.y-s.point[1]);
+   if(portal&&portal.index!==index||portal&&distance>145)disposePortal();
+   if(!portal&&distance<130&&portalRetry===0){portalRetry=1;const a=api.anchor(s);if(a)createPortal(index,a);}
+   if(!portal)return;
+   const q=portalLocal(portal.a,p.x,p.y),moving=(p.vx||0)*Math.cos(portal.a.heading)+(p.vy||0)*Math.sin(portal.a.heading);
+   if(api.canEnter()&&Math.abs(q.side)<.66&&q.along>=-.06&&q.along<.92&&(priorDoor!==null&&priorDoor<-.06||moving>.32)){
+      enter(portal.index,q.side);return;
+   }
+   priorDoor=q.along;
+ }
+ function enter(index,side=0){
+   root.querySelector('aside').hidden=true;$('view').textContent='Show route';$('view').setAttribute('aria-expanded','false');gps.close();api.before();trip=new SubwayTrip(index);origin=index;chosen=index===STATIONS.length-1?index-1:index+1;build();resetMotion();
+   px=STAIR.x+Math.max(-.60,Math.min(.60,side));pz=STAIR.entry-.04;py=subwayFloor(px,pz)+1.66;root.hidden=false;document.body.dataset.subway='1';$('destination').value=chosen;refresh();document.activeElement?.blur();
+ }
+ function exit(){
+   if(!trip||trip.seated)return false;const s=STATIONS[trip.station],a=api.anchor(s);if(!a||!api.surface(a)){return false;}
+   trip=null;root.hidden=true;delete document.body.dataset.subway;document.activeElement?.blur();resetMotion();dispose();disposePortal();portalRetry=0;api.after?.();return true;
+ }
+ function guide(message){$('status').textContent=message;document.activeElement?.blur();}
+ $('board').onclick=()=>guide('Walk through an open vestibule door at either end of the train to board.');
+ $('alight').onclick=()=>guide('Walk to a vestibule and through the open door to step onto the platform.');
+ $('exit').onclick=()=>guide('Follow the EXIT TO STREET sign to the stairs at the end of the platform.');
+ $('return').onclick=()=>{if(!trip.seated&&trip.station!==origin){chosen=origin;$('destination').value=chosen;refresh();guide('Route back to your entry selected. Walk onto the train.');}};
  for(const type of ['keydown','keyup','mousedown','mouseup','mousemove','wheel','click','pointerdown','pointermove','pointerup','contextmenu']){
   addEventListener(type,e=>{if(!trip||root.contains(e.target))return;e.stopImmediatePropagation();if(e.cancelable)e.preventDefault();
-   if(type==='keydown'){held.add(e.key.toLowerCase());if(e.key==='Escape'&&root.querySelector('aside').hidden){$('view').click();}else if(e.key==='Escape'&&!trip.seated)exit(true);}
+   if(type==='keydown'){held.add(e.key.toLowerCase());if(e.key==='Escape'&&root.querySelector('aside').hidden){$('view').click();}else if(e.key==='Escape')$('view').click();}
    if(type==='keyup')held.delete(e.key.toLowerCase());
    if(type==='pointerdown')drag={x:e.clientX,y:e.clientY};
    if(type==='pointerup')drag=null;
    if(type==='pointermove'&&drag){yaw-=(e.clientX-drag.x)*.004;look=Math.max(-.65,Math.min(.65,look-(e.clientY-drag.y)*.004));drag={x:e.clientX,y:e.clientY};}
   },{capture:true,passive:false});
  }
- root.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'&&root.querySelector('aside').hidden)$('view').click();else if(e.key==='Escape'&&!trip.seated)exit(true);if(!['SELECT','BUTTON'].includes(e.target.tagName))held.add(e.key.toLowerCase());});
+ root.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape'&&root.querySelector('aside').hidden)$('view').click();else if(e.key==='Escape')$('view').click();if(!['SELECT','BUTTON'].includes(e.target.tagName))held.add(e.key.toLowerCase());});
  for(const event of ['keyup','pointerdown','pointermove','pointerup','mousedown','mouseup','mousemove','click','wheel','contextmenu'])root.addEventListener(event,e=>e.stopPropagation());
  addEventListener('blur',()=>{held.clear();drag=null;});
  function refresh(){if(!trip)return;const s=STATIONS[trip.station],next=STATIONS[trip.next];
  $('station').textContent=s.name;
- const status={platform:'Stand clear of the platform edge. Select a destination.',closing:'Doors closing · '+STATIONS[trip.destination].name,moving:'Next stop · '+next.name,opening:'Arriving at '+s.name,dwell:'Doors open · departure shortly',arrived:'Destination reached · doors open'};
- $('status').textContent=status[trip.phase];root.querySelector('.subway-walk').style.visibility=trip.seated?'hidden':'visible';$('destination').disabled=trip.seated;
+ const status={platform:'Walk to the train vestibule to board, or to the stairs to leave.',closing:'Doors closing · '+STATIONS[trip.destination].name,moving:'Next stop · '+next.name,opening:'Arriving at '+s.name,dwell:'Doors open · departure shortly',arrived:'Destination reached · doors open'};
+ $('status').textContent=status[trip.phase];root.querySelector('.subway-walk').style.visibility='visible';$('destination').disabled=trip.seated;
  $('board').disabled=trip.seated||chosen===trip.station;
  $('alight').disabled=!['arrived','dwell'].includes(trip.phase);
- $('return').disabled=trip.seated;$('exit').disabled=trip.seated||!api.canSurface(s);
- $('exit').title=api.canSurface(s)?'Exit near the fictional station service zone':'No developed street landing in this area. Return to your entry instead.';
+ $('return').disabled=trip.seated||trip.station===origin;$('exit').disabled=trip.seated;
+ $('exit').title='Walk up the stairs to the public game entrance. If a street landing is not ready, wait safely inside.';
  [...rail.children].forEach((b,i)=>{b.classList.toggle('here',i===trip.station);b.classList.toggle('target',i===chosen);b.disabled=trip.seated;});
  updateSigns(s);
  }
@@ -108,7 +143,7 @@ export function createSubway(T,renderer,canvas,gps,api){
  surface(platform,trim,7.40,1.23,0,.12,.58,48,.65);solid(platform,gold,7.35,1.55,0,.045,.065,48);solid(platform,trim,7.38,3.91,0,.13,.16,48);
  surface(platform,concrete,-3.2,2.7,0,.4,5.4,48,1.25);surface(platform,brick,-2.95,2.38,0,.11,2.85,48,.85);
  surface(platform,concrete,0,5.25,0,15.4,.4,48,1.3);
- for(const z of [-24,24]){surface(platform,brick,4.8,3,z,5.65,4.15,.2,.8);surface(platform,tile,4.8,2.0,z*.994,5.5,2.1,.07,.65);solid(platform,trim,4.8,3.09,z*.989,5.5,.19,.07);}
+ for(const z of [-24]){surface(platform,brick,4.8,3,z,5.65,4.15,.2,.8);surface(platform,tile,4.8,2.0,z*.994,5.5,2.1,.07,.65);solid(platform,trim,4.8,3.09,z*.989,5.5,.19,.07);}for(const [x,w] of [[2.74,1.76],[6.73,1.61]]){surface(platform,brick,x,3,24,w,4.15,.2,.8);surface(platform,tile,x,2,23.88,w,2.1,.07,.65);} 
  for(let z=-20;z<=20;z+=4){
   solid(platform,iron,1.4,4.87,z,11.8,.37,.23);solid(platform,steel,1.4,4.66,z,11.8,.07,.47);
   for(const x of [-2.62,6.65]){solid(platform,trim,x,2.78,z,.29,3.7,.32);solid(platform,iron,x,1.15,z,.56,.37,.56);solid(platform,iron,x,4.48,z,.62,.23,.62);solid(platform,steel,x,2.78,z,.055,3.45,.36);}
@@ -125,7 +160,22 @@ export function createSubway(T,renderer,canvas,gps,api){
  for(const z of [-14,0,14]){const c=document.createElement('canvas');c.width=768;c.height=120;const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;stationSigns.push(tex);const m=new T.Mesh(new T.PlaneGeometry(4,.64),new T.MeshBasicMaterial({map:tex,side:T.DoubleSide}));m.rotation.y=-Math.PI/2;m.position.set(7.34,3.19,z);platform.add(m);}
  {const sign=new T.Mesh(new T.PlaneGeometry(3.75,.62),new T.MeshBasicMaterial({map:stationSigns[1],side:T.DoubleSide}));sign.position.set(4.6,4.08,2);platform.add(sign);for(const x of [3.05,6.15])solid(platform,iron,x,4.44,2,.05,.42,.05);}
  label(platform,'HERITAGE LINE',7.32,2.25,-8,2,.39,-Math.PI/2,'#e3d9bb','#23433e');
- label(platform,'EXIT TO STREET',7.32,2.25,8,2,.39,-Math.PI/2,'#e3d9bb','#23433e');
+ label(platform,'EXIT TO STREET →',7.32,2.25,16,2.4,.39,-Math.PI/2,'#e3d9bb','#23433e');
+ // True stair geometry and matching top landing. All steps have real tread
+ // surfaces; the local collision floor samples exactly the same dimensions.
+ const stairs=group(platform);
+ for(let i=0;i<STAIR.count;i++){
+   const y=STAIR.base+(i+1)*STAIR.rise,z=STAIR.start+(i+.5)*STAIR.run;
+   surface(stairs,stone,STAIR.x,y-(i+1)*STAIR.rise*.5,z,2.18,(i+1)*STAIR.rise,STAIR.run+.003,.65);
+   for(const x of [STAIR.x-1.15,STAIR.x+1.15]){surface(stairs,brick,x,y+1.25,z,.20,2.50,STAIR.run+.006,.6);solid(stairs,trim,x,y+.9,z,.20,.07,STAIR.run+.006);}
+   solid(stairs,iron,STAIR.x-1.03,y+.10,z,.035,.07,STAIR.run+.006);
+ }
+ const high=STAIR.base+STAIR.count*STAIR.rise,landLen=STAIR.entry-STAIR.end+.20;
+ surface(stairs,stone,STAIR.x,high-.08,STAIR.end+landLen*.5,2.30,.16,landLen,.72);
+ for(const x of [STAIR.x-1.18,STAIR.x+1.18]){surface(stairs,brick,x,high+1.30,STAIR.end+landLen*.5,.20,2.60,landLen,.7);solid(stairs,trim,x,high+1.3,STAIR.entry,.22,2.6,.20);}
+ solid(stairs,trim,STAIR.x,high+2.65,STAIR.end+landLen*.5,2.65,.16,landLen+.25);
+ solid(stairs,light,STAIR.x,high+2.42,STAIR.end+.5,.7,.04,.22);
+ label(stairs,'STREET LEVEL',STAIR.x,high+2.30,STAIR.entry-.030,1.85,.34,Math.PI,'#254943','#e9dbb7');
  // 1916 Car 60 inspired dimensions: 2.56m exterior width, 14.83m across
  // dashes, 0.89m wheels, 8.13m truck centres. Rounded ends and roof are
  // custom mesh, not rectangular blocks. Modernized reversible service.
@@ -140,9 +190,9 @@ export function createSubway(T,renderer,canvas,gps,api){
  solid(train,iron,0,.96,0,2.44,.29,14.4);surface(train,floor,0,1.25,0,2.46,.13,14.32,.8);
  solid(train,black,0,.84,0,2.38,.08,13.2);
  for(const x of [-1.27,1.27]){
-  solid(train,body,x,1.68,0,.09,.72,bodyEnd*2);solid(train,belt,x,1.31,0,.115,.16,14.10);
-  solid(train,gold,x,1.43,0,.122,.028,14.10);solid(train,belt,x,2.065,0,.125,.118,bodyEnd*2);
-  solid(train,gold,x,2.125,0,.13,.035,bodyEnd*2);solid(train,belt,x,3.06,0,.125,.28,14.1);
+  solid(train,body,x,1.68,0,.09,.72,11.78);solid(train,belt,x,1.31,0,.115,.16,11.78);
+  solid(train,gold,x,1.43,0,.122,.028,11.78);solid(train,belt,x,2.065,0,.125,.118,11.78);
+  solid(train,gold,x,2.125,0,.13,.035,11.78);solid(train,belt,x,3.06,0,.125,.28,14.1);
   solid(train,gold,x,2.925,0,.132,.023,14.1);solid(train,steel,x,3.16,0,.133,.039,14.1);solid(train,belt,x,3.25,0,.12,.18,14.1);solid(train,cream,x*.95,3.24,0,.085,.195,14.1);
   // Passenger bays: slim mullions, lower sash/transom and protective bars.
   for(let i=0;i<14;i++){const z=-5.28+i*.8128;solid(train,belt,x,2.54,z-.406,.103,.91,.095);solid(train,cream,x*.971,2.54,z-.406,.05,.91,.045);
@@ -205,17 +255,29 @@ export function createSubway(T,renderer,canvas,gps,api){
  batch(track);batch(tunnel);batch(platform);batch(train);
  }
  function dispose(){if(room){const g=new Set(),m=new Set(),textures=new Set([...stationSigns,...sceneTextures]);room.traverse(o=>{if(o.geometry)g.add(o.geometry);if(o.material)(Array.isArray(o.material)?o.material:[o.material]).forEach(x=>m.add(x));});g.forEach(x=>x.dispose());m.forEach(x=>x.dispose());textures.forEach(x=>x.dispose());}room=camera=train=platform=tunnel=null;doors=[];stationSigns=[];sceneTextures=[];}
- function draw(dt){if(!trip)return false;const old=trip.phase+trip.station;trip.tick(Math.min(dt,1));dt=Math.min(dt,.12);if(old!==trip.phase+trip.station){refresh();if(trip.phase==='closing')soundCue('train-close',{gain:.75});if(trip.phase==='opening')soundCue('train-open',{gain:.75});if(trip.phase==='arrived')soundCue('train-bell',{gain:.7});}
+ function draw(dt){if(!trip)return false;
+ const old=trip.phase+trip.station,doorBusy=trip.phase==='dwell'&&px>.95&&px<1.86;
+ if(!doorBusy)trip.tick(Math.min(dt,1));dt=Math.min(dt,.12);api.prefetch(STATIONS[trip.seated?trip.next:trip.station]);
+ if(old!==trip.phase+trip.station){refresh();if(trip.phase==='closing')soundCue('train-close',{gain:.75});if(trip.phase==='opening')soundCue('train-open',{gain:.75});if(trip.phase==='arrived')soundCue('train-bell',{gain:.7});}
  const p=trip.progress,move=trip.phase==='moving';let shift=0;sceneAudio(dt,{active:true,indoor:true,train:move?.9:.08});
  if(move&&p>.75&&lastSign!==trip.next){lastSign=trip.next;updateSigns(STATIONS[trip.next]);}else if(!move)lastSign=trip.station;
  if(move){const metres=legDuration(trip.station,trip.next)*9;shift=-trip.direction*metres*smooth(p);}
  platform.visible=!move||p<.25||p>.75;platform.position.z=move?(p<.5?shift:trip.direction*(1-smooth(p))*legDuration(trip.station,trip.next)*9):0;
- // Hide tunnel side walls while the platform is alongside the train.
  tunnel.visible=move&&p>.19&&p<.81;tunnel.position.z=move?((shift%7)+7)%7:0;
  doors.forEach(d=>{if(d.fold)d.leaf.rotation.y=d.dir*Math.PI*.48*trip.doors;else d.leaf.position.z=d.base+d.dir*trip.doors*.70;});
- if(!trip.seated){const beforeX=px,beforeZ=pz;const a=(k,j)=>Number(held.has(k))-Number(held.has(j));yaw+=a('arrowleft','arrowright')*dt;const f=a('w','s'),s=a('d','a');px=Math.max(2.25,Math.min(6.2,px+(Math.sin(yaw)*f+Math.cos(yaw)*s)*dt*3));pz=Math.max(-20,Math.min(20,pz+(-Math.cos(yaw)*f+Math.sin(yaw)*s)*dt*3));stride+=Math.hypot(px-beforeX,pz-beforeZ);if(stride>.75){stride%=.75;steps.play('concrete',.6);}}
- camera.aspect=Math.max(.2,canvas.clientWidth/Math.max(1,canvas.clientHeight));camera.updateProjectionMatrix();
- camera.position.set(px,trip.seated?2.78:2.58,pz);camera.rotation.set(look,yaw,0,'YXZ');renderer.render(room,camera);return true;
+ const beforeX=px,beforeZ=pz,axis=(k,j)=>Number(held.has(k))-Number(held.has(j));yaw+=axis('arrowleft','arrowright')*dt;
+ const f=axis('w','s'),s=axis('d','a'),v=Math.max(1,Math.hypot(f,s)),open=trip.doors>.95&&(!trip.seated||['arrived','dwell'].includes(trip.phase));
+ let q=subwayWalk({x:px,z:pz},(-Math.sin(yaw)*f+Math.cos(yaw)*s)*dt*2.6/v,(-Math.cos(yaw)*f-Math.sin(yaw)*s)*dt*2.6/v,{aboard:trip.seated,open});
+ px=q.x;pz=q.z;
+ if(!trip.seated&&px<.72&&DOOR_Z.some(v=>Math.abs(pz-v)<.42)){
+   if(trip.board(chosen)){soundCue('train-bell',{gain:.7});refresh();}
  }
- return {get active(){return !!trip;},draw};
+ else if(trip.seated&&open&&px>1.86&&trip.alight()){soundCue('step-metal',{gain:.6});if(chosen===trip.station)chosen=trip.station===STATIONS.length-1?trip.station-1:trip.station+1;$('destination').value=chosen;refresh();}
+ if(!trip.seated&&pz>=STAIR.entry-.02&&pz>beforeZ){if(exit())return false;pz=STAIR.entry-.06;guide('Street landing is not ready. Wait safely here or return to the platform.');}
+ stride+=Math.hypot(px-beforeX,pz-beforeZ);if(stride>.75){stride%=.75;steps.play('concrete',.6);}
+ py+=(subwayFloor(px,pz)+1.66-py)*Math.min(1,dt*12);
+ camera.aspect=Math.max(.2,canvas.clientWidth/Math.max(1,canvas.clientHeight));camera.updateProjectionMatrix();
+ camera.position.set(px,py,pz);camera.rotation.set(look,yaw,0,'YXZ');renderer.render(room,camera);return true;
+ }
+ return {get active(){return !!trip;},draw,worldTick,worldSolid,sample:()=>({active:!!trip,station:trip?.station??portal?.index,phase:trip?.phase??'street',x:px,z:pz,height:subwayFloor(px,pz),yaw,portal:portal?{...portal.a,index:portal.index}:null})};
 }

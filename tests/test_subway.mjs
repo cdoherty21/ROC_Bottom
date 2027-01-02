@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {STATIONS,validStop,closestStop,SubwayTrip,DWELL,DOORS,legDuration} from '../subway_core.mjs';
+import {STATIONS,validStop,closestStop,SubwayTrip,DWELL,DOORS,legDuration,STAIR,subwayFloor,subwayWalk,subwayWalkable} from '../subway_core.mjs';
 import fs from 'node:fs';
 test('museum late-era stop order, unique stable IDs and finite fictional zones',()=>{
  assert.equal(STATIONS.length,22);
@@ -35,4 +35,19 @@ test('published browser integration and validated surface landing',()=>{
  assert.equal(manifest['/subway3d.js'],'subway3d.js');assert.equal(manifest['/subway_core.mjs'],'subway_core.mjs');
  const entry=fs.readFileSync(new URL('../play3d.js',import.meta.url),'utf8');assert.match(entry,/if \(subway\.draw\(realDt\)\).*return/);
  assert.match(entry,/surface:s=>fastTravelWaypoint/);assert.match(entry,/canSurface:s=>.*regionMap.*world\?\.chunks/);
+});
+
+test('original fictional station entrance floor and walk-through train doors',()=>{
+ let p={x:STAIR.x,z:STAIR.entry-.04};const previous=subwayFloor(p.x,p.z);
+ for(let i=0;i<180;i++)p=subwayWalk(p,0,-.055);
+ assert.ok(p.z<STAIR.start&&previous-p.y>3);
+ for(let i=0;i<315;i++)p=subwayWalk(p,0,-.05);
+ assert.ok(p.z<7.0&&p.z>5.9);
+ // Approach must use an open actual door, not the track edge elsewhere.
+ const blocked=subwayWalk({x:3,z:0},-4,0);assert.ok(blocked.x>=1.86);
+ const closed=subwayWalk({x:3,z:6.45},-4,0,{open:false});assert.ok(closed.x>=1.86);
+ let q=subwayWalk({x:3,z:6.45},-2.4,0,{open:true});assert.ok(q.x<=.72&&q.y===1.315);
+ q=subwayWalk(q,3,0,{aboard:true,open:false});assert.ok(q.x<=.95);
+ q=subwayWalk(q,3,0,{aboard:true,open:true});assert.ok(q.x>1.86);
+ assert.ok(!subwayWalkable(2,25)&&!subwayWalkable(4.75,40));
 });
