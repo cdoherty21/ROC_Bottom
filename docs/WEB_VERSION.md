@@ -212,6 +212,11 @@ A full build takes about 15 minutes on 2 cores. `web/car_core.js` is a copy of `
 | Mulconry's Irish Pub, Fairport (key `mulconry`) | `sites/mulconry.py` | Two photographs, OSM | Front follows photographs. Sides, back and heights are estimates. |
 | Greystone Church, Fairport (key `greystone`) | `sites/greystone.py` | One photograph, OSM, State aerial | Street front follows one photograph. Sides, hall and glass are estimates. |
 | TK's Pizzeria, Fairport (key `tks`) | `sites/tks.py` | One photograph, OSM | Front follows one older photograph. Everything else is an estimate. |
+| Fairport Village Inn (key `villageinn`) | `sites/villageinn.py` | Two photographs, OSM | Street front and tent side follow photographs. North side, back and heights are estimates. |
+| 62 North Main Street, Fairport (key `mercantile`) | `sites/mercantile.py` | Two photographs, OSM, State aerial | Street front follows photographs. Sides, back and heights are estimates. |
+| 80 North Main Street, Fairport (key `main80`) | `sites/main80.py` | One photograph, OSM | Street front follows one photograph; no lettering. Sides, back and heights are estimates. |
+| First Congregational Church, Fairport (key `congregational`) | `sites/congregational.py` | 1913 postcard, church site, OSM | Front and spire follow the postcard and a recent photograph. Side bays repeat; the hall is an estimate. |
+| Church of the Assumption, Fairport (key `assumption`) | `sites/assumption.py` | One photograph, OSM, State aerial | Entrance follows one photograph, roofs the aerial. The rest is an estimate. |
 
 **To add one:** give it two files of its own in `tools/photoreal/sites/` (see the README there; `docs/BUILDING_AGENTS.md` is the full working order). The older buildings are functions registered in `SITES` in `gamepack.py` (OSM id, corner, angle, ground height, solid outline), write what is in it in `places.json` (the build stops without it), run `python3 tools/photoreal/gamepack.py <name> quick`, look with `node tools/cloud.mjs shot`. Commit only the code: GitHub bakes it.
 

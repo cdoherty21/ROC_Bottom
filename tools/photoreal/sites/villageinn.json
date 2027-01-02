@@ -1,0 +1,73 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2027-01-02",
+  "use": "Restaurant",
+  "address": "103 North Main Street, Fairport",
+  "built": "not checked",
+  "about": "Tavern and restaurant, the Village Inn since about 1976.",
+  "tenants": [
+   {
+    "name": "Fairport Village Inn",
+    "kind": "Restaurant",
+    "where": "whole building",
+    "status": "open"
+   }
+  ],
+  "evidence": "Street front and tent side follow two photographs; heights are read off them. North side and back are estimates.",
+  "sources": [
+   "https://thefvi.com/About-Us/History"
+  ],
+  "signs": {
+   "name": {
+    "text": "Fairport Village Inn",
+    "style": "letters",
+    "fg": "#d9b64e",
+    "bg": "",
+    "font": "serif",
+    "lit": 1
+   },
+   "side": {
+    "text": "VILLAGE INN",
+    "style": "letters",
+    "fg": "#d9b64e",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
+   }
+  }
+ },
+ "photos": [
+  {
+   "url": "https://thefvi.com/About-Us/History",
+   "credit": "The inn's own site (looked at only)",
+   "shows": "Street front"
+  },
+  {
+   "url": "https://www.tripadvisor.com/Restaurant_Review-g47698-d416190-Reviews-Fairport_Village_Inn-Fairport_Finger_Lakes_New_York.html",
+   "credit": "Visitor photograph (looked at only)",
+   "shows": "Tent side"
+  }
+ ],
+ "evidence": "Two photographs, OSM outline.",
+ "views": {
+  "villageinn-front": {
+   "note": "From across North Main Street",
+   "x": 12384,
+   "y": -5748,
+   "h": 1.7,
+   "yaw": 56,
+   "pitch": 9,
+   "fov": 75,
+   "hour": 10,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

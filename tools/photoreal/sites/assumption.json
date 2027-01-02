@@ -1,0 +1,70 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2027-01-02",
+  "use": "Church",
+  "address": "20 East Avenue, Fairport",
+  "built": "1981 to 1983",
+  "about": "Catholic parish church, the third for this parish.",
+  "tenants": [
+   {
+    "name": "Church of the Assumption",
+    "kind": "Church",
+    "where": "whole building",
+    "status": "open"
+   }
+  ],
+  "evidence": "The entrance follows one photograph; roof shapes follow the aerial photograph. The rest, with the hall and parish house, is an estimate.",
+  "sources": [
+   "https://ps.dor.org/directory/church-of-the-assumption/",
+   "https://perinton.org/wp-content/uploads/Fairports-First-Catholic-Church.pdf"
+  ],
+  "signs": {}
+ },
+ "photos": [
+  {
+   "url": "https://ps.dor.org/directory/church-of-the-assumption/",
+   "credit": "Diocese of Rochester (looked at only)",
+   "shows": "Entrance from the parking lot"
+  }
+ ],
+ "evidence": "One photograph, OSM outline, aerial photograph.",
+ "views": {
+  "assumption-entrance": {
+   "note": "From the parking lot",
+   "x": 12540,
+   "y": -5726,
+   "h": 1.7,
+   "yaw": 72,
+   "pitch": 8,
+   "fov": 65,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "assumption-air": {
+   "note": "From the air",
+   "x": 12540,
+   "y": -5765,
+   "h": 38,
+   "yaw": 42,
+   "pitch": -28,
+   "fov": 65,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

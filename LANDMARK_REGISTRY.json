@@ -3184,6 +3184,93 @@
    ],
    "next_step": "Owner review.",
    "owner_reviewed": false
+  },
+  {
+   "id": "villageinn",
+   "name": "Fairport Village Inn",
+   "district": "fairport",
+   "osm_id": "osm-way-266394084",
+   "map_names": [
+    "Fairport Village Inn"
+   ],
+   "model": "photographic model (photoreal/villageinn)",
+   "published_height_m": null,
+   "current_status": "Fairport Village Inn: open",
+   "sources": [
+    "https://thefvi.com/About-Us/History"
+   ],
+   "next_step": "Owner review.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "mercantile",
+   "name": "62 North Main Street, Fairport",
+   "district": "fairport",
+   "osm_id": "osm-way-266394081",
+   "map_names": [
+    "62 North Main Street"
+   ],
+   "model": "photographic model (photoreal/mercantile)",
+   "published_height_m": null,
+   "current_status": "Main Street Mercantile; Erie Canal Shop: open",
+   "sources": [
+    "https://www.mapquest.com/us/new-york/main-street-mercantile-25890335"
+   ],
+   "next_step": "Owner review.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "main80",
+   "name": "80 North Main Street, Fairport",
+   "district": "fairport",
+   "osm_id": "osm-way-266394086",
+   "map_names": [
+    "80 North Main Street"
+   ],
+   "model": "photographic model (photoreal/main80)",
+   "published_height_m": null,
+   "current_status": "Market moved out; a tavern had a licence but was not open yet in late 2026",
+   "sources": [
+    "https://www.loopnet.com/Listing/80-N-Main-St-Fairport-NY/18819897/",
+    "https://app.fundz.net/local/new-businesses/fairport-ny/it-providers"
+   ],
+   "next_step": "Owner review.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "congregational",
+   "name": "First Congregational Church, Fairport",
+   "district": "fairport",
+   "osm_id": "osm-way-256180871",
+   "map_names": [
+    "First Congregational Church"
+   ],
+   "model": "photographic model (photoreal/congregational)",
+   "published_height_m": null,
+   "current_status": "First Congregational United Church of Christ: open",
+   "sources": [
+    "https://fairportucc.org/"
+   ],
+   "next_step": "Owner review.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "assumption",
+   "name": "Church of the Assumption, Fairport",
+   "district": "fairport",
+   "osm_id": "osm-way-785229476",
+   "map_names": [
+    "Church of the Assumption"
+   ],
+   "model": "photographic model (photoreal/assumption)",
+   "published_height_m": null,
+   "current_status": "Church of the Assumption: open",
+   "sources": [
+    "https://ps.dor.org/directory/church-of-the-assumption/",
+    "https://perinton.org/wp-content/uploads/Fairports-First-Catholic-Church.pdf"
+   ],
+   "next_step": "Owner review.",
+   "owner_reviewed": false
   }
  ]
 }

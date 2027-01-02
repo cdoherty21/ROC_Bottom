@@ -1,0 +1,56 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2027-01-02",
+  "use": "Church",
+  "address": "26 East Church Street, Fairport",
+  "built": "1869",
+  "about": "Third church on this spot for a congregation formed in 1824.",
+  "tenants": [
+   {
+    "name": "First Congregational United Church of Christ",
+    "kind": "Church",
+    "where": "whole building",
+    "status": "open"
+   }
+  ],
+  "evidence": "The front follows a 1913 postcard and a recent photograph of the same corner on the church's site. Side bays repeat the one that shows; the hall behind is an estimate.",
+  "sources": [
+   "https://fairportucc.org/"
+  ],
+  "signs": {}
+ },
+ "photos": [
+  {
+   "url": "https://www.ebay.com/itm/327040237062",
+   "credit": "Postcard sent in 1913 (looked at only)",
+   "shows": "Street front and spire"
+  },
+  {
+   "url": "https://fairportucc.org/",
+   "credit": "The church's own site (looked at only)",
+   "shows": "Tower corner today and the founding plaque"
+  }
+ ],
+ "evidence": "A postcard, two photographs, OSM outline.",
+ "views": {
+  "congregational-front": {
+   "note": "From East Church Street",
+   "x": 12500,
+   "y": -6424,
+   "h": 1.7,
+   "yaw": 155,
+   "pitch": 18,
+   "fov": 80,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

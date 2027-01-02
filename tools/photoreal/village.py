@@ -32,14 +32,18 @@ def cut(w, a, b, z0, z1, ops, mat, dep=.2, d=0., side=None, k=None):
     for l, r, lo, hi in (o[:4] for o in ops): w.side(l, lo, hi, d-dep, d, m, True, **K); w.side(r, lo, hi, d-dep, d, m, False, **K); w.flat(l, r, lo, d-dep, d, m, True, dz=.02, **K); w.flat(l, r, hi, d-dep, d, m, False, **K)
 
 
-def clap(w, a, b, z0, z1, mat, shade, ops=(), d=0., h=.14, top=None):
-    """Clapboards with a dark line under each. top(z) = (left, right) for a gable."""
+def clap(w, a, b, z0, z1, mat, shade, ops=(), d=0., h=.14, top=None, tight=False):
+    """Clapboards with a dark line under each. top(z) = (left, right) for a gable. tight closes the slit under every board, which showed the sky from below;
+    it is a choice because thousands of baked homes use the open one. Hand-made buildings should import `boards`."""
     for i in range(math.ceil((z1-z0)/h-1e-6)):
         z, y = z0+i*h, min(z1, z0+(i+1)*h); l, r = (a, b) if top is None else top(y); u = l
         if r-l < .05: break
         for p, q in sorted((o[0], o[1]) for o in ops if o[2] < (z+y)/2 < o[3])+[(r, r)]:
-            if p-u > .01: w.s.quad([w.pt(u, z, d+.016), w.pt(p, z, d+.016), w.pt(p, y, d), w.pt(u, y, d)], mat, uv=[(u, z), (p, z), (p, y), (u, y)], **Q); w.face(u, p, z, z+.01, d+.018, shade, dens=.3)
+            if p-u > .01: w.s.quad([w.pt(u, z, d+.016), w.pt(p, z, d+.016), w.pt(p, y, d), w.pt(u, y, d)], mat, uv=[(u, z), (p, z), (p, y), (u, y)], **Q); w.s.quad([w.pt(u, z-.014, d-.001), w.pt(p, z-.014, d-.001), w.pt(p, z+.01, d+.018), w.pt(u, z+.01, d+.018)], shade, dens=.3) if tight else w.face(u, p, z, z+.01, d+.018, shade, dens=.3)
             u = max(u, q)
+
+
+def boards(*a, **k): return clap(*a, tight=True, **k)
 
 
 def sash(w, c, h, lo, hi, trim, d=0., dep=.11, case=.11, rows=2, cols=1, sill=None):
