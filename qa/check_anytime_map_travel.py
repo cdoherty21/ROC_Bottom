@@ -8,7 +8,7 @@ server=http.server.ThreadingHTTPServer(('127.0.0.1',0),lambda *a,**k:Handler(*a,
 url=f'http://127.0.0.1:{server.server_port}/?quality=low&hold=1';report={'errors':[],'case':case}
 def wait(expr,timeout=180000,arg=None):return p.wait_for_function(expr,arg=arg,timeout=timeout,polling=100)
 def shot(name):
- p.evaluate('()=>{const r=roc3d;r.renderer.__qaDraw(r.scene,r.camera)}');p.screenshot(path=out/(name+'.png'),timeout=60000)
+ p.evaluate('()=>{const r=roc3d,i=r.storyInterior();r.renderer.__qaDraw(i.active?i.scene:r.scene,i.active?i.camera:r.camera)}');p.screenshot(path=out/(name+'.png'),timeout=60000)
 def rec(key,value):
  report[key]=value;print(key,json.dumps(value),flush=True);(out/'report.json').write_text(json.dumps(report,indent=2))
 def snap():
@@ -40,7 +40,13 @@ try:
   p=b.new_page(viewport={'width':1280,'height':800});p.on('pageerror',lambda e:report['errors'].append(str(e)))
   if case=='interior':
    # A real new campaign: wake scene is mandatory and not skipped by map.
-   ready(True);wait('roc3d.storyInterior().active&&!roc3d.storyInterior().stats()?.waking',240000)
+   ready(True)
+   if not p.evaluate('roc3d.ow().story.phoneOpen'):p.keyboard.press('k')
+   p.wait_for_selector('#story-phone:not([hidden])')
+   if p.locator('[data-arg=mission]').count():p.locator('[data-arg=mission]').first.click()
+   p.get_by_role('button',name='Accept mission',exact=True).click()
+   wait('roc3d.ow().story.story.state.active');wait('roc3d.me.ready&&!roc3d.travel()',240000)
+   wait('roc3d.storyInterior().stats()?.woke===true&&!roc3d.storyInterior().stats()?.waking',240000)
    if p.evaluate('roc3d.ow().story.phoneOpen'):p.keyboard.press('k')
    before=snap();openmap();arr=select('highfalls');shot('01-inside-map');land();after=snap()
    assert before['inside'] and not after['inside'] and before['story']['step']==after['story']['step'],(before,after)
