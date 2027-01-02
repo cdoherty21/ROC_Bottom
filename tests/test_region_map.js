@@ -62,3 +62,8 @@ const leaveVM=vm.createContext({P:craft,angles:()=>({heading:0}),hyp:Math.hypot,
 vm.runInContext(leaveSource+'\nleave()',leaveVM);assert.equal(leaveVM.P,craft);assert.match(exitMessages[0],/playable land/);assert.equal(places.length,0);
 Object.assign(craft.a,{x:50,y:99,z:2,onGround:true});
 vm.runInContext('leave()',leaveVM);assert.equal(leaveVM.P,null);assert.equal(places.length,1);assert(coast.contains(...places[0]),'choose opposite inside door rather than exiting over the new boundary');
+
+// One display preference controls both maps without affecting route/roads.
+const railDraws=[];RegionMap.drawRail=(_ctx,_w,_h,_project,_scale,mini)=>railDraws.push(mini);
+const passes=visible=>{RegionMap.railVisible=visible;for(const minimap of [false,true]){strokes.length=0;m.draw(ctx,400,400,project,.6,{...options,minimap});assert(strokes.some(([color])=>color===colors.highway),'highway remains on both map modes');}};
+passes(undefined);assert.deepEqual(railDraws,[],'default off');passes(true);assert.deepEqual(railDraws,[false,true]);passes(false);assert.deepEqual(railDraws,[false,true]);delete RegionMap.railVisible;delete RegionMap.drawRail;

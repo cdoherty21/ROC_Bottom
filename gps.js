@@ -1,7 +1,7 @@
 'use strict';
 class GPS {
   constructor(position, snapshot, onOpen=()=>{}, showMini=false,onFastTravel=null,fastTravelUnavailable=null){
-    this.onFastTravel=onFastTravel;this.fastTravelUnavailable=fastTravelUnavailable;this.position=position;this.snapshot=snapshot;this.onOpen=onOpen;this.map=null;this.viewport=new MapViewport(()=>this.draw(),e=>{if(!this.target)this.status.textContent=e.message;});this.route=null;this.target=null;this.center=[0,0];this.scale=.01;this.lastTick=0;this.lastReroute=0;this.arrivalUntil=0;this.request=0;this.roadRequest=0;this.searchRequest=0;this.initialized=false;this.destinations=[];this.subwayStopsVisible=false;
+    this.onFastTravel=onFastTravel;this.fastTravelUnavailable=fastTravelUnavailable;this.position=position;this.snapshot=snapshot;this.onOpen=onOpen;this.map=null;this.viewport=new MapViewport(()=>this.draw(),e=>{if(!this.target)this.status.textContent=e.message;});this.route=null;this.target=null;this.center=[0,0];this.scale=.01;this.lastTick=0;this.lastReroute=0;this.arrivalUntil=0;this.request=0;this.roadRequest=0;this.searchRequest=0;this.initialized=false;this.destinations=[];this.subwayStopsVisible=false;try{RegionMap.railVisible=localStorage.getItem('roc-map-rail-visible')==='true';}catch{RegionMap.railVisible=false;}
     this.box=document.createElement('section');this.box.id='gps-map';this.box.hidden=true;
     this.box.innerHTML=`
       <header>
@@ -22,13 +22,13 @@ class GPS {
         <details id="gps-legend"><summary>Legend</summary>
           <div><span><i></i>Highway</span><span><i></i>Main road</span><span><i></i>Local street</span>
           <span><i></i>Route</span><span class="gps-boundary"><i></i>Region edge</span><span class="gps-village"><i></i>Village</span>
-          <span class="gps-rails"><i></i>Railroad</span><span class="gps-passenger"><i></i>Passenger train</span>
-          <span class="gps-freight"><i></i>Freight train</span></div>
+          <span class="gps-rails" hidden><i></i>Railroad</span><span class="gps-passenger" hidden><i></i>Passenger train</span>
+          <span class="gps-freight" hidden><i></i>Freight train</span></div>
           <span class="gps-destination-key"><i></i>Fast travel destination</span><span class="gps-subway-key" hidden><i></i>Heritage subway stop</span><small class="gps-source">Census TIGER 2026 · Routes follow mapped public roads and paths.</small>
         </details>
       </div>
       <div class="gps-bar"><span id="gps-status" role="status">Click to place a waypoint. Click the pin to clear it.</span>
-        <div class="gps-travel-action"><select id="gps-destinations" aria-label="Choose a fast travel destination"><option value="">Favorite places…</option></select><button id="gps-subway-layer" aria-pressed="false" title="Show or hide heritage station markers">Subway stops</button><span id="gps-travel-reason" role="status">Select a waypoint on the map.</span><button id="gps-travel" disabled aria-describedby="gps-travel-reason">Fast Travel <kbd>△ / Y</kbd></button></div>
+        <div class="gps-travel-action"><select id="gps-destinations" aria-label="Choose a fast travel destination"><option value="">Favorite places…</option></select><div class="gps-filter-buttons"><button id="gps-rail-layer" aria-pressed="false" title="Show or hide train lines and train markers">Show train lines</button><button id="gps-subway-layer" aria-pressed="false" title="Show or hide heritage station markers">Subway stops</button></div><span id="gps-travel-reason" role="status">Select a waypoint on the map.</span><button id="gps-travel" disabled aria-describedby="gps-travel-reason">Fast Travel <kbd>△ / Y</kbd></button></div>
         <span class="gps-help">Drag to pan · Scroll to zoom</span>
       </div>`;
     document.body.append(this.box);
@@ -37,7 +37,8 @@ class GPS {
     document.body.append(this.hud);this.mini=this.hud.querySelector('canvas');this.showMini=showMini;this.miniViewport=new MapViewport(()=>{});
     const el=id=>document.getElementById(id);
     this.canvas=el('gps-canvas');this.ctx=this.canvas.getContext('2d');this.status=el('gps-status');this.results=el('gps-results');
-    this.travelButton=el('gps-travel');this.travelReason=el('gps-travel-reason');this.destinationSelect=el('gps-destinations');this.subwayLayerButton=el('gps-subway-layer');
+    this.travelButton=el('gps-travel');this.travelReason=el('gps-travel-reason');this.destinationSelect=el('gps-destinations');this.subwayLayerButton=el('gps-subway-layer');this.railLayerButton=el('gps-rail-layer');
+    this.railLayerButton.onclick=()=>{RegionMap.railVisible=!RegionMap.railVisible;try{localStorage.setItem('roc-map-rail-visible',String(RegionMap.railVisible));}catch{}this.syncRailLayer();this.draw();};this.syncRailLayer();
     this.destinationSelect.onchange=()=>{const d=this.destinations.find(p=>p.id===this.destinationSelect.value);if(d)this.selectDestination(d,true);};
     this.subwayLayerButton.onclick=()=>{this.subwayStopsVisible=!this.subwayStopsVisible;this.subwayLayerButton.setAttribute('aria-pressed',String(this.subwayStopsVisible));this.subwayLayerButton.textContent=this.subwayStopsVisible?'Hide subway stops':'Show subway stops';this.draw();};this.subwayLayerButton.textContent='Show subway stops';this.travelButton.onclick=()=>this.fastTravel();
     el('gps-close').onclick=()=>this.close();el('gps-center').onclick=()=>this.recenter();el('gps-fit').onclick=()=>this.fit();el('gps-plus').onclick=()=>this.zoom(1.5);el('gps-minus').onclick=()=>this.zoom(1/1.5);
@@ -124,6 +125,7 @@ class GPS {
     if(this.hitsPin(point))this.clear();
     else {const d=this.destinationAt(point);if(d)this.selectDestination(d);else this.navigate(point);}
   }
+  syncRailLayer(){const visible=RegionMap.railVisible===true;this.railLayerButton.setAttribute('aria-pressed',String(visible));this.railLayerButton.textContent=visible?'Hide train lines':'Show train lines';for(const key of this.box.querySelectorAll('.gps-rails,.gps-passenger,.gps-freight'))key.hidden=!visible;}
   get opened(){return !this.box.hidden}
   async api(path,params={}){
     const snapshot=this.snapshot();if(!snapshot?.id)throw Error('Build a world snapshot to use GPS.');
