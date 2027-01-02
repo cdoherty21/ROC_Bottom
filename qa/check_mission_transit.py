@@ -78,6 +78,20 @@ try:
   if(!Number.isFinite(z)||Math.abs(z-c.z)>.65||r.characterSolid(x,y,z,{includeOccupied:true}))continue;Object.assign(m,{x,y,z,drawZ:z,vx:0,vy:0,vz:0,speed:0,grounded:true,heading:c.heading-side*Math.PI/2});r.cam.yaw=m.heading-Math.PI/2;r.rig.touched(performance.now());return{x,y,z};}throw Error('no safe driver door fixture')}""")
   p.keyboard.press('e');wait('roc3d.ow().driving&&roc3d.ow().car.engine',35000)
   assert state()['step']==step
+  # Generic map travel from an active checkpoint uses the live map, retains
+  # the same car and objective, and does not count a destination arrival.
+  if case in ('required','m1-return'):
+   before=snapshot();p.keyboard.press('m');wait('roc3d.gps().opened')
+   if case=='required':
+    p.locator('#gps-destinations').select_option('rsf')
+   else:
+    p.locator('#gps-destinations').select_option('crescent')
+   wait('roc3d.gps().route&&roc3d.gps().canFastTravel()')
+   p.locator('#gps-travel').click();wait('roc3d.travel()?.mapTrip')
+   wait('roc3d.me.ready&&!roc3d.travel()&&document.getElementById("travel-fade").style.pointerEvents==="none"',240000)
+   generic=snapshot();assert generic['drive'] and generic['story']['step']==step and generic['car']['token']==before['car']['token'] and generic['wallet']==before['wallet'],(before,generic)
+   if case=='required':assert math.dist([generic['car']['x'],generic['car']['y']],[dest['x'],dest['y']])>=25.5,generic
+   record('activeMapTravel',generic);shot('active-map-travel')
   if case=='required':
    assert p.locator('#mission-fast-travel').count()==0 and p.evaluate('roc3d.ow().requestMissionTravel()') is False
    before=snapshot();p.keyboard.down('w');p.wait_for_timeout(1600);p.keyboard.up('w');p.keyboard.down(' ');p.wait_for_timeout(1400);p.keyboard.up(' ');after=snapshot()
@@ -90,7 +104,7 @@ try:
    wait('roc3d.ow().story.story.state.voiceProgress?.drive===4',180000);record('driveCues',state()['voiceProgress'])
   wait('document.getElementById("mission-fast-travel")&&!document.getElementById("mission-fast-travel").disabled',35000)
   before=snapshot();record('before',before)
-  # Actual active campaign map fast-travel still blocked, never use arbitrary pin.
+  # Dedicated optional travel remains separate from generic map travel.
   if case=='m1-return':
    p.keyboard.press('m');wait('roc3d.gps().opened');assert not p.locator('#mission-fast-travel').is_visible() or p.evaluate('roc3d.ow().requestMissionTravel()') is False;p.keyboard.press('Escape')
    wait('!roc3d.gps().opened');wait('document.getElementById("mission-fast-travel")')
