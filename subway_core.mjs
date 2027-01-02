@@ -39,3 +39,31 @@ export class SubwayTrip {
   else this.phase='closing';
  }}
 }
+
+// Original fictional pavilion and station walking coordinates, not surveyed
+// infrastructure. Local +z points toward the public surface doorway.
+export const STAIR=Object.freeze({x:4.75,half:.91,start:23.7,count:18,run:.36,rise:.18,base:.92,end:23.7+18*.36,entry:32.1});
+export const DOOR_Z=Object.freeze([-6.45,6.45]);
+const doorNear=z=>DOOR_Z.some(v=>Math.abs(z-v)<.43);
+export function subwayWalkable(x,z,{aboard=false,open=true}={}){
+ if(!Number.isFinite(x)||!Number.isFinite(z))return false;
+ const platform=x>=1.86&&x<=6.20&&z>=-22.8&&z<=STAIR.start;
+ const stair=Math.abs(x-STAIR.x)<=STAIR.half&&z>=STAIR.start-.15&&z<=STAIR.entry+.12;
+ const door=open&&x>=.6&&x<=1.86&&doorNear(z);
+ const vestibule=x>=-.9&&x<=.95&&Math.abs(z)>=5.65&&Math.abs(z)<=6.86;
+ const aisle=Math.abs(x)<=.25&&Math.abs(z)<=6.86;
+ return (aboard?vestibule||aisle||open&&(door||platform||stair):platform||stair||door||open&&(vestibule||aisle));
+}
+export function subwayFloor(x,z){
+ if(z>=STAIR.start)return STAIR.base+Math.min(STAIR.count,Math.max(0,Math.floor((z-STAIR.start)/STAIR.run)+1))*STAIR.rise;
+ if(x<=.95)return 1.315;
+ if(x<1.86&&doorNear(z))return x<1.35?1.22:1.07;
+ return STAIR.base;
+}
+// Axis-separated small movement prevents tunneling across walls/edge when
+// frame time varies. Boarding and alighting require actual crossing.
+export function subwayWalk(p,dx,dz,opts={}){
+ const n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.075));let x=p.x,z=p.z;
+ for(let i=0;i<n;i++){if(subwayWalkable(x+dx/n,z,opts))x+=dx/n;if(subwayWalkable(x,z+dz/n,opts))z+=dz/n;}
+ return {x,z,y:subwayFloor(x,z)};
+}
