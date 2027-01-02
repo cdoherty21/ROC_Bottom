@@ -3,8 +3,9 @@
 // R exactly preserves the earlier CC0 photo luminance; G/B hold real PBR normal XY.
 import * as THREE from './vendor/three.module.min.js';
 import {materialRole} from './medium_building_core.mjs';
-import {FX} from './facade_fx.js';
-import {NIGHT} from './weather.js';
+const lighting={skyTop:new THREE.Color(0x7fa6d3),skyHorizon:new THREE.Color(0xd3dde6),night:{value:0}};
+// Configure existing scene lighting without importing browser-only absolute modules into pure Node geometry tests.
+export function setMediumPhotoLighting({skyTop,skyHorizon,night}){Object.assign(lighting,{skyTop,skyHorizon,night});}
 const neutral=new THREE.DataTexture(new Uint8Array([128,128,128,255]),1,1);
 neutral.needsUpdate=true;
 const ivyNeutral=new THREE.DataTexture(new Uint8Array([0,0,0,0]),1,1);ivyNeutral.needsUpdate=true;
@@ -53,7 +54,7 @@ export function mediumPhotoSurface(mat,style,{mode='solid',shutters=false,gain=1
   mat.userData.mediumPhoto={role,mode,source:'CC0 Poly Haven luminance and authentic normal; representative, not a building photograph',packed:true};
   mat.onBeforeCompile=function(shader,renderer){
     before?.call(this,shader,renderer);Object.assign(shader.uniforms,shared,{
-      medCell:{value:cell},medRepeat:{value:repeat[i]},medLegacyRepeat:{value:oldRepeat[i]},medStrength:{value:strength[i]},medGain:{value:gain},medSkyTop:{value:FX.skyTop},medSkyHorizon:{value:FX.skyHorizon},medNight:NIGHT,medMask:{value:(mode==='facade'?mat.map?.userData?.mask:null)||mask||neutral}});
+      medCell:{value:cell},medRepeat:{value:repeat[i]},medLegacyRepeat:{value:oldRepeat[i]},medStrength:{value:strength[i]},medGain:{value:gain},medSkyTop:{value:lighting.skyTop},medSkyHorizon:{value:lighting.skyHorizon},medNight:lighting.night,medMask:{value:(mode==='facade'?mat.map?.userData?.mask:null)||mask||neutral}});
     shader.vertexShader='varying vec3 medP, medN;\n'+(mode==='roof'?'attribute float rocHomeSeed; varying float medRoofGuard;\n':'')+(wearAttr?'attribute vec4 rocWear; varying vec4 medWear;\n':'')+shader.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\nmedP=(modelMatrix * vec4(transformed,1.)).xyz; medN=normalize(mat3(modelMatrix)*objectNormal);'+(mode==='roof'?' medRoofGuard=step(rocHomeSeed,-.5);':'')+(wearAttr?' medWear=rocWear/vec4(100.,100.,1000.,100.);':''));
     const protect=mode==='facade'?'1.0-smoothstep(.05,.25,medMaskValue)':mode==='house'?

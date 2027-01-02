@@ -38,7 +38,7 @@ import {BASIS, boards, civicExteriorKind, civicFacadePanels, civicExteriorBoards
 import {makeCrown, updateCrowns, eastmanHQ, sibleySquare, sibleyClock, plazaMast} from '/landmarks3d.js';
 import {RECON, listReconstructions, loadReconstructions} from '/recon3d.js';
 import {isHouse, planHouse, buildHouses, blockFamily, storeysFor, roofColourFrom} from '/houses3d.js';
-import {mediumPhotoSurface} from '/medium_building_photo.js';
+import {mediumPhotoSurface,setMediumPhotoLighting} from '/medium_building_photo.js';
 import {faceWeather,wearVertex} from '/facade_weathering_core.mjs';
 import {rooftopUnits, rooftopMesh} from '/rooftop_core.mjs';
 import {estimatedRoof, roofPhotoTone, MEDIUM_SOURCE, regionalHouseFamily, representativeHouseWall} from '/medium_building_core.mjs';
@@ -55,6 +55,7 @@ import {createShell, worldFrameMode, createActorStartupGate} from '/game_shell.j
 import {previewMissionFromQuery,normalStoryURL} from '/story_menu.mjs';
 import {GameClock, skyAt, density, START_HOUR, SAVE_KEY, readSave} from '/world_sim.js';
 import {Weather, SNOW, NIGHT, WET, SIGHT, snowify, WET_SKY_TOP, WET_SKY_HORIZON} from '/weather.js';
+setMediumPhotoLighting({skyTop:FX.skyTop,skyHorizon:FX.skyHorizon,night:NIGHT});
 import {Radio} from '/radio.js';
 import {Life} from '/life.js';
 import {mainCurbPlan, curbPanels, roadJunctions} from '/curb_layout.mjs';
