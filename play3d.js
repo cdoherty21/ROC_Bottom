@@ -30,7 +30,7 @@ import {EffectComposer, RenderPass, UnrealBloomPass, OutputPass, ShaderPass, GTA
 import {LOOKS, PICKABLE, BUILDINGS, PROPS, TILE, paintTile, paintMask, lookKey, AUTO_BLANK, FITTED, CROWNS} from '/reference_looks.js';
 import {initPhotoreal, photoreal, photorealAround, photorealActive, photorealCovers, photorealPaving, photorealUnmapped, photorealLandmark, tickPhotoreal, photorealStats} from '/photoreal3d.js';
 import {signMesh} from '/signs3d.js';
-import {BASIS, boards, describe, inside, isBusiness, sameAddress} from '/city_places.mjs';
+import {BASIS, boards, civicExteriorBoards, describe, inside, isBusiness, sameAddress} from '/city_places.mjs';
 import {makeCrown, updateCrowns, eastmanHQ, sibleySquare, sibleyClock, plazaMast} from '/landmarks3d.js';
 import {RECON, listReconstructions, loadReconstructions} from '/recon3d.js';
 import {isHouse, planHouse, buildHouses, blockFamily, storeysFor, roofColourFrom} from '/houses3d.js';
@@ -2446,7 +2446,10 @@ function buildChunk(id, features, d, streets) {
   support(add(gardenWalks.geometry(), WALK, false, true,true),'sidewalk');
   dress?.build(group, disposables);
   { // name boards of the real businesses mapped here; photographic buildings carry their own signs
-    const own = features.filter(q => isBusiness(q) && q.points[0][0] >= x0 && q.points[0][0] < x1 && q.points[0][1] >= y0 && q.points[0][1] < y1); if (own.length) { const hosts = colliders.filter(c => c.f && c.rings?.[0]?.length > 2 && !c.parked).map(c => ({ring: c.rings[0], top: c.top, tags: c.f?.tags, skip: !!c.civic || RECON.ids.has(c.f?.id)})), list = boards(own, hosts, groundAt); if (list.length) { const q = signMesh(list, {low: LOW}); group.add(q.root); disposables.push(q); } }
+    const own = features.filter(q => isBusiness(q) && !['police','fire_station'].includes(q.tags?.amenity) && q.points[0][0] >= x0 && q.points[0][0] < x1 && q.points[0][1] >= y0 && q.points[0][1] < y1);
+    const hosts = colliders.filter(c => c.f && c.rings?.[0]?.length > 2 && !c.parked).map(c => ({id:c.f.id,ring:c.rings[0],top:c.top,tags:c.f?.tags,skip:!!c.civic || RECON.ids.has(c.f?.id)}));
+    const civic=civicExteriorBoards(features,hosts,[x0,y0,x1,y1],groundAt,24),list=[...civic,...(civic.length<24?boards(own,hosts,groundAt,24-civic.length):[])].slice(0,24);
+    if(list.length){const q=signMesh(list,{low:LOW});group.add(q.root);disposables.push(q);}
   }
   forms.build(group, disposables);
   if (relief?.length) {

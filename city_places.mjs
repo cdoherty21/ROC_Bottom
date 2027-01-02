@@ -29,6 +29,38 @@ export function describe(f, own, near = []) {
   const name = f.name || t.name || ''; if (name && kindOf(t) && !known.has(same(name))) list.unshift({name, kind: kindOf(t), status: 'open', from: 'map'});
   return {name: name || addr || 'Building', use: useOf(t, near.map(b => ({kind: kindOf(b.tags)}))), address: name ? addr : '', about: units ? `Units: ${units}` : '', built: t.start_date || '', tenants: list, evidence: 'From OpenStreetMap; it may be out of date.', checked: '', basis: ''};
 }
+// Public-facing civic map recognition only. A former firehouse or restricted site is
+// not relabeled as an active facility, and we never infer an agency from its shape.
+export function civicExteriorKind(t = {}) {
+  if (t.access === 'private' || t.access === 'no' || t.disused || t.abandoned || t.demolished ||
+      t['disused:amenity'] || t['abandoned:amenity'] || t['demolished:amenity'] || t.building === 'demolished') return '';
+  if (t.amenity === 'fire_station') return 'FIRE STATION';
+  if (t.amenity === 'police') return 'POLICE DEPARTMENT';
+  return '';
+}
+// Use only the already-streamed public civic feature and its existing host footprint.
+// One generic fictional sign per host, no dispatch, entry, unit-number or resource record.
+export function civicExteriorBoards(features, hosts, bounds, ground, limit=24) {
+  const [x0,y0,x1,y1]=bounds;
+  const selected=[], used=new Set();
+  for(const f of features) {
+    const label=civicExteriorKind(f.tags);
+    if(!label || !['building','infrastructure'].includes(f.kind) || !f.points?.length)continue;
+    const pts=f.points;
+    const x=pts.reduce((s,p)=>s+p[0],0)/pts.length,y=pts.reduce((s,p)=>s+p[1],0)/pts.length;
+    if(!Number.isFinite(x)||!Number.isFinite(y)||x<x0||x>=x1||y<y0||y>=y1)continue;
+    const host=hosts.find(h=>h.id!=null&&h.id===f.id)||hosts.find(h=>inside(x,y,h.ring));
+    if(!host || host.skip || used.has(host) || ['private','no'].includes(host.tags?.access) ||
+        host.tags?.disused || host.tags?.abandoned || (host.tags?.amenity && civicExteriorKind(host.tags)!==label))continue;
+    used.add(host);
+    // This makes an ordinary decorative plaque, not an assertion of the real sign position.
+    const board=boards([{kind:'infrastructure',points:[[x,y]],tags:{name:label,amenity:f.tags.amenity}}],
+      [host],ground,1);
+    if(board.length){Object.assign(board[0],{font:'sans',fg:'#f5f3e9',bg:label==='FIRE STATION'?'#752e2b':'#263e58',lit:0.15});selected.push(board[0]);}
+    if(selected.length>=limit)break;
+  }
+  return selected;
+}
 const STYLE = [['serif', '#f4eedd', '#23302b'], ['sans', '#ffffff', '#1f3e63'], ['deco', '#f2ead6', '#2b2422'], ['sans', '#fdf6e4', '#7c2a25'], ['serif', '#23272b', '#e9e2d0'], ['sans', '#f5f3ee', '#2f3336'], ['deco', '#fff4dc', '#3b5238']];
 const hash = s => { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
 /** Name boards for the businesses in ordinary buildings: the wall nearest the mapped spot that faces open ground. Lettering, colour and size are ours; the name is real. */
