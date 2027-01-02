@@ -2,7 +2,7 @@ import {assessedHouseFamily, assessedCommercialTheme} from '/architecture_core.m
 import {FailureStateManager,failureOverlay} from '/failure_state.mjs';
 import {createFailureBody} from '/failure_body.mjs';
 import {createRailway,buildRailTile,onRailBed,drawRailMap} from '/rail3d.js';
-import {verticalFov} from '/optics.mjs';
+import {verticalFov,visualGrade} from '/optics.mjs';
 import {lens,grain} from '/lens.js';
 import {coat,air,coatScene,wear,setSunlight} from '/surface.js';
 import {ShaftPass} from '/shafts.js';
@@ -3098,6 +3098,10 @@ function writeSave() { if(REVIEW||sibleyTour||driveDemo||storyPreview||failure.a
   } } catch {} return false; }
 addEventListener('pagehide', () => { if (me.ready && SHELL?.playing) writeSave(); });
 function applySettings(st, key) {
+  // Neutral settings leave the renderer and compositor untouched. Non-neutral
+  // optional display saturation applies only to the game canvas, not HUD.
+  renderer.rocVisualGrade={...visualGrade(st),low:LOW};
+  canvas.style.filter=renderer.rocVisualGrade.saturation===1?'':`saturate(${renderer.rocVisualGrade.saturation})`;
   configureSound(st);setAudioQuality(LOW);
   renderDirty = true;
   wear.value = REVIEW || st.estimatedWear===false ? 0 : 1; showHighwayWear(!!wear.value);

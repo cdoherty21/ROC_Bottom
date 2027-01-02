@@ -24,6 +24,12 @@ export function meter(kind,elevation,directScale,skyScale) {
 
 // Cosine-weighted sky + first diffuse reflection off the ground. Three's
 // irradiance evaluation multiplies L0 by .886227 and vertical L1 by 1.023328.
+export function visualGrade(settings={}) {
+  const bounded=(value,fallback,min,max)=>Number.isFinite(value)?Math.min(max,Math.max(min,value)):fallback;
+  return {exposureEV:bounded(settings.exposureEV,0,-.6,.6),saturation:bounded(settings.saturation,1,.8,1.2),
+    cinematicDof:settings.cinematicDof!==false};
+}
+export function exposureMultiplier(grade) {return 2**visualGrade(grade).exposureEV;}
 export function illuminate(api,kind,sunScale,skyScale,skyColor,exposure) {
   const m=meter(kind,api.sunDir.y,sunScale,skyScale);
   const unit=c=>c.multiplyScalar(1/Math.max(.001,c.r*.2126+c.g*.7152+c.b*.0722));
@@ -38,7 +44,7 @@ export function illuminate(api,kind,sunScale,skyScale,skyColor,exposure) {
   c[1].set(upper.r-lower.r, upper.g-lower.g, upper.b-lower.b).multiplyScalar(.5/1.023328);
   api.sun.intensity=m.direct;
   api.scene.environmentIntensity=hdr ? .32*m.sky/Math.PI : 0;
-  api.renderer.toneMappingExposure=exposure;
+  api.renderer.toneMappingExposure=exposure*exposureMultiplier(api.renderer.rocVisualGrade);
   api.air.value=m.extinction;
   api.probe.userData.meter=m;
 }

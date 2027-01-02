@@ -1,4 +1,6 @@
 import {createStoryScore} from './story_score.mjs';
+import {createCinematicLens} from './lens.js';
+import {exposureMultiplier} from './optics.mjs';
 // Small, bounded in-engine cinematic stages. Same game renderer and rig;
 // never replaces geographic geometry, teleports the actual player, or writes state.
 import * as THREE from '/vendor/three.module.min.js';
@@ -313,6 +315,7 @@ function sharedBackdrop(scenePlan,interior){
 }
 export function createStoryCinematics({makeActor}){
   let active=null,manifest=null;
+  const focusLens=createCinematicLens();
   const score=createStoryScore({resolve:localFile});
   const gamepadButtons=()=>{try{return Array.from([...navigator.getGamepads()].find(Boolean)?.buttons??[],b=>b.pressed);}catch{return [];}};
   const gamepadTick=a=>{const next=gamepadButtons(),old=a.pad??[];a.pad=next;
@@ -320,7 +323,7 @@ export function createStoryCinematics({makeActor}){
     for(const [i,sel] of Object.entries(map))if(next[i]&&!old[i]){a.ui.querySelector(sel)?.click();break;}
   };
   function releaseAudio(a){if(a.audio){a.audio.pause();a.audio.removeAttribute('src');a.audio.load();a.audio=null;}}
-  function stop(){const a=active;if(!a)return;active=null;score.stop();speechArbiter.release(a);releaseAudio(a);disposeActors(a.list);
+  function stop(){const a=active;if(!a)return;active=null;focusLens.dispose();score.stop();speechArbiter.release(a);releaseAudio(a);disposeActors(a.list);
     for(const r of a.resources)r.dispose?.();a.scene.clear();document.body.classList.remove('roc-cutscene');}
   function updateCaption(){
     const a=active;if(!a)return;const line=a.plan.lines[a.index],speaker=a.ui.querySelector('[data-cut-speaker]'),text=a.ui.querySelector('[data-cut-line]'),status=a.ui.querySelector('[data-cut-status]'),button=a.ui.querySelector('[data-action=cut-pause]');
@@ -402,10 +405,14 @@ export function createStoryCinematics({makeActor}){
     const glide=Math.min(.15,a.age*.022),dir=s.look.clone().sub(s.at).normalize();
     a.camera.position.copy(s.at).addScaledVector(dir,glide);if(!a.room&&aspect<.95&&shotStyle(a.plan,a.index)==='establish')a.camera.position.addScaledVector(dir,-Math.min(1.1,(1/aspect-1)*1.3));a.camera.lookAt(s.look);a.camera.updateProjectionMatrix();
     // Renderer flags are scoped: no changes to game settings or framebuffer.
-    const oldExposure=renderer.toneMappingExposure;renderer.toneMappingExposure=a.palette.exposure*(a.room?.90:1);
-    try{renderer.render(a.scene,a.camera);}finally{renderer.toneMappingExposure=oldExposure;}
+    const oldExposure=renderer.toneMappingExposure;renderer.toneMappingExposure=a.palette.exposure*(a.room?.90:1)*exposureMultiplier(renderer.rocVisualGrade);
+    try{
+      const style=shotStyle(a.plan,a.index);
+      a.focusActive=focusLens.render(renderer,a.scene,a.camera,a.camera.position.distanceTo(s.look),{
+        enabled:renderer.rocVisualGrade?.cinematicDof!==false&&style!=='establish',low:!!renderer.rocVisualGrade?.low});
+    }finally{renderer.toneMappingExposure=oldExposure;}
     if(active===a&&a.done&&!a.paused&&!document.hidden&&a.tail>=.65&&!a.completionSent){a.completionSent=true;a.onComplete?.();}
     return true;
   }
-  return {start,stop,action,draw,get active(){return !!active;},get debug(){const a=active;return a?{key:a.key,index:a.index,cueId:a.plan.lines[a.index]?.cueId??null,cueCount:a.plan.lines.length,style:shotStyle(a.plan,a.index),scene:a.plan.set,sharedRoom:a.room?.layout.id??null,art:a.plan.art,actors:a.list.map(p=>p.id),done:a.done,voice:!!a.audio,voicePlaying:!!a.audio&&!a.audio.paused&&a.voiceStarted&&!a.voiceFailed,voiceTime:a.audio?.currentTime??0,voiceDuration:a.audio?.duration??0,voiceVolume:a.audio?.volume??null,voiceFailed:a.voiceFailed,paused:a.paused,voiceReadyState:a.audio?.readyState??0,score:score.debug}:null;}};
+  return {start,stop,action,draw,get active(){return !!active;},get debug(){const a=active;return a?{key:a.key,index:a.index,cueId:a.plan.lines[a.index]?.cueId??null,cueCount:a.plan.lines.length,style:shotStyle(a.plan,a.index),focusActive:!!a.focusActive,scene:a.plan.set,sharedRoom:a.room?.layout.id??null,art:a.plan.art,actors:a.list.map(p=>p.id),done:a.done,voice:!!a.audio,voicePlaying:!!a.audio&&!a.audio.paused&&a.voiceStarted&&!a.voiceFailed,voiceTime:a.audio?.currentTime??0,voiceDuration:a.audio?.duration??0,voiceVolume:a.audio?.volume??null,voiceFailed:a.voiceFailed,paused:a.paused,voiceReadyState:a.audio?.readyState??0,score:score.debug}:null;}};
 }
