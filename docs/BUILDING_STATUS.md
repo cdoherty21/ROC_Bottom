@@ -4,7 +4,7 @@ Made by `python3 tools/photoreal/status.py`; do not edit by hand. The same mark 
 
 | Mark | Meaning | Count |
 |---|---|---|
-| Built from real pictures | At least the main front follows photographs or video of that building | 137 buildings, 0 homes |
+| Built from real pictures | At least the main front follows photographs or video of that building | 142 buildings, 0 homes |
 | Estimate | Real outline, style, year and size from public records; no picture was used for its looks | 9541 homes |
 | Invented | Made for the story | 1 |
 | Plain map shape | Not built yet | everything else |
@@ -974,6 +974,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Granite Building (`granite`) | nothing noted |
 | Hall of Justice (`hoj`) | The other sides repeat it. The low wings, gallery and roof are estimates from laser heights and glimpses in other photos. |
 | Hallman's Chevrolet building (`chevrolet`) | The east end follows one older photograph along the sidewalk, and the back is an estimate. |
+| Hampton Inn & Suites Rochester Downtown (`hampton`) | West and south sides and the height (five storeys) are estimates. |
 | Harper's Corner (`clinton`) | Mizaj Cafe's lettering is a plain stand-in: its real sign was not found. |
 | High Falls: the brick mill and the stone ruin (`highfalls`) | West sides, depths and the power-station pier are estimates; |
 | Hiram Sibley Building (`hiramsibley`) | Carving is simplified. the other shops have no signs because their present lettering was not seen. South and west walls are estimates. |
@@ -1039,6 +1040,10 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Union Square, 275 East Avenue (`unionsquare`) | South and west walls are estimates. |
 | Union Trust Building (`uniontrust`) | Window spacing on Irving Place was read at a steep angle and is approximate. The back and roof are estimates. |
 | University Place (`unplace`) | The rest of the front repeats the same bays. The east end, the rear and the shop fronts are estimates, and no shop names could be confirmed. |
+| VIDA, 30 to 50 Adventure Place (`vidaloop`) | Which bays Nerdvana uses, the height (four storeys) and the sides toward the car park are estimates. |
+| VIDA, Adventure Place west (`vidawest`) | Height (four storeys), west, north and east sides are estimates. |
+| VIDA, South Union Street (`vidaunion`) | the back and the height (four storeys) are estimates. |
+| VIDA, South Union Street north (`vidaeast`) | Rhythm of the north part, the back and the height (three storeys) are estimates. |
 | Valley Building (`valley`) | South and east walls and the rear of the Anson Place side are estimates. |
 | WHEC-TV (`whec`) | Other walls and the exact places of the two satellite dishes are estimates. |
 | Welcome to Rochester arch (`welcome`) | Sizes are scaled estimates. |

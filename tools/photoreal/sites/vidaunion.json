@@ -1,0 +1,88 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2027-01-01",
+  "use": "Apartments",
+  "address": "61 to 91 South Union Street",
+  "built": "2020",
+  "about": "Part of VIDA, apartments on land that was the sunken Inner Loop, in the Neighborhood of Play.",
+  "tenants": [
+   {
+    "name": "VIDA Apartments",
+    "kind": "Apartments",
+    "where": "whole building",
+    "status": "open"
+   }
+  ],
+  "evidence": "North half of the street side and the Savannah Street side follow two photographs. The south half is looser; the back and the height (four storeys) are estimates. The corner shop has no name because it was not checked.",
+  "sources": [
+   "https://www.catenaryconstruction.com/projects/vida-apartments-and-townhomes",
+   "https://rochesterdowntown.com/investment-projects/vida-apartments-4-buildings/"
+  ],
+  "signs": {}
+ },
+ "photos": [
+  {
+   "url": "https://www.catenaryconstruction.com/projects/vida-apartments-and-townhomes",
+   "credit": "Catenary Construction (looked at only)",
+   "shows": "Union Street side and Savannah Street corner"
+  }
+ ],
+ "evidence": "Two photographs, OSM outline, aerial photograph for the roof.",
+ "views": {
+  "vidaunion-corner": {
+   "note": "Across Savannah Street",
+   "x": -160,
+   "y": 58,
+   "h": 1.7,
+   "yaw": 130,
+   "pitch": 12,
+   "fov": 80,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "vidaunion-row": {
+   "note": "The row of houses",
+   "x": -178,
+   "y": 10,
+   "h": 1.7,
+   "yaw": 75,
+   "pitch": 16,
+   "fov": 95,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "vidaunion-south": {
+   "note": "From Adventure Place",
+   "x": -195,
+   "y": -62,
+   "h": 1.7,
+   "yaw": 55,
+   "pitch": 14,
+   "fov": 85,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

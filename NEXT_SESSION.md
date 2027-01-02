@@ -1,5 +1,7 @@
 # Next session: start here
 
+Neighborhood of Play, January 1, 2027: the filled-in Inner Loop beside the museum has its real buildings: `vidawest`, `vidaloop`, `vidacube` (mostly an estimate), `vidaunion`, `vidaeast`, `hampton`. Shared parts in `tools/photoreal/loopblock.py` (also good for the Charlotte Street rows). Next: Charlotte Square, 454 East Broad Street, then Fairport again.
+
 Movement, January 1, 2027: natural jog, legs placed when getting in and out of cars, pedestrians with their own manner (top of [docs/ANIMATION.md](docs/ANIMATION.md)). Expressway walls are upright now (`tools/wall_fit.mjs`, docs/HIGHWAYS.md). Next: more buildings.
 
 Expressways, January 1, 2027: read [docs/HIGHWAYS.md](docs/HIGHWAYS.md). Real lane signs, 3.7 m lanes, shoulders, barriers, girders, retaining walls; 24 underpasses opened (`underpassCuts`). Highway traffic, real street speeds and banked decks are in. Next there: the last overlaps at merges. Then: getting in and out of cars, pedestrians.

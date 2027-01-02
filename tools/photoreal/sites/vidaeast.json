@@ -1,0 +1,70 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2027-01-01",
+  "use": "Apartments",
+  "address": "South Union Street, north of Savannah Street",
+  "built": "2020",
+  "about": "Part of VIDA, apartments on land that was the sunken Inner Loop, in the Neighborhood of Play.",
+  "tenants": [
+   {
+    "name": "VIDA Apartments",
+    "kind": "Apartments",
+    "where": "whole building",
+    "status": "open"
+   }
+  ],
+  "evidence": "South end of the street side follows one photograph. Rhythm of the north part, the back and the height (three storeys) are estimates.",
+  "sources": [
+   "https://pikecs.com/portfolio/neighborhood-of-play-building-e-vida-complex/",
+   "https://rochesterdowntown.com/investment-projects/vida-apartments-4-buildings/"
+  ],
+  "signs": {}
+ },
+ "photos": [
+  {
+   "url": "https://pikecs.com/portfolio/neighborhood-of-play-building-e-vida-complex/",
+   "credit": "Pike (looked at only)",
+   "shows": "Union Street side from the south corner"
+  }
+ ],
+ "evidence": "One photograph, OSM outline.",
+ "views": {
+  "vidaeast-corner": {
+   "note": "From the corner of Savannah Street",
+   "x": -158,
+   "y": 40,
+   "h": 1.7,
+   "yaw": 15,
+   "pitch": 12,
+   "fov": 85,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "vidaeast-front": {
+   "note": "Across Union Street",
+   "x": -136,
+   "y": 92,
+   "h": 1.7,
+   "yaw": 60,
+   "pitch": 10,
+   "fov": 90,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

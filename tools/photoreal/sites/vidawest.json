@@ -1,0 +1,108 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2027-01-01",
+  "use": "Apartments",
+  "address": "Adventure Place, west end",
+  "built": "about 2021",
+  "about": "Part of VIDA, apartments on land that was the sunken Inner Loop, in the Neighborhood of Play.",
+  "tenants": [
+   {
+    "name": "VIDA Apartments",
+    "kind": "Apartments",
+    "where": "whole building",
+    "status": "open"
+   }
+  ],
+  "evidence": "South side and wooden corner follow two photographs. Height (four storeys), west, north and east sides are estimates.",
+  "sources": [
+   "https://cjsarchitects.com/work/project:vida/",
+   "https://vidarochester.com/"
+  ],
+  "signs": {
+   "vidaV": {
+    "text": "V",
+    "style": "letters",
+    "fg": "#e0b52c",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "vidaI": {
+    "text": "I",
+    "style": "letters",
+    "fg": "#3f9bd0",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "vidaD": {
+    "text": "D",
+    "style": "letters",
+    "fg": "#8fbf3a",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "vidaA": {
+    "text": "A",
+    "style": "letters",
+    "fg": "#3f9bd0",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   }
+  }
+ },
+ "photos": [
+  {
+   "url": "https://cjsarchitects.com/work/project:vida/",
+   "credit": "CJS Architects (looked at only)",
+   "shows": "Curve from the west"
+  },
+  {
+   "url": "https://vidarochester.com/",
+   "credit": "VIDA (looked at only)",
+   "shows": "Wooden corner and south side from the west"
+  }
+ ],
+ "evidence": "Two photographs, OSM outline, aerial photograph for the roof.",
+ "views": {
+  "vidawest-corner": {
+   "note": "From the west end",
+   "x": -432,
+   "y": 55,
+   "h": 1.7,
+   "yaw": 290,
+   "pitch": 14,
+   "fov": 80,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "vidawest-front": {
+   "note": "South side",
+   "x": -383,
+   "y": 48,
+   "h": 1.7,
+   "yaw": 0,
+   "pitch": 16,
+   "fov": 90,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

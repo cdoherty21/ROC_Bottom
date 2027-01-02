@@ -360,4 +360,12 @@ Links to the reference photos, so any building can be checked again. **No photo 
 | `mcc` | [Roof from the air](https://ericwhitlock.com/properties/343-state-street-rochester-ny-14650-us) | Eric Whitlock listing (looked at only) |
 | `highfalls` | [Falls with both rims; brick mill and pavilion](https://nyfalls.com/waterfalls/high-falls-rochester/) | Matt Conheady, NYFalls.com (looked at only) |
 | `highfalls` | [The whole gorge in winter](https://www.alamy.com/stock-photo/rochester-new-york-high-falls.html) | Alamy (looked at only) |
+| `vidawest` | [Curve from the west](https://cjsarchitects.com/work/project:vida/) | CJS Architects (looked at only) |
+| `vidawest` | [Wooden corner and south side from the west](https://vidarochester.com/) | VIDA (looked at only) |
+| `vidaloop` | [Curve, corner and garage side](https://www.catenaryconstruction.com/projects/vida-apartments-and-townhomes) | Catenary Construction (looked at only) |
+| `vidaloop` | [Curve from the west](https://cjsarchitects.com/work/project:vida/) | CJS Architects (looked at only) |
+| `vidacube` | [West corner](https://www.catenaryconstruction.com/projects/vida-apartments-and-townhomes) | Catenary Construction (looked at only) |
+| `vidaunion` | [Union Street side and Savannah Street corner](https://www.catenaryconstruction.com/projects/vida-apartments-and-townhomes) | Catenary Construction (looked at only) |
+| `vidaeast` | [Union Street side from the south corner](https://pikecs.com/portfolio/neighborhood-of-play-building-e-vida-complex/) | Pike (looked at only) |
+| `hampton` | [Union Street side from the corner](https://rbj.net/2023/07/05/rochesters-newest-hampton-inn-suites-is-perfect-complement-to-neighborhood-of-play/) | Rochester Business Journal (looked at only) |
 | night lights (`CROWNS` in photoreal3d.js) | four dusk photographs sent by the owner, December 31, 2026 | looked at only, not stored |

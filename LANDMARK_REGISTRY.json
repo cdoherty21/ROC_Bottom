@@ -2806,6 +2806,115 @@
    ],
    "next_step": "Owner review.",
    "owner_reviewed": false
+  },
+  {
+   "id": "vidawest",
+   "name": "VIDA, Adventure Place west",
+   "district": "downtown-core",
+   "osm_id": "osm-way-1095518457",
+   "map_names": [
+    "VIDA, Adventure Place west"
+   ],
+   "model": "photographic model (photoreal/vidawest)",
+   "published_height_m": null,
+   "current_status": "VIDA Apartments: open",
+   "sources": [
+    "https://cjsarchitects.com/work/project:vida/",
+    "https://vidarochester.com/"
+   ],
+   "next_step": "Owner review.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "vidaloop",
+   "name": "VIDA, 30 to 50 Adventure Place",
+   "district": "downtown-core",
+   "osm_id": "osm-way-1095518455",
+   "map_names": [
+    "VIDA, 30 to 50 Adventure Place"
+   ],
+   "model": "photographic model (photoreal/vidaloop)",
+   "published_height_m": null,
+   "current_status": "Nerdvana: open",
+   "sources": [
+    "https://www.catenaryconstruction.com/projects/vida-apartments-and-townhomes",
+    "https://cjsarchitects.com/work/project:vida/",
+    "https://rocwiki.org/Nerdvana"
+   ],
+   "next_step": "Owner review.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "vidacube",
+   "name": "VIDA, Savannah Street corner",
+   "district": "downtown-core",
+   "osm_id": "osm-way-1076159019",
+   "map_names": [
+    "VIDA, Savannah Street corner"
+   ],
+   "model": "photographic model (photoreal/vidacube)",
+   "published_height_m": null,
+   "current_status": "VIDA Apartments: open; shop name not checked",
+   "sources": [
+    "https://www.catenaryconstruction.com/projects/vida-apartments-and-townhomes"
+   ],
+   "next_step": "Owner review.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "vidaunion",
+   "name": "VIDA, South Union Street",
+   "district": "downtown-core",
+   "osm_id": "osm-way-1032484984",
+   "map_names": [
+    "VIDA, South Union Street"
+   ],
+   "model": "photographic model (photoreal/vidaunion)",
+   "published_height_m": null,
+   "current_status": "VIDA Apartments: open",
+   "sources": [
+    "https://www.catenaryconstruction.com/projects/vida-apartments-and-townhomes",
+    "https://rochesterdowntown.com/investment-projects/vida-apartments-4-buildings/"
+   ],
+   "next_step": "Owner review.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "vidaeast",
+   "name": "VIDA, South Union Street north",
+   "district": "downtown-core",
+   "osm_id": "osm-way-1032484985",
+   "map_names": [
+    "VIDA, South Union Street north"
+   ],
+   "model": "photographic model (photoreal/vidaeast)",
+   "published_height_m": null,
+   "current_status": "VIDA Apartments: open",
+   "sources": [
+    "https://pikecs.com/portfolio/neighborhood-of-play-building-e-vida-complex/",
+    "https://rochesterdowntown.com/investment-projects/vida-apartments-4-buildings/"
+   ],
+   "next_step": "Owner review.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "hampton",
+   "name": "Hampton Inn & Suites Rochester Downtown",
+   "district": "downtown-core",
+   "osm_id": "osm-way-1095518452",
+   "map_names": [
+    "Hampton Inn & Suites Rochester Downtown"
+   ],
+   "model": "photographic model (photoreal/hampton)",
+   "published_height_m": null,
+   "current_status": "Hampton Inn & Suites Rochester Downtown: open",
+   "sources": [
+    "https://rbj.net/2023/07/05/rochesters-newest-hampton-inn-suites-is-perfect-complement-to-neighborhood-of-play/",
+    "https://cjsarchitects.com/work/project:neighborhood-of-play-hampton-inn-and-suites-by-hilton/",
+    "https://www.pressreader.com/usa/democrat-chronicle/20231210/281535115769913"
+   ],
+   "next_step": "Owner review.",
+   "owner_reviewed": false
   }
  ]
 }

@@ -1,0 +1,109 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2027-01-01",
+  "use": "Apartments over shops and restaurants",
+  "address": "30 to 50 Adventure Place",
+  "built": "2020",
+  "about": "Part of VIDA, four storeys of apartments on land that was the sunken Inner Loop, in the Neighborhood of Play.",
+  "tenants": [
+   {
+    "name": "Nerdvana",
+    "kind": "Gaming restaurant and bar",
+    "where": "50 Adventure Place",
+    "status": "open"
+   },
+   {
+    "name": "VIDA Apartments",
+    "kind": "Apartments",
+    "where": "upper floors",
+    "status": "open"
+   }
+  ],
+  "evidence": "Street sides and corner follow three photographs. Which bays Nerdvana uses, the height (four storeys) and the sides toward the car park are estimates. Its sign is plain lettering, not its real design.",
+  "sources": [
+   "https://www.catenaryconstruction.com/projects/vida-apartments-and-townhomes",
+   "https://cjsarchitects.com/work/project:vida/",
+   "https://rocwiki.org/Nerdvana"
+  ],
+  "signs": {
+   "nerdvana": {
+    "text": "NERDVANA",
+    "style": "letters",
+    "fg": "#e8e6df",
+    "bg": "",
+    "font": "sans",
+    "lit": 1
+   }
+  }
+ },
+ "photos": [
+  {
+   "url": "https://www.catenaryconstruction.com/projects/vida-apartments-and-townhomes",
+   "credit": "Catenary Construction (looked at only)",
+   "shows": "Curve, corner and garage side"
+  },
+  {
+   "url": "https://cjsarchitects.com/work/project:vida/",
+   "credit": "CJS Architects (looked at only)",
+   "shows": "Curve from the west"
+  }
+ ],
+ "evidence": "Three photographs, OSM outlines, aerial photograph for the roof.",
+ "views": {
+  "vidaloop-corner": {
+   "note": "From the museum plaza",
+   "x": -287,
+   "y": -6,
+   "h": 1.7,
+   "yaw": 32,
+   "pitch": 14,
+   "fov": 88,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "vidaloop-curve": {
+   "note": "Along the curve",
+   "x": -345,
+   "y": 45,
+   "h": 1.7,
+   "yaw": 285,
+   "pitch": 12,
+   "fov": 80,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "vidaloop-air": {
+   "note": "From the air",
+   "x": -345,
+   "y": -15,
+   "h": 42,
+   "yaw": 330,
+   "pitch": -22,
+   "fov": 65,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

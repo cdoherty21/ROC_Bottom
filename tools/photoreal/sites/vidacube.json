@@ -1,0 +1,69 @@
+{
+ "place": {
+  "basis": "records",
+  "checked": "2027-01-01",
+  "use": "Shop with apartments above",
+  "address": "Savannah Street at Adventure Place",
+  "built": "about 2021",
+  "about": "Small building of VIDA opposite the museum of play.",
+  "tenants": [
+   {
+    "name": "VIDA Apartments",
+    "kind": "Apartments",
+    "where": "upper floors, as far as known",
+    "status": "open; shop name not checked"
+   }
+  ],
+  "evidence": "One photograph shows only the west corner (glass, canopy, printed screen). Everything else is an estimate. The artwork on the real screen is left out, and the shop has no name because it was not checked.",
+  "sources": [
+   "https://www.catenaryconstruction.com/projects/vida-apartments-and-townhomes"
+  ],
+  "signs": {}
+ },
+ "photos": [
+  {
+   "url": "https://www.catenaryconstruction.com/projects/vida-apartments-and-townhomes",
+   "credit": "Catenary Construction (looked at only)",
+   "shows": "West corner"
+  }
+ ],
+ "evidence": "One partial photograph, OSM outline, aerial photograph.",
+ "views": {
+  "vidacube-corner": {
+   "note": "From Adventure Place",
+   "x": -306,
+   "y": 14,
+   "h": 1.7,
+   "yaw": 258,
+   "pitch": 14,
+   "fov": 80,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "vidacube-east": {
+   "note": "From Union Street",
+   "x": -212,
+   "y": -38,
+   "h": 1.7,
+   "yaw": 40,
+   "pitch": 10,
+   "fov": 80,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

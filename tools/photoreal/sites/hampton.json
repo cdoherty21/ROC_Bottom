@@ -1,0 +1,102 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2027-01-01",
+  "use": "Hotel with a restaurant",
+  "address": "101 South Union Street",
+  "built": "2023",
+  "about": "Hotel of 126 rooms on land that was the sunken Inner Loop, next to the museum of play.",
+  "tenants": [
+   {
+    "name": "Hampton Inn & Suites Rochester Downtown",
+    "kind": "Hotel",
+    "where": "whole building",
+    "status": "open"
+   },
+   {
+    "name": "Lila's",
+    "kind": "Bar and restaurant",
+    "where": "corner of Adventure Place",
+    "status": "open"
+   }
+  ],
+  "evidence": "Union Street side follows one photograph; Adventure Place side follows the architects' drawing. West and south sides and the height (five storeys) are estimates. Names are plain lettering, not the real logos.",
+  "sources": [
+   "https://rbj.net/2023/07/05/rochesters-newest-hampton-inn-suites-is-perfect-complement-to-neighborhood-of-play/",
+   "https://cjsarchitects.com/work/project:neighborhood-of-play-hampton-inn-and-suites-by-hilton/",
+   "https://www.pressreader.com/usa/democrat-chronicle/20231210/281535115769913"
+  ],
+  "signs": {
+   "hampton": {
+    "text": "Hampton",
+    "style": "letters",
+    "fg": "#a8202d",
+    "bg": "",
+    "font": "sans",
+    "lit": 1
+   },
+   "hampton2": {
+    "text": "Inn & Suites",
+    "style": "letters",
+    "fg": "#a8202d",
+    "bg": "",
+    "font": "sans",
+    "lit": 1
+   },
+   "lilas": {
+    "text": "Lila's",
+    "style": "letters",
+    "fg": "#3a3a3c",
+    "bg": "",
+    "font": "sans",
+    "lit": 1
+   }
+  }
+ },
+ "photos": [
+  {
+   "url": "https://rbj.net/2023/07/05/rochesters-newest-hampton-inn-suites-is-perfect-complement-to-neighborhood-of-play/",
+   "credit": "Rochester Business Journal (looked at only)",
+   "shows": "Union Street side from the corner"
+  }
+ ],
+ "evidence": "One photograph, one drawing, OSM outline.",
+ "views": {
+  "hampton-corner": {
+   "note": "From across Union Street",
+   "x": -208,
+   "y": -58,
+   "h": 1.7,
+   "yaw": 125,
+   "pitch": 16,
+   "fov": 85,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "hampton-front": {
+   "note": "Union Street side",
+   "x": -222,
+   "y": -100,
+   "h": 1.7,
+   "yaw": 65,
+   "pitch": 16,
+   "fov": 95,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}
