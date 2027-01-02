@@ -448,7 +448,9 @@ export class RapierDriveAdapter{
  set initialized(on){this._initialized=!!on;if(!on)this.physics.disposeCar();}
  reset(v,z){this.physics.disposeCar();v.z=z;v.chassisZ=z;v.vz=0;this._initialized=true;}
  advance(v,input,dt,solid,dims,ground,loaded){
-   this.prepare(v,true);this.physics.syncCharacter(v,false);
+   this.prepare(v,true);
+   // Keep the on-foot capsule solid during an unoccupied coast.
+   if(input.driverless&&input.character)this.physics.syncCharacter(input.character,true);else this.physics.syncCharacter(v,false);
    return this.physics.advanceCar(v,input,dt,dims,this.wheels,{ground,loaded,blocked:(x,y)=>solid.surface?.(x,y)});
  }
  pose(v){return this.physics.pose(v);}

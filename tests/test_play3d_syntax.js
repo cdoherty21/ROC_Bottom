@@ -115,7 +115,7 @@ try{
      {kind:'road',tags:{highway:'residential'},points:[[-60,20],[60,20]]}
    ]}]])},
    world:{chunks:[{id:'a'}]},regionMap:{contains:(x,y)=>x>=-100&&x<=100&&y>=-100&&y<=100},
-   controlsLocked:()=>false,REVIEW:null,SHELL:null,loaded:()=>true,storyInterior:{active:false},toast:()=>{},FLIGHT:null,subway:{active:false},OW:null,impactBody:null,
+   controlsLocked:()=>false,REVIEW:null,SHELL:{playing:true},loaded:()=>true,storyInterior:{active:false,stats:()=>null},canvas:{dataset:{}},writeSave:()=>true,toast:()=>{},FLIGHT:null,subway:{active:false},OW:null,impactBody:null,
    Water:{waterAt:(x,y)=>y<17},groundSurfaceAt:(x,y)=>y===26?'sidewalk':'other',walkGroundAt:()=>2,
    colliderHit:(x,y,z)=>y===24,respawnAt:(site,lines,done,options)=>options.strict&&site.x===0&&site.y===20
  });
@@ -125,9 +125,10 @@ try{
  context.storyInterior.active=true;assert.equal(vm.runInContext('fastTravelWaypoint([0,20],\"Main\")',context),false);context.storyInterior.active=false;
  assert.equal(vm.runInContext('fastTravelWaypoint([101,20],"Outside")',context),false);
  assert.equal(vm.runInContext('fastTravelWaypoint([NaN,20],"Invalid")',context),false);
- context.OW={story:{enabled:true,story:{state:{active:true}}}};assert.match(vm.runInContext('mapTravelUnavailable()',context),/story mission/);assert.equal(vm.runInContext('fastTravelWaypoint([0,20],"Main",{fromMap:true})',context),false);
- context.OW={sideMissions:{core:{state:{active:'SM01'}}}};assert.match(vm.runInContext('mapTravelUnavailable()',context),/side activity/);
- context.OW={driving:true};assert.match(vm.runInContext('mapTravelUnavailable()',context),/Park and exit/);
+ context.OW={story:{enabled:true,story:{state:{active:true}}}};assert.equal(vm.runInContext('mapTravelUnavailable()',context),'');assert.equal(vm.runInContext('fastTravelWaypoint([0,20],"Main",{fromMap:true})',context),true);
+ context.OW={sideMissions:{core:{state:{active:'SM01'}}}};assert.equal(vm.runInContext('mapTravelUnavailable()',context),'');
+ context.OW={driving:true,canMapVehicleTravel:()=>true};assert.equal(vm.runInContext('mapTravelUnavailable()',context),'');
+ context.OW.canMapVehicleTravel=()=>false;assert.match(vm.runInContext('mapTravelUnavailable()',context),/vehicle to settle/);
  context.OW=null;assert.equal(vm.runInContext('fastTravelWaypoint([0,20],"Main",{fromMap:true})',context),true);
  assert.equal(vm.runInContext('safeWaypointSpawn(0,20).y',context),26);
  vm.runInContext('colliderHit=()=>true',context);assert.equal(vm.runInContext('safeWaypointSpawn(0,20)',context),null);

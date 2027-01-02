@@ -48,3 +48,21 @@ console.log('Reversible boarding timeline, all door profiles and actual high-pol
 // Feet when getting in: the right foot goes first and lands before the left one leaves the ground; getting out mirrors it.
 { const {carFeet}=await import('../action_core.mjs'); let rightIn=null,leftOff=null; for(let i=0;i<=200;i++){const [l,r]=carFeet('enter',i/200);if(rightIn===null&&r.into>=1)rightIn=i;if(leftOff===null&&l.into>0)leftOff=i;for(const f of [l,r]){if(!(f.into>=0&&f.into<=1&&f.arc>=-1e-9&&f.arc<=1&&f.hold>=0&&f.hold<=1))throw Error('feet out of range');}}
   if(!(rightIn<leftOff))throw Error('one foot always stays down'); const a=carFeet('enter',.3),b=carFeet('exit',.7); if(Math.abs(a[1].into-b[1].into)>1e-9)throw Error('exit is not the reverse'); console.log('car entry footwork OK'); }
+
+import {MOVING_EXIT_SECONDS,movingExitPose,movingExitEffect,movingExitClear,movingExitSpeed,unattendedDrive} from '../action_core.mjs';
+const stand={seat:{x:0,y:.36,z:.3,heading:0},p:{x:.2,y:1.52,z:0,heading:-Math.PI/2}};
+assert.equal(movingExitPose(stand,0).pose.seat,1);
+const last=movingExitPose(stand,1);assert.equal(last.pose.seat,0);assert.equal(last.pose.door,1);
+assert.ok(Math.abs(last.x-stand.p.x)<1e-9&&Math.abs(last.y-stand.p.y)<1e-9&&Math.abs(last.z-stand.p.z)<1e-9);
+assert.ok(MOVING_EXIT_SECONDS>.2&&MOVING_EXIT_SECONDS<.7);
+assert.ok(movingExitClear(stand,()=>true));
+assert.ok(!movingExitClear(stand,q=>q.y<.75||q.y>1.05),'blocked middle cannot be bypassed by endpoint');
+assert.ok(!movingExitClear(stand,q=>q.y<1.45),'blocked landing cancels');
+const e=[3,7,17,45].map(vx=>movingExitEffect({vx,vy:0,heading:0},1));
+assert.ok(e.every((v,i)=>v.damage>=3&&v.damage<=18&&v.strength<=8&&(!i||v.damage>=e[i-1].damage)));
+assert.ok(e[1].impulse.x>0&&e[1].impulse.z<0&&e[1].impulse.y>0);
+assert.ok(movingExitEffect({vx:-8,vy:0,heading:Math.PI/2},1).impulse.z>0,'reverse preserves direction');
+assert.equal(movingExitSpeed({vx:3,vy:4}),5);
+assert.equal(unattendedDrive(0).brake,0);assert.equal(unattendedDrive(.5).brake,0);
+assert.ok(unattendedDrive(1).brake>0&&unattendedDrive(10).brake<=.75&&unattendedDrive(10).throttle===0);
+console.log('Moving exit path, direction, bounded damage and unattended coasting control tests passed.');
