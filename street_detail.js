@@ -485,14 +485,14 @@ function tickLotBatches(eye,camera){
   const visible=new Map(),live=new Set();
   for(const it of active){
     live.add(it.id);
-    const d2=it.pos.distanceToSquared(eye),near=d2<(lotNear.has(it.id)?PARK_EXIT**2:PARK_NEAR**2);
+    const d2=it.pos.distanceToSquared(eye),nearLimit=low?(lotNear.has(it.id)?26:22):(lotNear.has(it.id)?PARK_EXIT:PARK_NEAR),near=d2<nearLimit**2;
     if(near)lotNear.add(it.id);else lotNear.delete(it.id);
     // Existing road-traffic shell only beyond normal traffic detail distance.
-    const midLimit=(low?48:68)+(lotMid.has(it.id)?6:0),mid=!near&&d2<midLimit*midLimit;
+    const midLimit=(low?36:68)+(lotMid.has(it.id)?(low?5:6):0),mid=!near&&d2<midLimit*midLimit;
     if(mid)lotMid.add(it.id);else lotMid.delete(it.id);
     // Keep near instances and a conservative shadow halo even outside the
     // image. Frustum rejection is only beyond the detailed-model range.
-    if(camera&&d2>48**2){lotSphere.center.copy(it.pos);lotSphere.radius=12;
+    if(camera&&d2>(low?40:48)**2){lotSphere.center.copy(it.pos);lotSphere.radius=12;
       if(!lotFrustum.intersectsSphere(lotSphere))continue;}
     const key=bodyFor(it.kind,it.variant)+':'+(near?'near':mid?'mid':'ultra');
     (visible.get(key)||visible.set(key,[]).get(key)).push(it);
