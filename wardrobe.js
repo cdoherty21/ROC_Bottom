@@ -504,7 +504,7 @@ function hoodMeshes(A, color, m) {
   out.push(['spine_03', hood, new THREE.Matrix4().makeTranslation(neck.x, neck.y - .015 * m, Math.min(neck.z, sp.z) - .05 * m)]);
   const cord = new THREE.MeshStandardMaterial({color: 0xe9e4d8, roughness: .8}), aglet = new THREE.MeshStandardMaterial({color: 0xbfc3c7, metalness: .8, roughness: .3});
   for (const sx of [-1, 1]) {
-    const g = new THREE.Group(), c = new THREE.Mesh(new THREE.CylinderGeometry(.0035 * m, .0035 * m, .17 * m, 6), cord); c.position.y = -.085 * m; g.add(c);
+    const g = new THREE.Group(), c = new THREE.Mesh(new THREE.CylinderGeometry(.0035 * m, .0035 * m, .17 * m, 6), cord); g.userData.rocLooseCord=sx; c.position.y = -.085 * m; g.add(c);
     const tip = new THREE.Mesh(new THREE.CylinderGeometry(.0045 * m, .0045 * m, .02 * m, 6), aglet); tip.position.y = -.17 * m; g.add(tip);
     out.push(['spine_03', g, new THREE.Matrix4().makeTranslation(neck.x + sx * .035 * m, neck.y - .03 * m, neck.z + .07 * m)]);
   }

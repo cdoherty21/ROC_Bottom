@@ -113,6 +113,11 @@ export function build(out = path.join(WORK, 'site'), map = mapDir()) {
     if (/\.(js|mjs|css|json)$/.test(f)) { let s = read(f); if (!/three\.module|vendor\/rapier\.mjs/.test(f)) s = fix(s, u.startsWith('/vendor/')); if (f === 'game_shell.js') s = s.replace(' <b>Aerial reference</b> NYS ITS Geospatial Services (local copy).', ''); s = s.replace(/href="\/studio[^"]*"/g, 'href="./"'); if (f === 'play3d.js') s = s.replace(' · Aerial photos: ${detail.ortho.credit} (local reference copy) ', ''); fs.writeFileSync(to, s); }
     else fs.copyFileSync(path.join(ROOT, f), to);
   }
+  // Pack only the staged licensed generic heads and bodies; sources and their
+  // approved face morphs, UVs, weights and triangle order remain untouched.
+  execFileSync(process.platform==='win32'?'python':'python3',[
+    path.join(ROOT,'tools/characters/asset_budget.py'),path.join(ROOT,'models/cast'),
+    '--pack-cast',path.join(out,'models/cast')],{stdio:'inherit'});
   // Export only the latest authoritative headings, never narrative prose or personal data.
   const storyFile=path.join(out,'story_menu.js');
   const storyCatalog=parseStoryBible(read('docs/STORY_BIBLE.md'));

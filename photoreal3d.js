@@ -118,18 +118,42 @@ const CROWNS = {
 };
 const SHADE = `
 { float open = texture2D(aoMap, vAoMapUv).r; reflectedLight.directDiffuse *= smoothstep(.12, .50, open); reflectedLight.directSpecular *= smoothstep(.12, .50, open); }`; // Low has no sun shadows: deep corners still go dark
+// The authored American flag meshes use u=0 at the hoist and v=1
+// at the top (see tests/test_flag_orientation.py). The pole is a separate
+// steel material; flags with no unambiguous cloth material are not animated.
+// One shared clock, no CPU vertex rebuild. Both faces receive exactly the
+// same displacement (no normal-direction sign flip on the reverse face).
+const FLAG_WIND_GLSL = `
+  float fly = clamp(uv.x, 0., 1.);
+  float wave = (sin(prFlagTime*2.15-fly*9.3+uv.y*2.9) + .38*sin(prFlagTime*3.67-fly*17.1+uv.y*5.1));
+  float weight = fly*fly;
+  transformed += vec3(.065,.021,-.045)*wave*weight;
+`;
+function applyFlagWind(p) {
+  p.uniforms.prFlagTime=clock;
+  p.vertexShader='uniform float prFlagTime;\n'+p.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+FLAG_WIND_GLSL);
+}
+let flagDepth;
+function flagShadowMaterial(){
+  if(!flagDepth){
+    flagDepth=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,side:THREE.DoubleSide});
+    flagDepth.defines={USE_UV:''};
+    flagDepth.onBeforeCompile=applyFlagWind;flagDepth.customProgramCacheKey=()=> 'roc-flag-wind-depth-v1';
+  }
+  return flagDepth;
+}
 function wallMaterial(name, ao, metropolitan = false, crown = '') {
-  const [c, n] = filesOf(name).map(([f]) => pictures.get(f).tex), flaked = name === 'flaked';
+  const [c, n] = filesOf(name).map(([f]) => pictures.get(f).tex), flaked = name === 'flaked', flag = name === 'flag';
   const m = new THREE.MeshStandardMaterial({map: c, normalMap: n || null, aoMap: ao, roughness: 1, metalness: 1, side: name === 'flag' ? THREE.DoubleSide : THREE.FrontSide}); m.userData.clean = true; m.normalScale.setScalar(name === 'plain' ? .5 : 1);
   if (name === 'plain') m.defines.PR_PLAIN = 1;
   if (metropolitan) m.defines.PR_METROPOLITAN = 1; if (crown) m.defines.PR_CROWN = 1;
   m.onBeforeCompile = p => {
     p.uniforms.prMacro = {value: shared.macro}; p.uniforms.prDetail = {value: shared.detail}; p.uniforms.prTile = {value: new THREE.Vector2(...TILE[name])}; p.uniforms.prBounce = {value: 2.3}; p.uniforms.prNight = night; p.uniforms.prBias = {value: low ? -.5 : -.75};
     if (crown) { p.vertexShader = 'varying vec3 prAt; varying float prUp;\n'+p.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nprAt = position; prUp = normal.y;'); p.fragmentShader = 'varying vec3 prAt; varying float prUp;\n'+p.fragmentShader; }
-    p.vertexShader = WALL_V+p.vertexShader.replace('#include <begin_vertex>', WALL_V2+(flaked ? '\nvNormalMapUv *= 2.;' : ''));
+    p.vertexShader = WALL_V+p.vertexShader.replace('#include <begin_vertex>', WALL_V2+(flaked ? '\nvNormalMapUv *= 2.;' : '')); if(flag)applyFlagWind(p);
     p.fragmentShader = WALL_PARS+p.fragmentShader.replace('#include <map_fragment>', WALL).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp((prKind.x < .01 ? .5 : prKind.x) - prGrain.r * .3 * prClose, .05, 1.);').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = prKind.z;')
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n#ifdef USE_NORMALMAP_TANGENTSPACE\nnormal = normalize(normal + tbn * vec3(prGrain.gb * .95 * prClose, 0.));\n#endif').replace('#include <aomap_fragment>', BOUNCE.replace('PR_CROWN_LIGHT', crown ? CROWNS[crown] : '')+(low ? SHADE : '')); };
-  m.customProgramCacheKey = () => 'roc-photoreal-11'+low+flaked+metropolitan+crown; return m;
+  m.customProgramCacheKey = () => 'roc-photoreal-12'+low+flaked+metropolitan+crown+flag; return m;
 }
 const GLASS = `
 #include <emissivemap_fragment>
@@ -226,7 +250,7 @@ function meshes(e, part, d) {
     geo.setAttribute('position', new THREE.BufferAttribute(cut(d.position, 3), 3)); geo.setAttribute('normal', new THREE.BufferAttribute(cut(d.normal, 4), 4, true)); geo.setAttribute('uv', new THREE.BufferAttribute(cut(d.uv, 2), 2)); geo.setAttribute('uv1', new THREE.BufferAttribute(cut(d.uv1, 2), 2, true));
     geo.setAttribute(name === 'glass' ? 'extra' : 'paint', new THREE.BufferAttribute(cut(d.extra, 4), 4, name !== 'glass')); geo.setIndex(indexFor(n)); geo.setDrawRange(0, n*6); geo.computeBoundingSphere();
     for (const at of Object.values(geo.attributes)) at.onUpload(function () { if (this !== geo.attributes.position) this.array = null; }); // the graphics card has it now
-    const o = new THREE.Mesh(geo, e.materials[name] ||= name === 'glass' ? glassMaterial(e.ao, e.meta.dark) : wallMaterial(name, e.ao, e.key === 'metropolitan', e.key in CROWNS ? e.key : '')); o.name = name; o.castShadow = !low && name !== 'glass' && part === 'far'; o.receiveShadow = true; o.matrixAutoUpdate = false; g.add(o);
+    const o = new THREE.Mesh(geo, e.materials[name] ||= name === 'glass' ? glassMaterial(e.ao, e.meta.dark) : wallMaterial(name, e.ao, e.key === 'metropolitan', e.key in CROWNS ? e.key : '')); o.name = name; if(name==='flag'){geo.boundingSphere.radius+=.13;o.customDepthMaterial=flagShadowMaterial();} o.castShadow = !low && name !== 'glass' && part === 'far'; o.receiveShadow = true; o.matrixAutoUpdate = false; g.add(o);
   }
   return g;
 }

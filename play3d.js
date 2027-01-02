@@ -2,10 +2,11 @@ import {assessedHouseFamily, assessedCommercialTheme} from '/architecture_core.m
 import {FailureStateManager,failureOverlay} from '/failure_state.mjs';
 import {createFailureBody} from '/failure_body.mjs';
 import {createRailway,buildRailTile,onRailBed,drawRailMap} from '/rail3d.js';
-import {verticalFov} from '/optics.mjs';
+import {verticalFov,visualGrade} from '/optics.mjs';
 import {lens,grain} from '/lens.js';
 import {coat,air,coatScene,wear,setSunlight} from '/surface.js';
 import {ShaftPass} from '/shafts.js';
+import {SnowVolumePass} from '/weather_volume.js';
 import {mountSibley,mercantileDoor} from './sibley.js';
 import {interiors} from '/interiors.js';
 import {GREG_DEPOT,depotCleared,gregDoorNear,buildGregDepot} from '/greg_depot.mjs';
@@ -256,14 +257,19 @@ const HAZE = new THREE.Color(0xd3dde6);
 scene.fog = new THREE.Fog(HAZE, viewDistance * 0.45, viewDistance);
 const camera = new THREE.PerspectiveCamera(60, 1, 0.1, streetViewDistance + 400);
 
+// Original precomputed periodic six-octave noise. It encodes density plus
+// two slope channels so billowy cloud lighting needs only one sample per
+// field; asynchronous load with the existing procedural sky as fallback.
+const cloudFieldFallback = new THREE.DataTexture(new Uint8Array([128,128,128,255]),1,1);
+cloudFieldFallback.needsUpdate=true;
 // Sky dome: vertical gradient (horizon haze to deep blue), a sun disc with a soft glow, drifting clouds whose
 // cover and darkness follow the weather (weather.js sets cover/cloudDark), and stars at night. All procedural.
 const sky = new THREE.Mesh(new THREE.SphereGeometry(streetViewDistance + 200, 48, 24), new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false, fog: false,
   uniforms: {top: {value: new THREE.Color(0x8db2da)}, bottom: {value: HAZE}, sunDir: {value: new THREE.Vector3(-.45, .8, .4).normalize()},
-    sunCol: {value: new THREE.Color(0xfff5e6)}, cover: {value: .35}, cloudDark: {value: 0}, night: {value: 0}, time: {value: 0}, detail: {value: LOW ? 0 : 1}},
+    sunCol: {value: new THREE.Color(0xfff5e6)}, cover: {value: .35}, cloudDark: {value: 0}, night: {value: 0}, time: {value: 0}, detail: {value: LOW ? 0 : 1}, cloudField:{value:cloudFieldFallback}, cloudReady:{value:0}},
   vertexShader: 'varying vec3 p; void main(){ p = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-  fragmentShader: `uniform vec3 top, bottom, sunDir, sunCol; uniform float cover, cloudDark, night, time, detail; varying vec3 p;
+  fragmentShader: `uniform vec3 top, bottom, sunDir, sunCol; uniform float cover, cloudDark, night, time, detail, cloudReady; uniform sampler2D cloudField; varying vec3 p;
     // Cheap non-periodic hash (no trigonometric noise in the cloud field).
     float h(vec2 q){
       vec3 a=fract(vec3(q.xyx)*.1031); a+=dot(a,a.yzx+33.33);
@@ -281,37 +287,62 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(streetViewDistance + 200, 48
       return vec3(mix(mix(a,b,u.x),mix(c,e,u.x),u.y),
         mix(b-a,e-c,u.y)*du.x,mix(c-a,e-b,u.x)*du.y);
     }
+    vec3 atlasCloud(vec2 q){
+      vec3 f=texture2D(cloudField,q/16.).rgb;
+      // Image rows are flipped on WebGL upload, so the v derivative reverses.
+      return vec3(f.r,(f.g-.5)*4.,-(f.b-.5)*4.);
+    }
     const mat2 turn=mat2(.8,.6,-.6,.8);
     void main(){
-      vec3 d=normalize(p);float t=clamp(d.y*1.6+.05,0.,1.);
-      vec3 col=mix(bottom,top,pow(t,.7));
+      vec3 d=normalize(p);float e=max(0.,d.y);
+      // Match the distance fog exactly at the horizon; the first 30 degrees
+      // retain a pale atmospheric bank instead of an abruptly saturated dome.
+      float t=pow(clamp(e*1.38,0.,1.),.78);
+      vec3 col=mix(bottom,top,t);
       vec3 s=normalize(sunDir);float mu=max(dot(d,s),0.),up=smoothstep(-.05,.1,s.y);
       // Preserve the clock/weather's sun colour, bright disc and broad haze.
-      col+=sunCol*(pow(mu,8.)*.18+pow(mu,64.)*.35)*up*(1.-night*.8)*(1.-cover*.6);
-      float disc=smoothstep(.999980,.999995,mu)*up*(1.-night)*(1.-smoothstep(.55,.9,cover));
+      float daylight=1.-smoothstep(.40,.98,night);
+      col+=sunCol*(pow(mu,8.)*.13+pow(mu,64.)*.30)*up*daylight*(1.-cover*.65);
+      float disc=smoothstep(.999980,.999995,mu)*up*daylight*(1.-smoothstep(.55,.9,cover));
       col=mix(col,sunCol*8.,disc);
       if(night>.01&&d.y>0.){
-        vec2 g=d.xz/(d.y+.35)*180.;float st=step(.9965,h(floor(g)))*(.6+.4*sin(time*3.+h(floor(g)+7.)*40.));
-        col+=vec3(st)*night*smoothstep(0.,.25,d.y)*(1.-cover);
+        // Tiny, irregular point stars rather than bright grid-cell squares.
+        // Moon is an artistic sky-clock cue, not a simulated lunar ephemeris.
+        vec2 g=d.xz/(d.y+.42)*210., cell=floor(g);
+        float star=h(cell), seed=h(cell+7.);
+        vec2 center=vec2(.23+.54*seed,.23+.54*fract(seed*17.13));
+        float r=length(fract(g)-center);
+        float st=step(.9945,star)*(1.-smoothstep(.055,.25,r))*(.62+.38*seed);
+        float visibleNight=smoothstep(.70,1.,night)*(1.-smoothstep(.55,.97,cover));
+        col+=vec3(.66,.79,1.)*st*visibleNight*smoothstep(.05,.32,e);
+        float moon=smoothstep(.999973,.999993,mu)*up*visibleNight;
+        col+=vec3(.38,.47,.64)*pow(mu,180.)*.04*visibleNight;
+        col=mix(col,vec3(.78,.84,.94)*2.4,moon);
       }
-      // Both quality modes render clouds. The Low path uses only five 2D
-      // noise samples, two projected layers, no texture fetch or ray marches.
-      // Extra fine edge shape is restricted to Auto. Layer offsets/rotation
-      // and non-integer scale avoid mirrored or visibly tiled formations.
+      // Both quality modes use prefiltered fractal clouds: 4 Low / 6 Auto texture reads, no ray marches.
+      // The procedural fallback retains a complete sky during asynchronous loading.
       if(d.y>-.025){
-        vec2 ray=d.xz/(max(0.,d.y)+.13);
+        // Curved projection widens distant cloud bands without pinching
+        // the whole sky into a singularity at the horizon.
+        vec2 ray=d.xz/(e+.105+sqrt(e*e+.010)*.085);
         vec2 wind=vec2(time*.0055,time*.0018);
-        float distanceFade=smoothstep(-.025,.15,d.y);
-        float lightAir=smoothstep(.015,.36,d.y);
+        float distanceFade=smoothstep(-.025,.11,d.y);
+        float lightAir=smoothstep(.005,.28,d.y);
         float nightBlend=night*(.7+.3*night);
         // High, wispy cirrus drift independently above the deeper banks.
         vec2 hi=turn*ray*.95+vec2(81.7,-42.9)+wind*.38;
-        hi.y*=2.6;
-        float wisps=n(hi);
-        if(detail>.5)wisps=.67*wisps+.33*n(turn*hi*2.31+vec2(-7.3,15.1));
-        float veil=smoothstep(.58-.09*cover,.78-.09*cover,wisps)*.28;
+        hi.y*=3.4;
+        float wisps;
+        if(cloudReady>.5){
+          wisps=atlasCloud(hi*.7).x;
+          if(detail>.5)wisps=.8*wisps+.2*atlasCloud(turn*hi*1.43+vec2(-7.3,15.1)).x;
+        }else{
+          wisps=n(hi);
+          if(detail>.5)wisps=.67*wisps+.33*n(turn*hi*2.31+vec2(-7.3,15.1));
+        }
+        float veil=smoothstep(.52-.07*cover,.80-.07*cover,wisps)*.34;
         veil*=smoothstep(.015,.21,d.y)*(1.-.75*smoothstep(.65,1.,cover));
-        vec3 highDay=mix(vec3(.74,.83,.96),sunCol,.28*up);
+        vec3 highDay=mix(vec3(.80,.87,.98),sunCol,.38*up*daylight);
         vec3 highNight=mix(top,bottom,.25)*.58+vec3(.007,.009,.014);
         vec3 highCloud=mix(highDay,highNight,nightBlend);
         col=mix(col,mix(bottom,highCloud,lightAir),veil);
@@ -319,26 +350,47 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(streetViewDistance + 200, 48
         // octaves and directional shading give big rounded bodies with
         // coherent darker undersides, not a flat pattern of white patches.
         vec2 q=ray*mix(2.6,1.65,cloudDark)+wind+vec2(-23.6,19.2);
-        float broad=n(q*.46+vec2(12.7,-5.1));
-        q+=(broad-.5)*vec2(1.3,-.95);
-        vec3 sampleCloud=nSlope(q);float shape=sampleCloud.x;
-        vec2 q2=turn*q*2.11+vec2(17.2,8.9);
-        vec2 q3=turn*q2*2.67+vec2(-8.4,11.5);
-        float density=.47*shape+.29*n(q2)+.24*n(q3);
-        if(detail>.5){ density=.93*density+.07*n(turn*q3*2.31+vec2(2.7,29.4)); }
-        density+=(broad-.5)*.09;
+        float density, fine; vec2 slope;
+        if(cloudReady>.5){
+          float broad=atlasCloud(q*.39+vec2(12.7,-5.1)).x;
+          q+=(broad-.5)*vec2(1.9,-1.2);
+          vec3 main=atlasCloud(q);
+          vec3 secondary=atlasCloud(turn*q*.63+vec2(5.89,2.27));
+          // Two independent, prefiltered fractal fields give larger puffy
+          // masses with genuinely fine edge erosion, no expensive raymarch.
+          density=.75*main.x+.25*secondary.x+(broad-.5)*.12;
+          fine=main.x;
+          slope=.75*main.yz+.25*.63*(mat2(.8,-.6,.6,.8)*secondary.yz);
+          if(detail>.5){vec3 f=atlasCloud(turn*q*1.83+vec2(2.7,9.4));density+=.10*(f.x-.5);slope+=f.yz*.12;}
+        }else{
+          float broad=n(q*.46+vec2(12.7,-5.1));q+=(broad-.5)*vec2(1.3,-.95);
+          vec3 sampleCloud=nSlope(q);vec2 q2=turn*q*2.11+vec2(17.2,8.9),q3=turn*q2*3.73+vec2(-8.4,11.5);
+          vec3 secondary=nSlope(q2);fine=n(q3);
+          density=.46*sampleCloud.x+.32*secondary.x+.22*fine+(broad-.5)*.09;
+          if(detail>.5)density=.93*density+.07*n(turn*q3*2.31+vec2(2.7,29.4));
+          slope=.46*sampleCloud.yz+.34*2.11*(mat2(.8,-.6,.6,.8)*secondary.yz);
+        }
         float threshold=mix(.725,.235,cover);
-        float alpha=smoothstep(threshold-.044,threshold+.065,density)*distanceFade;
-        float core=smoothstep(threshold+.025,threshold+.23,density);
-        float light=clamp(.77-dot(sampleCloud.yz,s.xz)*.55-core*.40+pow(mu,12.)*.10,0.,1.);
-        vec3 shade=mix(vec3(.25,.31,.40),top*.66,cloudDark);
-        vec3 lit=mix(vec3(.98,1.0,1.04),sunCol*.98+vec3(.02),.43*up);
-        lit=mix(lit,mix(top,bottom,.6)+vec3(.05),cloudDark*.90);
+        if(cloudReady>.5)threshold=mix(.635,.33,cover);
+        float alpha=smoothstep(threshold-.025,threshold+.055,density)*distanceFade;
+        float core=smoothstep(threshold+.022,threshold+.17,density);
+        vec3 normal=normalize(vec3(-slope.x,.78,-slope.y));
+        float lambert=clamp(dot(normal,s),0.,1.);
+        float rim=(1.-core)*pow(mu,16.)*daylight;
+        float light=clamp(.32+lambert*.58-core*.20+rim*.26+(fine-.5)*.12,0.,1.);
+        vec3 shade=mix(vec3(.20,.25,.33),mix(top,bottom,.35)*.48,cloudDark);
+        vec3 lit=mix(vec3(1.02,1.04,1.06),sunCol*1.10+vec3(.03),.48*up*daylight);
+        lit=mix(lit,mix(top,bottom,.70)+vec3(.04),cloudDark*.93);
+        lit*=1.-.32*smoothstep(.60,.9,cloudDark);
         vec3 cloud=mix(shade,lit,light);
-        cloud+=sunCol*pow(mu,32.)*.13*up*(1.-cloudDark);
+        cloud+=sunCol*rim*.24*up*(1.-cloudDark);
         // distant cloud bases melt into the same fog/horizon colour;
         // nights keep deep blue cloud silhouettes with restrained city glow.
-        vec3 nightCloud=mix(top*.65,bottom*.62,.38)+vec3(.009,.012,.018)*(1.-cloudDark*.4);
+        vec3 nightCloud=mix(top*.55,bottom*.88,.40)
+          +vec3(.012,.014,.019)*(1.-cloudDark*.38)*(.42+.58*light);
+        // Restrained warm city glow on the underside of low cloud near the
+        // horizon; no extra light or geometry is emitted into the world.
+        nightCloud+=vec3(.020,.012,.006)*(1.-lightAir)*(.3+.7*cover);
         cloud=mix(cloud,nightCloud,nightBlend);
         cloud=mix(bottom,cloud,lightAir);
         col=mix(col,cloud,alpha*.96);
@@ -348,6 +400,14 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(streetViewDistance + 200, 48
       #include <colorspace_fragment>
     }`}));
 sky.renderOrder = -1;
+new THREE.TextureLoader().load(new URL('./vendor/sky-cloudfield.png',import.meta.url).href,texture=>{
+  texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
+  texture.minFilter=THREE.LinearMipmapLinearFilter;texture.magFilter=THREE.LinearFilter;
+  texture.colorSpace=THREE.NoColorSpace;texture.needsUpdate=true;
+  sky.material.uniforms.cloudField.value=texture;sky.material.uniforms.cloudReady.value=1;
+  cloudFieldFallback.dispose();
+},undefined,()=>{}); // offline/broken atlas: the original analytic fallback stays visible
+
 // Ground underlay: a plain ground disc 40 m below the camera, drawn after the sky and before everything else,
 // without depth. Map blocks that have not streamed in yet (or lie past the detail area) show ground and haze
 // instead of a hole through to the sky dome; loaded terrain always draws over it.
@@ -368,7 +428,7 @@ sun.shadow.bias = -.000085; sun.shadow.normalBias = .042; sun.shadow.radius = 1.
 scene.add(sun, sun.target);
 
 // Keep radiance linear through bloom and the optical pass. Transform once.
-let composer=null, bloom=null, ao=null, optics=null, shafts=null, streetMM=38;
+let composer=null, bloom=null, ao=null, optics=null, shafts=null, snowVolume=null, streetMM=38;
 function setupPost() {
   if (LOW || composer) return;
   const w = canvas.clientWidth || 1280, h = canvas.clientHeight || 720;
@@ -379,6 +439,8 @@ function setupPost() {
   composer = new EffectComposer(renderer, rt); composer.addPass(new RenderPass(scene, camera));
   shafts = new ShaftPass({sun, sunDir: SUN_DIR, camera, extinction: air, blocked: () => !!scene.userData.under, range: QUALITY.shadowSpan * .8, steps: profileName === 'Workstation' ? 20 : 10});
   composer.addPass(shafts);
+  snowVolume = new SnowVolumePass({camera,weather:()=>WEATHER,groundAt:(x,y)=>groundAt(x,y),blocked:()=>!!(scene.userData.under||storyInterior?.active||subway?.active||FLIGHT?.active)});
+  composer.addPass(snowVolume);
   // Ambient occlusion: contact shadows where walls meet pavement, under sills and cornices, around
   // lamp bases and tree trunks. This is what makes geometry look grounded instead of pasted on.
   try {
@@ -434,6 +496,9 @@ function present() {
   setSunlight(SUN_DIR, sun.color, {night: NIGHT.value, cover: su.cover.value});
   Water.SUNNY.value = metered ? (1 - NIGHT.value) * metered.direct * Math.max(0, SUN_DIR.y) / Math.max(1e-6, metered.direct * Math.max(0, SUN_DIR.y) + metered.sky) : 0;
   shafts?.prepare();
+  snowVolume?.prepare();
+  // Both depth-dependent effects read the original RenderPass depth.
+  if(snowVolume?.enabled&&shafts?.enabled)snowVolume.enabled=false; // existing sunlight shafts take priority
   if (optics) {
     const u=optics.uniforms;
     u.hasDepth.value=ao.enabled;
@@ -3098,6 +3163,10 @@ function writeSave() { if(REVIEW||sibleyTour||driveDemo||storyPreview||failure.a
   } } catch {} return false; }
 addEventListener('pagehide', () => { if (me.ready && SHELL?.playing) writeSave(); });
 function applySettings(st, key) {
+  // Neutral settings leave the renderer and compositor untouched. Non-neutral
+  // optional display saturation applies only to the game canvas, not HUD.
+  renderer.rocVisualGrade={...visualGrade(st),low:LOW};
+  canvas.style.filter=renderer.rocVisualGrade.saturation===1?'':`saturate(${renderer.rocVisualGrade.saturation})`;
   configureSound(st);setAudioQuality(LOW);
   renderDirty = true;
   wear.value = REVIEW || st.estimatedWear===false ? 0 : 1; showHighwayWear(!!wear.value);
@@ -3231,7 +3300,7 @@ function update(dt) {
   const syncSteps=heroAnim?.rig?.stockGait&&me.grounded&&!me.swimming&&!me.action&&!me.crouchOn&&!OW?.aiming&&!heroAnim.shot&&hero.root.visible;
   const stepGain=me.gait==='sprint'?1:me.gait==='crouch'?.25:me.gait==='walk'?.5:.75;
   for (const e of events) {
-    if (e === 'footstep') {if(!syncSteps)steps.play(surfaceAt(me.x,me.y),stepGain);}
+    if (e === 'footstep') {if(!syncSteps){steps.play(surfaceAt(me.x,me.y),stepGain);if(me.grounded&&!me.swimming&&!me.action&&!riding)OW?.footprint?.(me.x,me.y,me.z,me.heading);}}
     else if (e === 'land' || e === 'step') { if (e === 'land' && (me.lastFall ?? 0) < -4) { steps.land(surfaceAt(me.x,me.y),.48); rig.shake(.12); } }
     else if (e === 'hardland') { steps.land(surfaceAt(me.x,me.y),.85);rig.shake(.4); input?.rumble('walk', .6, .3, 180); }
     else if (e === 'knockdown') { rig.shake(.7); steps.thud(); input?.rumble('walk', 1, .5, 300); OW?.hurt?.(Math.min(40, -(me.lastFall ?? -12) * 2.2), 'fall'); }
@@ -3267,7 +3336,7 @@ function update(dt) {
   heroAnim.update(dt, {speed: me.speed, travelled:moved, grounded: me.grounded, vz: me.vz, swimming: me.swimming, heading: me.heading,
     blocked: false, aiming: !!OW?.aiming && (OW.pistolStance ?? 'aim') === 'aim', crouch: me.gait === 'crouch' || (me.crouchOn && me.speed < .2), action: me.action?.kind, actionT: me.action ? me.action.t / me.action.dur : 0,
     turnRate: me.turnRate, look: lookTarget, events,equipProgress:OW?.equipProgress});
-  if(syncSteps&&heroAnim.footfall&&moved>.003&&!events.some(e=>e==='land'||e==='hardland'))steps.play(surfaceAt(me.x,me.y),stepGain);
+  if(syncSteps&&heroAnim.footfall&&moved>.003&&!events.some(e=>e==='land'||e==='hardland')){steps.play(surfaceAt(me.x,me.y),stepGain);if(!riding)OW?.footprint?.(me.x,me.y,me.z,me.heading);}
   // Rendered height eases over steps (the physics snaps; the body should not).
   me.drawZ = me.swimming || !me.grounded || me.drawZ == null || Math.abs(me.drawZ - me.z) > .6 ? me.z : Math.max(me.z, me.drawZ + (me.z - me.drawZ) * Math.min(1, dt * 14));
   hero.root.position.set(me.x, me.swimming ? water.level - .25 : me.drawZ, -me.y);
@@ -3733,7 +3802,8 @@ function loop(now) {
       // When slow, give up effects first (light shafts, ambient occlusion, then the puddle mirror), resolution last and
       // never below 0.85: a low render scale is what makes the whole picture look blocky.
       const cap=Math.min(devicePixelRatio||1,QUALITY.pixelRatio), slow=measuredFps<20, quick=measuredFps>34;
-      if(slow&&shafts?.wanted&&shafts.enabled){shafts.wanted=false;qualitySince=now;}
+      if(slow&&snowVolume?.wanted&&snowVolume.enabled){snowVolume.wanted=false;qualitySince=now;}
+      else if(slow&&shafts?.wanted&&shafts.enabled){shafts.wanted=false;qualitySince=now;}
       else if(slow&&ao?.enabled){ao.enabled=false;qualitySince=now;}
       else if(slow&&REFLECT_ON){REFLECT_ON=false;qualitySince=now;}
       else if(slow&&composer&&composer.renderTarget1.samples>2){for(const t of [composer.renderTarget1,composer.renderTarget2]){t.samples=2;t.dispose();}qualitySince=now;}
@@ -3742,6 +3812,7 @@ function loop(now) {
         if(Math.abs(next-currentPixelRatio)>.001){currentPixelRatio=next;renderer.setPixelRatio(next);resize();present();qualitySince=now;} // redraw at once: resizing clears the canvas
         else if(quick&&currentPixelRatio>=cap-.001&&!REFLECT_ON){REFLECT_ON=true;qualitySince=now;}
         else if(quick&&currentPixelRatio>=cap-.001&&ao&&!ao.enabled&&measuredFps>40){ao.enabled=true;qualitySince=now;}
+        else if(quick&&currentPixelRatio>=cap-.001&&snowVolume&&!snowVolume.wanted&&measuredFps>45){snowVolume.wanted=true;qualitySince=now;}
         else if(quick&&currentPixelRatio>=cap-.001&&shafts&&!shafts.wanted&&measuredFps>45){shafts.wanted=true;qualitySince=now;}
       }
     }
@@ -3867,7 +3938,7 @@ async function start() {
       world: () => ({day: CLOCK?.day ?? 0, hour: CLOCK?.hour ?? 19, rain: WEATHER?.kind === 'rain', weather: WEATHER?.kind, season: WEATHER?.season, night: NIGHT.value, density: density(CLOCK?.hour ?? 19)})});
   } catch (e) { console.warn('Open-world layer unavailable', e); }
   try {
-    WEATHER = new Weather({scene, camera, renderer, sun, sunDir: SUN_DIR, probe, air, sky: sky.material, fog: scene.fog, haze: HAZE, fx: FX, crown: CROWN, road: ROAD, walk: WALK, low: LOW, viewDistance,
+    WEATHER = new Weather({scene, camera, renderer, sun, sunDir: SUN_DIR, probe, air, sky: sky.material, fog: scene.fog, haze: HAZE, fx: FX, crown: CROWN, road: ROAD, walk: WALK, low: LOW, viewDistance, blocked:()=>!!(scene.userData.under||storyInterior?.active||subway?.active||FLIGHT?.active),
       snowy: [[GRASS, .95], [PARK, .95], [GROUND_PLAIN, .9], [PLAZA, .7], [ROOF_PLAIN, .95], [WALK, .55], [ROAD, .3]],
       onChange: k => toast('Weather: ' + WEATHER.label)});
     for(const [kind,mats] of Object.entries({
@@ -4422,6 +4493,6 @@ function setView(v) {
   if (v?.hero) { [me.x, me.y] = v.hero; me.z = groundAt(me.x, me.y); hero.root.visible = true; } // pictures with the player in them
 }
 let lowCeiling = 9;
-window.roc3d = {rail,storyInterior:()=>storyInterior,crops:cropStats,setCropsEnabled,get flight(){return FLIGHT;},audio:audioDiagnostics,audioSurfaceAt:surfaceAt,streetDetailStats:surveyDetailStats,utilityStreetscape:()=>utilityStreetscape.stats(),sewer:()=>sewers,physics:()=>physics.stats(),failure:()=>failure.sample(),failureAudio,buildings: photorealStats, place: placeAround, kit: () => KIT, pavement: () => PAVE, relief: () => STREET_RELIEF, travel: () => TRAVEL, respawnAt, ow: () => OW, gps: () => gps, weather: () => WEATHER, radio: () => RADIO, shell: () => SHELL, shared: () => SHARED, build: () => BUILD, quality: qualityMode, search: q => SHARED?.search(q) || [], markTarget, gotoTarget, frameStats, me, cam, keys, tapped, rig, anim: () => heroAnim, clock: () => CLOCK, writeSave, step: update, setView, renderReview:present, horizon:()=>streetHorizon, water: Water, hydroFx, camera, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, vehicleGroundAt, characterSolid, vehicleHullHit, effects: want => { if (want && 'shafts' in want && shafts) shafts.wanted = !!want.shafts; return {ao: !!ao?.enabled, shafts: !!shafts?.enabled, mirror: REFLECT_ON, pixelRatio: currentPixelRatio}; }, walkGround: walkGroundAt, colliderHit, QUALITY, pickBuilding, lookFor, placeProps, windowRects};
+window.roc3d = {rail,storyInterior:()=>storyInterior,crops:cropStats,setCropsEnabled,get flight(){return FLIGHT;},audio:audioDiagnostics,audioSurfaceAt:surfaceAt,streetDetailStats:surveyDetailStats,utilityStreetscape:()=>utilityStreetscape.stats(),sewer:()=>sewers,physics:()=>physics.stats(),failure:()=>failure.sample(),failureAudio,buildings: photorealStats, place: placeAround, kit: () => KIT, pavement: () => PAVE, relief: () => STREET_RELIEF, travel: () => TRAVEL, respawnAt, ow: () => OW, gps: () => gps, weather: () => WEATHER, radio: () => RADIO, shell: () => SHELL, shared: () => SHARED, build: () => BUILD, quality: qualityMode, search: q => SHARED?.search(q) || [], markTarget, gotoTarget, frameStats, me, cam, keys, tapped, rig, anim: () => heroAnim, clock: () => CLOCK, writeSave, step: update, setView, renderReview:present, horizon:()=>streetHorizon, water: Water, hydroFx, camera, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, vehicleGroundAt, characterSolid, vehicleHullHit, effects: want => { if (want && 'shafts' in want && shafts) shafts.wanted = !!want.shafts; if(want&&'snowVolume' in want&&snowVolume)snowVolume.wanted=!!want.snowVolume; return {snowVolume:!!snowVolume?.enabled,snowVolumeSize:snowVolume?[snowVolume.volume.width,snowVolume.volume.height]:null,ao: !!ao?.enabled, shafts: !!shafts?.enabled, mirror: REFLECT_ON, pixelRatio: currentPixelRatio}; }, walkGround: walkGroundAt, colliderHit, QUALITY, pickBuilding, lookFor, placeProps, windowRects};
 start().catch(e => { if(SHELL)SHELL.bootFailed?.(String(e.message||e));else $('loading').textContent='3D view failed to start: '+String(e.message||e);console.error(e); });
 

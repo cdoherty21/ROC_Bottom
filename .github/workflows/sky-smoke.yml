@@ -1,4 +1,4 @@
-name: One-shot actual sky shader review
+name: Actual sky and weather review
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -9,12 +9,19 @@ concurrency:
   cancel-in-progress: true
 jobs:
   actual-webgl:
-    # Only this visual review branch, not main or unrelated requests.
-    if: github.head_ref == 'dot/sky-refinement'
+    if: github.head_ref == 'dot/sky-weather-depth'
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        quality: [low, auto]
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: 45d23bca5c09e71cde5d7ceab64b8032c9a2b335
+          path: work/live
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -23,12 +30,14 @@ jobs:
           python -m pip install playwright pillow
           if ! command -v google-chrome && ! command -v chromium; then python -m playwright install chromium; fi
       - name: Render current live city with baseline and candidate shaders
-        run: python qa/check_sky_browser.py
+        env:
+          ROC_SKY_QUALITY: ${{ matrix.quality }}
+        run: python -u qa/check_sky_browser.py
       - name: Save actual matched screenshot captures
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: sky-visual-review
-          path: qa-sky-output
+          name: sky-visual-review-${{ matrix.quality }}
+          path: qa-sky-output-${{ matrix.quality }}
           retention-days: 1
           if-no-files-found: ignore

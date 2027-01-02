@@ -1,0 +1,43 @@
+name: Actual cinematic focus and visual grading
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+concurrency:
+  group: visual-grade-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  actual:
+    if: github.head_ref == 'dot/visual-grade-cinematics'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        quality: [low, auto]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v4
+        with:
+          ref: d91a1b721dec50cdf8c1c62dc555928bb118ad18
+          path: work/live
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python -m pip install playwright pillow
+      - run: node --test tests/test_visual_grade.mjs
+      - run: python qa/stage_published_runtime.py
+      - run: python -u qa/check_visual_grade_browser.py ${{ matrix.quality }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: visual-grade-${{ matrix.quality }}
+          path: qa-visual-grade-${{ matrix.quality }}
+          retention-days: 1

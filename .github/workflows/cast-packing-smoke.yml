@@ -1,0 +1,42 @@
+name: Actual verified cast asset packing
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+concurrency:
+  group: roc-cast-pack-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  actual:
+    if: github.head_ref == 'dot/visual-model-pipeline'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/checkout@v4
+        with:
+          ref: d91a1b721dec50cdf8c1c62dc555928bb118ad18
+          path: work/live
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install playwright pillow
+      - name: Pack staging copies and preserve local original fixture
+        run: |
+          python -m unittest tests.test_model_budget
+          mkdir -p qa-cast-pack-output
+          for file in human-body-male human-body-female human-head-male human-head-female; do
+            cp "work/live/models/cast/$file.glb" "work/live/models/cast/qa-original-$file.glb"
+          done
+          python tools/characters/asset_budget.py models/cast --pack-cast work/live/models/cast | tee qa-cast-pack-output/packing.json
+      - name: Actual game loads packed character and matched head renders
+        run: python -u qa/check_cast_packed_browser.py work/live qa-cast-pack-output
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: actual-cast-pack
+          path: qa-cast-pack-output
+          retention-days: 1

@@ -23,12 +23,16 @@ export class CameraRig {
     this.pivot = null; this.boom = DIST.mid; this.fov = this.fovBase; this.lastInput = 0;
     this.cinematic = false; this.cineShot = 0; this.cineT = 0;
     this.pos = new THREE.Vector3(); this.look = new THREE.Vector3();
+    this.lookLead=new THREE.Vector3();this.lastHead=null;this.impact=0;
   }
   cycle() { this.mode = CAMERA_MODES[(CAMERA_MODES.indexOf(this.mode) + 1) % CAMERA_MODES.length]; this.zoom = 1; return this.mode; }
   get first() { return this.mode === 'first'; }
   touched(now) { this.lastInput = now; }
   wheel(deltaY) { if (!this.first) this.zoom = Math.max(.55, Math.min(2.2, this.zoom * Math.exp(deltaY * .001))); }
-  shake(amount) { this.trauma = Math.min(1, this.trauma + amount); }
+  shake(amount) { this.trauma = Math.min(1, this.trauma + amount);
+    // Impact weight is lens-only: no physics, combat, animation or clock pause.
+    if(amount>=.25)this.impact=Math.max(this.impact,Math.min(.8,amount));
+  }
   // Shared walking and driving camera controls. Keep one-shot R3 recenter
   // independent of stick motion and never consume a menu's buttons.
   padLook(dt,input,{driving=false,heading=0,now=0}={}){
@@ -96,6 +100,22 @@ export class CameraRig {
     if (this.pivot.distanceTo(head) > 6) this.pivot.copy(head); // teleports, respawns
     // Recentre behind the walker after a pause in camera input (never while aiming).
     const idle = o.now - this.lastInput > 1600;
+    // Predict the direction from actual movement (including reverse), not
+    // avatar heading. Small lead only during automatic third-person follow;
+    // manual camera, first person, aim, boarding and teleports never inherit it.
+    const leadAllowed=idle&&!boarding&&!this.first&&!this.cinematic&&!o.aiming&&(chase||o.grounded!==false);
+    const leadTarget=new THREE.Vector3();
+    if(this.lastHead&&leadAllowed&&dt>0){
+      leadTarget.copy(head).sub(this.lastHead);leadTarget.y=0;
+      if(leadTarget.length()<=Math.max(1.4,dt*70)){
+        leadTarget.multiplyScalar((chase?.12:.16)/dt);
+        leadTarget.clampLength(0,chase?.85:.45);
+        if(leadTarget.length()<.025)leadTarget.set(0,0,0);
+      }else{leadTarget.set(0,0,0);this.lookLead.set(0,0,0);}
+    }
+    this.lastHead=head.clone();
+    if(!leadAllowed)this.lookLead.set(0,0,0);
+    else this.lookLead.lerp(leadTarget,-Math.expm1(-dt*6));
     if (!boarding && !o.driving && !this.first && !o.aiming && idle && o.speed > 1.2) {
       const behind = o.heading - Math.PI / 2;
       cam.yaw += wrap(behind - cam.yaw) * Math.min(1, dt * .9 * Math.min(1, o.speed / 4));
@@ -124,6 +144,8 @@ export class CameraRig {
     // Three.js camera.fov is vertical, UE equivalents are documented.
     const fovTarget = chase&&!o.zoomAim?drivingFov(sp):this.fovBase*(o.zoomAim?.74:1);
     this.fov += (fovTarget - this.fov) * -Math.expm1(-dt * 5);
+    this.impact*=Math.exp(-dt*13); // 50% recovery in 53 ms
+    const impactFov=this.first||o.aiming||boarding||this.cinematic?0:this.impact*1.6;
     // Shake.
     this.trauma = Math.max(0, this.trauma - dt * 1.4);
     const rumble = o.driving ? Math.min(.13, sp / 225) : 0, s = this.trauma * this.trauma + rumble * rumble;
@@ -160,8 +182,8 @@ export class CameraRig {
     }
     this.boom = hit < this.boom ? hit : this.boom + (hit - this.boom) * Math.min(1, dt * 3);
     this.pos.copy(pivot).addScaledVector(dir, this.boom).add(shake);
-    this.look.copy(pivot).add(shake.multiplyScalar(.4));
-    return {position: this.pos, lookAt: this.look, fov: this.fov, hideBody: this.boom < .9};
+    this.look.copy(pivot).add(this.lookLead).add(shake.multiplyScalar(.4));
+    return {position: this.pos, lookAt: this.look, fov: this.fov-impactFov, hideBody: this.boom < .9};
   }
   // Cinematic driving shots: low front, side tracking, high trailing; cut every few seconds.
   cinematicShot(dt, o, head, shake) {
