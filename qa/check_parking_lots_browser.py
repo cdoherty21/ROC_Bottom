@@ -28,7 +28,9 @@ with sync_playwright() as p:
      if(!Number.isFinite(z))throw Error('Parking terrain unavailable');
      R.camera.position.set(s.x+25,z+29,-s.y+30);R.camera.lookAt(s.x,z,-s.y);R.camera.fov=58;R.camera.updateProjectionMatrix();R.camera.updateMatrixWorld();
      const sky=R.scene.children.find(o=>o.material?.uniforms?.cover&&o.material?.uniforms?.cloudDark);if(sky)sky.position.copy(R.camera.position);
-     const version=R.build()?.version;const S=await import('./street_detail.js'+(version?'?v='+version:''));S.tickParked(R.camera.position,R.camera);
+     const S=await import('./street_detail.js?v='+s.releaseVersion),priorBatch=R.scene.children.find(o=>o.name==='global-parking-lot-batches');const priorStats=priorBatch?.userData.parkedStats;
+     S.tickParked(R.camera.position,R.camera);
+     if(priorBatch&&priorBatch.userData.parkedStats===priorStats)throw Error('QA imported different parking runtime module');
      R.renderer.setRenderTarget(null);R.renderer.render(R.scene,R.camera);
      const png=R.renderer.domElement.toDataURL('image/png').split(',')[1],cars=data?.cars||[],collisions=cars.map(c=>{
        const prism=tile.colliders.find(p=>p.id==='lot-car:'+c.id);
@@ -44,7 +46,7 @@ with sync_playwright() as p:
      const streetPng=R.renderer.domElement.toDataURL('image/png').split(',')[1],streetStats={calls:R.renderer.info.render.calls,triangles:R.renderer.info.render.triangles,batch:batch?{...batch.userData.parkedStats}:null};
      let streetWithout=null;if(batch){batch.visible=false;R.renderer.render(R.scene,R.camera);streetWithout={calls:R.renderer.info.render.calls,triangles:R.renderer.info.render.triangles};batch.visible=true;R.renderer.render(R.scene,R.camera);}
      return {png,noLotPng,streetPng,streetStats,streetWithout,without,stalls:data?.stalls||0,cars:cars.length,collisions,lane,batch:overviewBatch,calls:rendered.calls,triangles:rendered.triangles};
-    }""",site)
+    }""",{**site,'releaseVersion':json.loads((d/'release.json').read_text())['version']})
     (out/(k+'.png')).write_bytes(base64.b64decode(result.pop('png')));
     (out/(k+'-street.png')).write_bytes(base64.b64decode(result.pop('streetPng')));
     no=result.pop('noLotPng');
