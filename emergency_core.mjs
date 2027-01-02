@@ -29,6 +29,6 @@ export class EmergencyCalls {
 // handles reactions; nothing here models actual fire hose operation.
 export function sprayContacts(car,people,blocked=()=>false){
   const dx=Math.cos(car.heading),dy=Math.sin(car.heading);
-  return people.filter(p=>!['down','getup','service'].includes(p.state)&&!['child','schoolchild','student'].includes(p.persona))
+  return people.filter(p=>!p.serviceRole&&!['down','getup','service'].includes(p.state)&&!['child','schoolchild','student'].includes(p.persona))
     .filter(p=>{const x=p.x-car.x,y=p.y-car.y,f=x*dx+y*dy,s=Math.abs(x*dy-y*dx);return f>3&&f<9&&s<1.4&&!blocked(p.x,p.y);}).slice(0,2);
 }

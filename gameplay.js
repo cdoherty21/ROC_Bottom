@@ -734,12 +734,12 @@ export const CITY_SERVICE={
  landscaping:{kind:'pickup',label:'Landscaping crew',dwell:14,worker:'gardenWorker'},
  parks:{kind:'pickup',label:'Park maintenance',dwell:14,worker:'gardenWorker'},
  tow:{kind:'pickup',label:'Roadside assistance',dwell:11,worker:'cityWorker'},
- ambulance:{kind:'van',label:'Medical response',dwell:11},fire:{kind:'plow',label:'Fire response',dwell:11},
+ ambulance:{kind:'van',label:'Medical response',dwell:11},fire:{kind:'plow',label:'Fire response',dwell:11,worker:'firefighter'},
  sweeper:{kind:'plow',label:'Street sweeping',dwell:0},leaf:{kind:'plow',label:'Leaf collection',dwell:12,worker:'gardenWorker'},
  salt:{kind:'plow',label:'Winter road treatment',dwell:0}
 };
 // Explicit phone-only role, not part of ambient municipal service family enumeration.
-Object.defineProperty(CITY_SERVICE,'police-assist',{value:Object.freeze({kind:'police',label:'Police assistance',dwell:11})});
+Object.defineProperty(CITY_SERVICE,'police-assist',{value:Object.freeze({kind:'police',label:'Police assistance',dwell:11,worker:'policeOfficer'})});
 export function serviceOnDuty(role,h,season,weather){
   return role==='school'?h>=7&&h<9||h>=14&&h<16:role==='mail'?h>=9&&h<16:
     role==='refuse'?h>=7&&h<15:role==='parcel'?h>=8&&h<18:role==='supply'?h>=7&&h<16:

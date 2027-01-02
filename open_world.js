@@ -1547,8 +1547,10 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
   const flameGeo=new THREE.ConeGeometry(.27,.85,7),flameMat=new THREE.MeshBasicMaterial({color:0xff8130,transparent:true,opacity:.84});
   for(let i=0;i<7;i++){const m=new THREE.Mesh(flameGeo,flameMat);m.position.set(Math.sin(i*2.4)*.45,.3,Math.cos(i*2.4)*.45);flameGroup.add(m);}
   const sprayGeo=new THREE.BufferGeometry(),sprayPositions=new Float32Array(42*3);
-  sprayGeo.setAttribute('position',new THREE.BufferAttribute(sprayPositions,3));const sprayMesh=new THREE.Points(sprayGeo,new THREE.PointsMaterial({color:0xc1e6ff,size:.095,transparent:true,opacity:.7,depthWrite:false}));root.add(sprayMesh);sprayMesh.frustumCulled=false;
-  flameGroup.visible=sprayMesh.visible=false;let splashT=0,touchSpray=false;
+  sprayGeo.setAttribute('position',new THREE.BufferAttribute(sprayPositions,3));const sprayMesh=new THREE.Points(sprayGeo,new THREE.PointsMaterial({color:0xc1e6ff,size:.095,transparent:true,opacity:.7,depthWrite:false}));root.add(sprayMesh);sprayMesh.name='fictional-fire-water';sprayMesh.frustumCulled=false;
+  flameGroup.visible=sprayMesh.visible=false;let splashT=0,touchSpray=false,keySpray=false;
+  addEventListener('keydown',e=>{if(e.key.toLowerCase()==='y'&&driving&&car.service==='fire'&&!storyLayer.phoneOpen&&!gps?.opened&&!api.busy?.()&&!e.target?.matches?.('input,textarea,select,[contenteditable=true]')){e.preventDefault();keySpray=true;}});
+  addEventListener('keyup',e=>{if(e.key.toLowerCase()==='y')keySpray=false;});addEventListener('blur',()=>{touchSpray=keySpray=false;});
   const sprayButton=document.createElement('button');sprayButton.type='button';sprayButton.textContent='Spray water';sprayButton.setAttribute('aria-label','Spray water');sprayButton.hidden=true;sprayButton.style.cssText='position:fixed;right:20px;bottom:128px;z-index:8;padding:13px;border-radius:14px;border:1px solid #b1e3fc;background:#244354ee;color:white;font:600 14px system-ui;touch-action:none';document.body.appendChild(sprayButton);
   sprayButton.addEventListener('pointerdown',e=>{sprayButton.setPointerCapture?.(e.pointerId);touchSpray=true;});for(const ev of ['pointerup','pointercancel','lostpointercapture'])sprayButton.addEventListener(ev,()=>touchSpray=false);
   function callEmergency(role){if(!me.ready||api.review||api.storyPreview||api.demoCar||!loaded(me.x,me.y)){toast('Emergency services are available outdoors in free roam.');return false;}
@@ -1557,8 +1559,8 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     const a=emergency.active,unit=a&&traffic.cars.find(c=>c.id===a.unit),onScene=a?.state==='on scene';flameGroup.visible=a?.role==='fire'&&loaded(a.x,a.y);
     if(flameGroup.visible){flameGroup.position.copy(V3(a.x,a.y,walkGroundAt(a.x,a.y)));const k=Math.max(.05,a.remaining/9);flameGroup.scale.setScalar(.5+.5*k);for(let i=0;i<flameGroup.children.length;i++)flameGroup.children[i].scale.y=k*(.75+.3*Math.sin(now*9+i));}
     const fireDrive=driving&&car.service==='fire'&&!boarding;const modal=storyLayer.phoneOpen||gps?.opened||shopOpen||api.busy?.()||!menu.hidden;
-    sprayButton.hidden=!(fireDrive&&!modal);if(!fireDrive||modal)touchSpray=false;
-    const playerSpray=fireDrive&&!modal&&(keys.has('y')||touchSpray);const aiSpray=unit&&onScene&&a.role==='fire';
+    sprayButton.hidden=!(fireDrive&&!modal);if(!fireDrive||modal){touchSpray=keySpray=false;}
+    const playerSpray=fireDrive&&!modal&&(keySpray||touchSpray||!!rawPad()?.buttons[2]?.pressed);const aiSpray=unit&&onScene&&a.role==='fire';
     sprayMesh.visible=!!(playerSpray||aiSpray);splashT=Math.max(0,splashT-dt);
     if(!sprayMesh.visible)return;
     const source=playerSpray?car:unit,angle=playerSpray?car.heading:Math.atan2(a.y-unit.y,a.x-unit.x),dx=Math.cos(angle),dy=Math.sin(angle),z=vehicleGroundAt(source.x,source.y)+2.3;
@@ -1966,7 +1968,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       let canUpgrade = humanoidReady();
       traffic.peds.forEach((p, i) => {
         const previous = pedPool.get(p.id);
-        if (canUpgrade && previous && !previous.userData.pedRig.skinned) {
+        if (canUpgrade && previous?.userData.pedRig && !previous.userData.pedRig.skinned) {
           root.remove(previous);
           previous.userData.phone?.removeFromParent();
           previous.traverse(o => {
@@ -1975,10 +1977,14 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
           pedPool.delete(p.id);
           canUpgrade = false;
         }
-        live.add(p.id); const m = meshFor(pedPool, p.id, () => pedModel(p.look, null, p.persona));
+        live.add(p.id); const m = meshFor(pedPool, p.id, () => {
+          if(p.serviceRole==='fire'&&typeof firefighterModel==='function')return firefighterModel(p.look);
+          if(p.serviceRole==='police-assist')return officerModel(p.look,'city');
+          return pedModel(p.look, null, p.persona);
+        });
         const d = Math.hypot(p.x - me.x, p.y - me.y);
         m.position.copy(V3(p.x, p.y, walkGroundAt(p.x, p.y)));
-        if(p.serviceRole&&!m.userData.serviceTool){
+        if(p.serviceRole&&!['fire','police-assist'].includes(p.serviceRole)&&!m.userData.serviceTool){
           const role=p.serviceRole,tool=new THREE.Group(), wood=new THREE.MeshStandardMaterial({color:0xa58b68,roughness:.91}),metal=new THREE.MeshStandardMaterial({color:0x747a78,roughness:.58}),dark=new THREE.MeshStandardMaterial({color:0x343839,roughness:.84});
           const add=(geo,material,x=0,y=0,z=0)=>{const part=new THREE.Mesh(geo,material);part.position.set(x,y,z);tool.add(part);return part;};
           if(role==='mail'){const letter=new THREE.MeshStandardMaterial({color:0xe1dbca,roughness:.9});add(new THREE.BoxGeometry(.20,.017,.13),letter);}
@@ -2012,8 +2018,8 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
           m.userData.anim.update(dt, {speed, manner:true, busyArm:p.act==='phone'||p.state==='service'?1:-1, grounded: true, vz: 0, heading: p.heading, turnRate:dt>0?turn/dt:0,
             action: p.state === 'down' ? 'knockdown' : p.state === 'getup' ? 'getup' : null, actionT: 1.3 - (p.getT || 0),
             talking: p.act === 'talk' || p.act === 'listen', look: p.act === 'phone' ? phoneLook(p) : p.act === 'listen' ? V3(me.x, me.y, me.z + 1.6) : glance});
-          pedGesture(m,p,d,dt);
-          if(p.fromVehicle&&!m.userData.pedRig.skinned){const tilt=p.state==='down'?-Math.PI/2:p.state==='getup'?-Math.PI/2*Math.max(0,p.getT/1.3):0;m.rotation.x+=(tilt-m.rotation.x)*(1-Math.exp(-dt*14));}
+          if(!['fire','police-assist'].includes(p.serviceRole))pedGesture(m,p,d,dt);
+          if(p.fromVehicle&&!m.userData.pedRig?.skinned){const tilt=p.state==='down'?-Math.PI/2:p.state==='getup'?-Math.PI/2*Math.max(0,p.getT/1.3):0;m.rotation.x+=(tilt-m.rotation.x)*(1-Math.exp(-dt*14));}
         }
         if (d < 30 && (d < 8 || m.visible) && !['down', 'getup'].includes(p.state)) { m.updateMatrixWorld(true); m.userData.anim.plant?.(dt, (x, z) => walkGroundAt(x, -z), {moving:speed}); }
       });
@@ -2033,7 +2039,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       const explorerHud=explorer.hud();if(explorerHud)bits.push(explorerHud);
       if (obj) bits.push(`<b>${esc(obj.id === 'plate' ? DATA.missions.plate.title : DATA.missions.whitehot.title)}</b> · ${esc(obj.text)}`);
       if (ringo.mode !== 'follow' || ringo.task?.failed) bits.push(`Ringo: ${esc(ringo.status)}`);
-      if (driving) {bits.push('<kbd>E</kbd> exit vehicle');if(car.service==='fire')bits.push('<kbd>Y</kbd> spray water');const station=nearbyFuel();if(station)bits.push('<kbd>G</kbd> refill · '+esc(station.name));}
+      if (driving) {bits.push('<kbd>E</kbd> exit vehicle');if(car.service==='fire')bits.push('<kbd>Y</kbd> / Square · spray water');const station=nearbyFuel();if(station)bits.push('<kbd>G</kbd> refill · '+esc(station.name));}
       else if (api.gregNear?.()) bits.push('<kbd>E</kbd> Greg’s Plow Palace workshop');
       else if (nearCar) bits.push('<kbd>E</kbd> drive');
       else if (!storyLayer.enabled && wh === 'available' && Math.hypot(me.x - S.stand.x, me.y - S.stand.y) < 6) bits.push('<kbd>E</kbd> talk to the white-hot stand');

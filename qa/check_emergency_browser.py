@@ -33,15 +33,44 @@ with sync_playwright() as pw:
     const t=new G.Traffic(g,{maxCars:2,maxPeds:2,regional:true,seed:19}),calls=new E.EmergencyCalls();
     const at={x:55,y:8};calls.call(role,at);
     const ctx={player:at,density:{cars:1,peds:1},hour:12,day:1,hidden:()=>true,obstacles:[],blocked:()=>false,sidewalk:(x,y)=>Math.abs(y)>e.half+.6,carMotionAllowed:()=>true,carPathAllowed:()=>true,carSpawnAllowed:()=>true};
-    let arrival=false,dwell=false,complete=false,peak=0;
+    let arrival=false,dwell=false,complete=false,crew=false,peak=0;
     for(let i=0;i<1800;i++){calls.tick(.05,t.cars,at,false);t.update(.05,{...ctx,emergencyRequest:calls.pending,onEmergencySpawn:(unit,p)=>calls.start(unit,p)});
-     arrival||=!!calls.active;dwell||=calls.active?.state==='on scene';peak=Math.max(peak,t.cars.length);
+     arrival||=!!calls.active;dwell||=calls.active?.state==='on scene';peak=Math.max(peak,t.cars.length);crew||=t.peds.some(p=>p.serviceRole===role&&p.state==='service');
      if(arrival&&dwell&&!calls.active){complete=true;break;}}
-    reports.push({role,arrival,dwell,complete,peak});
+    reports.push({role,arrival,dwell,complete,crew,peak});
    }return reports;
   }""",v)
   print(json.dumps({'phone':state,'dispatch':result,'errors':errs}),flush=True)
-  assert all(x['arrival'] and x['dwell'] and x['complete'] and x['peak']<=3 for x in result),result
+  assert all(x['arrival'] and x['dwell'] and x['complete'] and x['crew'] and x['peak']<=3 for x in result),result
+  # Stage one stopped fictional truck at the previously validated actual-map
+  # boarding location. Use normal E entry, keyboard spray, save and release.
+  p.evaluate("roc3d.respawnAt({x:-663.6000427178961,y:538.1378709830383,name:'Truck boarding QA'},['Truck boarding QA'])")
+  p.wait_for_function("roc3d.me.ready&&!roc3d.travel()&&roc3d.ow()?.graph().edges.length>0",timeout=180000)
+  staged=p.evaluate("""async v=>{const r=roc3d,o=r.ow(),C=await import('./collision_core.js?v='+v),x=-663.6000427178961,y=538.1378709830383,h=2.5160638468652166,z=r.vehicleGroundAt(x,y,r.me.z+.6);
+   const e=o.graph().edges.reduce((a,b)=>Math.hypot(b.from.x-x,b.from.y-y)<Math.hypot(a.from.x-x,a.from.y-y)?b:a),dims={len:6.6,width:2.4};
+   o.car.placed=false;o.emergency.pending=o.emergency.active=null;o.emergency.cooldown=120;
+   const px=x-Math.sin(h)*1.86,py=y+Math.cos(h)*1.86,g=r.walkGround(px,py,z+.6);
+   if(!Number.isFinite(g)||Math.abs(g-z)>.65||r.characterSolid(px,py,g,{includeOccupied:true}))throw Error('Unsafe staged fire-truck access');
+   if(r.vehicleHullHit(C.hullRing(x,y,h,dims,.05),z+.05,z+2.72))throw Error('Unsafe staged fire-truck body');
+   const unit={id:'car99111',kind:'plow',service:'fire',serviceDwell:60,serviceNext:999,serviceIncident:false,e,s:10,pace:1,wait:0,x,y,z,heading:h,speed:0,color:0,fuelLitres:60};
+   o.traffic.cars=o.traffic.cars.filter(c=>Math.hypot(c.x-x,c.y-y)>10);o.traffic.cars.push(unit);
+   Object.assign(r.me,{x:px,y:py,z:g,drawZ:g,vx:0,vy:0,vz:0,speed:0,grounded:true,heading:h-Math.PI/2});r.keys.clear();
+   return {point:[x,y,z],player:[px,py,g]};
+  }""",v)
+  print('staged actual-map fire truck',staged,flush=True)
+  p.keyboard.press('e')
+  p.wait_for_function("roc3d.ow().driving&&roc3d.ow().car.service==='fire'&&!roc3d.ow().carAction",timeout=120000)
+  p.keyboard.down('y')
+  try:
+   p.wait_for_function("roc3d.scene.getObjectByName('fictional-fire-water')?.visible===true",timeout=30000)
+   image=p.evaluate("()=>{const r=roc3d;r.renderer.render(r.scene,r.camera);return r.renderer.domElement.toDataURL('image/png')}")
+   import base64
+   (out/'truck-spray.png').write_bytes(base64.b64decode(image.split(',',1)[1]))
+  finally:p.keyboard.up('y')
+  p.wait_for_function("!roc3d.scene.getObjectByName('fictional-fire-water')?.visible",timeout=30000)
+  saved=p.evaluate("""async v=>{const r=roc3d,o=r.ow(),S=await import('./world_sim.js?v='+v),s=o.save(r.clock()),back=S.readSave(JSON.stringify(s),null);return {service:s.car.service,kind:s.car.kind,driving:s.driving,reloadService:back.car.service,health:s.car.health};}""",v)
+  print('fire-truck save round-trip',saved,flush=True)
+  assert saved['service']==saved['reloadService']=='fire' and saved['kind']=='plow' and saved['driving']
   assert not errs,errs
  finally:
   b.close();server.shutdown()
