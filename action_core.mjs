@@ -35,6 +35,33 @@ export function vehiclePoint(car, side, forward){
   const c=Math.cos(car.heading),s=Math.sin(car.heading);
   return {x:car.x-s*side+c*forward,y:car.y+c*side+s*forward};
 }
+// Game-only moving exit: bounded damage/impulse and a short sampled door
+// transfer. Not a simulation or instruction for real vehicle exits.
+export const MOVING_EXIT_SECONDS=.34;
+export const movingExitSpeed=car=>Math.hypot(car.vx||0,car.vy||0);
+export function movingExitEffect(car,side=1){
+ const speed=movingExitSpeed(car),c=Math.cos(car.heading),s=Math.sin(car.heading);
+ const x=(car.vx||0)*c-(car.vy||0)*s-s*side*2.0,y=(car.vx||0)*s+(car.vy||0)*c+c*side*2.0;
+ return {speed,damage:Math.min(18,Math.max(3,Math.round(2+(speed-2.5)*.70))),strength:Math.max(3.5,Math.min(8,speed*.60+1.1)),impulse:{x,y:.6,z:-y}};
+}
+export function movingExitPose(stand,p){
+ const u=ease((p-.16)/.84),seat=1-u,door=ease(p/.30);
+ const a=stand.seat,b=stand.p;
+ return {x:a.x+(b.x-a.x)*u,y:a.y+(b.y-a.y)*u,z:a.z+(b.z-a.z)*u+.11*Math.sin(Math.PI*u),
+   heading:a.heading+Math.atan2(Math.sin(b.heading-a.heading),Math.cos(b.heading-a.heading))*u,
+   pose:{door,seat,bend:.55*Math.sin(Math.PI*u),reach:door*(1-u),pull:door*(1-u),step:Math.sin(Math.PI*u),boardingKind:'exit',boardingProgress:p}};
+}
+export function movingExitClear(stand,clear){
+ if(!stand||!clear)return false;
+ for(let i=0;i<=12;i++){
+   const p=movingExitPose(stand,i/12);
+   if(!clear(p))return false;
+ }
+ return true;
+}
+// Idle coasting followed by a gentle game-only unattended brake. Engine is
+// disabled on release, so service braking can never select reverse gear.
+export function unattendedDrive(t,rain=false){return {throttle:0,brake:Math.min(.75,Math.max(0,(t-.60)*.50)),steer:0,handbrake:false,rain:!!rain};}
 // Convex clip against planes in XYZ (a*x + b*y+c*z+d >=0).
 // Preserve all interpolated render channels and exactly partition the original
 // triangles; the fixed remainder plus movable door is the original surface
