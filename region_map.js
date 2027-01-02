@@ -7,6 +7,10 @@ const MAP_COLOR = Object.freeze({outside:'#111a20', land:'#233238', city:'#2b3d4
 // Muted, color-blind-considered district palette; strong white/gold road hierarchy remains dominant.
 const TOWN_COLOR=Object.freeze({Brighton:'#38565b',Chili:'#38516b','East Rochester':'#66524e',Gates:'#5a5940',Greece:'#365b4d',Henrietta:'#614850',Irondequoit:'#615a3d',Penfield:'#3b566b',Perinton:'#3c5b48',Pittsford:'#635a40',Rochester:'#495961',Webster:'#63505c'});
 
+// Full-screen game atlas styling is opt-in. HUD and Studio keep their
+// established road palettes and data resolution.
+const ATLAS_COLOR=Object.freeze({outside:'#101a24',land:'#263944',city:'#4a4338',water:'#142d3c',shore:'#426472',roof:'#344957',roofEdge:'#536d77',minor:'#526977',local:'#708493',arterial:'#8e9da5',main:'#a5b2b6',highway:'#e2bd81',townEdge:'#42606e',village:'#394956',villageEdge:'#997576',boundary:'#697d87'});
+const ATLAS_TOWNS=Object.freeze({Brighton:'#2e404d',Chili:'#293b46','East Rochester':'#3a4651',Gates:'#2e404a',Greece:'#293e49',Henrietta:'#293b48',Irondequoit:'#30434e',Penfield:'#283b47',Perinton:'#293e49',Pittsford:'#2c4049',Rochester:'#494439',Webster:'#2b3f4a'});
 class MapViewport {
   static level(scale) { return scale < .04 ? 0 : scale < .09 ? 1 : scale < .22 ? 2 : scale < .46 ? 3 : 4; }
   static minTier(level){return [3,2,1,0,0][Math.max(0,Math.min(4,level))];}
@@ -82,6 +86,7 @@ class RegionMap {
     ctx.strokeStyle='#eef4ee';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(left,b+2);ctx.lineTo(left,b+6);ctx.lineTo(end,b+6);ctx.lineTo(end,b+2);ctx.stroke();ctx.restore();
   }
   draw(ctx,w,h,project,scale,opts={}) {
+    const premium=opts.premium===true&&!opts.minimap,c=premium?ATLAS_COLOR:MAP_COLOR,townColors=premium?ATLAS_TOWNS:TOWN_COLOR;
     const fillItems=(items,fill,stroke)=>{
       if(!items.length)return;ctx.beginPath();
       for(const it of items)for(const poly of it.polygons)for(const ring of poly)RegionMap.path(ctx,ring,project,true);
@@ -89,47 +94,49 @@ class RegionMap {
       if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=1;ctx.stroke();}
     };
     ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
-    ctx.fillStyle=MAP_COLOR.outside;ctx.fillRect(0,0,w,h);
-    fillItems(this.water.filter(i=>/Ontario/i.test(i.name)),MAP_COLOR.water);
-    for(const it of this.towns)fillItems([it],TOWN_COLOR[it.name]||MAP_COLOR.land,MAP_COLOR.townEdge);
-    fillItems(this.centers.filter(it=>it.kind==='village'),MAP_COLOR.village,MAP_COLOR.villageEdge);
+    ctx.fillStyle=c.outside;ctx.fillRect(0,0,w,h);
+    fillItems(this.water.filter(i=>/Ontario/i.test(i.name)),c.water);
+    for(const it of this.towns)fillItems([it],townColors[it.name]||c.land,c.townEdge);
+    fillItems(this.centers.filter(it=>it.kind==='village'),c.village,c.villageEdge);
     // Rochester/East Rochester use their actual municipal fill, not an invented
     // extra city overlay. Village borders remain visible at every zoom.
 
-    fillItems(this.water.filter(i=>!/Ontario/i.test(i.name)),MAP_COLOR.water,MAP_COLOR.shore);
+    fillItems(this.water.filter(i=>!/Ontario/i.test(i.name)),c.water,c.shore);
     ctx.save();
     if(this.outline.length){ctx.beginPath();for(const it of this.outline)for(const poly of it.polygons)for(const ring of poly)RegionMap.path(ctx,ring,project,true);ctx.clip('evenodd');}
     if(MapViewport.level(scale)===4&&opts.buildings?.length){
       ctx.beginPath();for(const polygon of opts.buildings)for(const ring of polygon)RegionMap.path(ctx,ring,project,true);
-      ctx.fillStyle=MAP_COLOR.roof;ctx.fill('evenodd');ctx.strokeStyle=MAP_COLOR.roofEdge;ctx.lineWidth=.66;ctx.stroke();
+      ctx.fillStyle=c.roof;ctx.fill('evenodd');ctx.strokeStyle=c.roofEdge;ctx.lineWidth=.66;ctx.stroke();
     }
-    const buckets=[[],[],[],[],[]],minTier=MapViewport.minTier(MapViewport.level(scale));
+    const buckets=[[],[],[],[],[]],level=MapViewport.level(scale),minTier=premium&&level===0?2:MapViewport.minTier(level);
     for(const f of opts.roads||[]){if(!f.points||f.points.length<2)continue;const tier=Number.isInteger(f.mapTier)?f.mapTier:RegionMap.roadClass(f.tags?.highway);if(tier<minTier||tier>4)continue;buckets[tier].push(f);}
     buckets.forEach((group,tier)=>{
       if(!group.length)return;ctx.beginPath();for(const f of group)RegionMap.path(ctx,f.points,project);
-      ctx.strokeStyle=opts.minimap?['#617577','#bfcdc6','#d0d8ca','#e5e5d1','#dec58b'][tier]:[MAP_COLOR.minor,MAP_COLOR.local,MAP_COLOR.arterial,MAP_COLOR.main,MAP_COLOR.highway][tier];
-      ctx.lineWidth=opts.minimap?[.55,1.05,1.45,1.9,2.65][tier]:RegionMap.roadWidth(tier,scale);ctx.globalAlpha=opts.minimap?[.45,.82,.88,.95,.92][tier]:[.44,.72,.78,.88,.94][tier];ctx.stroke();
+      const width=opts.minimap?[.55,1.05,1.45,1.9,2.65][tier]:RegionMap.roadWidth(tier,scale);
+      if(premium&&tier===4){ctx.strokeStyle='#101a23';ctx.lineWidth=width+1.7;ctx.globalAlpha=.88;ctx.stroke();}
+      ctx.strokeStyle=opts.minimap?['#617577','#bfcdc6','#d0d8ca','#e5e5d1','#dec58b'][tier]:[c.minor,c.local,c.arterial,c.main,c.highway][tier];
+      ctx.lineWidth=width;ctx.globalAlpha=opts.minimap?[.45,.82,.88,.95,.92][tier]:premium?[.53,.72,level===0?.42:.80,.88,.98][tier]:[.44,.72,.78,.88,.94][tier];ctx.stroke();
     });ctx.globalAlpha=1;
     if(RegionMap.railVisible===true)RegionMap.drawRail?.(ctx,w,h,project,scale,!!opts.minimap);
     ctx.restore();
-    if(this.outline.length){ctx.beginPath();for(const it of this.outline)for(const poly of it.polygons)for(const ring of poly)RegionMap.path(ctx,ring,project,true);ctx.strokeStyle=MAP_COLOR.boundary;ctx.lineWidth=1.65;ctx.stroke();}
+    if(this.outline.length){ctx.beginPath();for(const it of this.outline)for(const poly of it.polygons)for(const ring of poly)RegionMap.path(ctx,ring,project,true);ctx.strokeStyle=c.boundary;ctx.lineWidth=premium?1.25:1.65;ctx.stroke();}
     if(opts.labels!==false){
-      ctx.textAlign='center';ctx.textBaseline='middle';const placed=[];
+      ctx.textAlign='center';ctx.textBaseline='middle';const placed=premium?[...(opts.reservedLabels||[])]:[];
       const label=(name,at,size,weight,color,pad=10)=>{
         const [x,y]=project(at);if(x<0||y<0||x>w||y>h)return false;
         ctx.font=`${weight} ${size}px system-ui,sans-serif`;const a=ctx.measureText(name).width/2+pad,b=size/2+4;
         const box=[x-a,y-b,x+a,y+b];if(placed.some(p=>p[0]<box[2]&&p[2]>box[0]&&p[1]<box[3]&&p[3]>box[1]))return false;
-        placed.push(box);ctx.strokeStyle='#142227';ctx.lineWidth=3;ctx.strokeText(name,x,y);ctx.fillStyle=color;ctx.fillText(name,x,y);return true;
+        placed.push(box);ctx.strokeStyle=premium?'#121c27':'#142227';ctx.lineWidth=premium?3.5:3;ctx.strokeText(name,x,y);ctx.fillStyle=color;ctx.fillText(name,x,y);return true;
       };
       for(const it of this.water)if(/Ontario/.test(it.name)){
         const [x,y,X,Y]=it.boxes[0];label(it.name.toUpperCase(),[(x+X)/2,y+(Y-y)*.45],11,600,'#92c8e2');
       }
       if(scale<.22){
-        for(const it of this.centers)if(it.kind==='city')label(it.name.toUpperCase(),it.label_at,14,800,'#fff1cf');
-        if(opts.townLabels||scale>1/165)for(const it of this.towns)if(it.kind!=='city')label(it.name,it.label_at,10,600,'#d5dfd9');
+        for(const it of this.centers)if(it.kind==='city')label(it.name.toUpperCase(),it.label_at,premium?17:14,800,'#fff1cf');
+        if(opts.townLabels||scale>1/165)for(const it of this.towns)if(it.kind!=='city')label(it.name,it.label_at,premium?12:10,600,'#d5dfd9');
         if(opts.centerLabels||scale>1/110)for(const it of this.centers)if(it.kind==='village'){
           const name=it.name==='East Rochester'?'East Rochester':it.name+' Village';
-          label(name,it.label_at,9,700,'#f0dfb9',5);
+          label(name,it.label_at,premium?11:9,700,'#f0dfb9',5);
         }
       }
       if(opts.streetLabels&&scale>=.11){

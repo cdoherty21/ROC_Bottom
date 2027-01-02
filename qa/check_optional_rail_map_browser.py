@@ -19,7 +19,7 @@ try:
   ready(page)
   page.evaluate("""()=>{window.qaCounts={full:0,mini:0};const draw=RegionMap.drawRail;RegionMap.drawRail=(...args)=>{qaCounts[args[5]?'mini':'full']++;return draw(...args)};}""")
   page.keyboard.press('m');page.wait_for_selector('#gps-map:not([hidden])',timeout=120000);page.wait_for_function('roc3d.gps().viewport.roads.length>0',timeout=180000)
-  page.locator('#gps-legend summary').click()
+  if not page.locator('#gps-legend').evaluate('(e)=>e.open'):page.locator('#gps-legend summary').click()
   assert page.locator('.gps-rails').is_hidden()
   before=snap(page);assert before['rail'] is False and before['button']=='false' and before['counts']=={'full':0,'mini':0},before
   page.screenshot(path=str(out/'01-default-off.png'))
