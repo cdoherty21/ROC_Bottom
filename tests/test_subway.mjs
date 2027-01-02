@@ -34,7 +34,20 @@ test('published browser integration and validated surface landing',()=>{
  const manifest=JSON.parse(fs.readFileSync(new URL('../cloud/game_files.json',import.meta.url)));
  assert.equal(manifest['/subway3d.js'],'subway3d.js');assert.equal(manifest['/subway_core.mjs'],'subway_core.mjs');
  const entry=fs.readFileSync(new URL('../play3d.js',import.meta.url),'utf8');assert.match(entry,/if \(subway\.draw\(realDt\)\).*return/);
- assert.match(entry,/surface:s=>fastTravelWaypoint/);assert.match(entry,/canSurface:s=>.*regionMap.*world\?\.chunks/);
+ const anchor=entry.slice(entry.indexOf('function subwayAnchor(s)'),entry.indexOf('const subway=createSubway'));
+ assert.match(anchor,/regionMap.*world\.chunks/);
+ assert.match(anchor,/loaded\(xx,yy\).*Water\.waterAt\(xx,yy\).*characterSolid\(xx,yy,zz/);
+ const bridge=entry.slice(entry.indexOf('const subway=createSubway'),entry.indexOf('subwayPortalSolid=subway.worldSolid'));
+ assert.match(bridge,/prefetch:s=>.*regionMap.*world\.chunks.*stream\.tick/);
+ assert.match(bridge,/surface:a=>\{/);assert.match(bridge,/if\(!loaded\(x,y\)\|\|Water\.waterAt\(x,y\)\)return false/);
+ assert.match(bridge,/characterSolid\(x,y,z,\{includeOccupied:true\}\)/);
+ assert.doesNotMatch(bridge,/fastTravelWaypoint\(|respawnAt\(/,'subway never invokes the loading/fast-travel pipeline');
+ assert.match(entry,/subway\.worldTick\(realDt\)/);
+ const room=fs.readFileSync(new URL('../subway3d.js',import.meta.url),'utf8');
+ assert.match(room,/subwayWalk\(/);assert.match(room,/px<\.72.*DOOR_Z/);
+ assert.match(room,/trip\.seated&&open&&px>1\.86&&trip\.alight\(\)/);
+ assert.match(room,/pz>=STAIR\.entry-\.02&&pz>beforeZ/);
+ assert.doesNotMatch(room,/fastTravelWaypoint\(|respawnAt\(/);
 });
 
 test('original fictional station entrance floor and walk-through train doors',()=>{
