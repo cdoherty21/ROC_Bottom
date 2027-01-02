@@ -105,12 +105,12 @@ export function officerModel(i, agency='city') {
   const state=agency==='state', base=CIVILIANS[i % CIVILIANS.length];
   const look={...base,name:undefined,hoodie:state?0x74777a:0x202c40,jeans:state?0x74777a:0x1b2535,shoe:0x101113,sole:0x141518,
     beard:!state&&!!base.beard,hairStyle:base.female?'Hair_Buns':'Hair_Buzzed',glasses:undefined,
-    outfit:{top:state?'statePatrol':'cityPatrol',bottom:'slacks',feet:'boots',hat:state?'campaign':i%4===0?'police':null}};
+    outfit:{top:state?'statePatrol':'cityPatrol',bottom:'patrolSlacks',feet:'boots',hat:state?'campaign':i%4===0?'police':null}};
   if(humanoidReady()){
     const rig=makeSkinned(look,{height:base.height,shadows:false}),g=new THREE.Group();
-    g.add(rig.root);g.userData.anim=new ClipAnimator(rig,{seed:i*2.3});rig.mixer.update(0);g.userData.patrolAgency=state?'state':'city';return g;
+    g.add(rig.root);g.userData.anim=new ClipAnimator(rig,{seed:i*2.3});rig.mixer.update(0);g.userData.pedRig=rig;g.userData.actorHeight=base.height;g.userData.patrolAgency=state?'state':'city';return g;
   }
-  const rig=makeHuman(look,{shadows:false,detail:false});rig.root.userData.anim=new Animator(rig,{seed:i*2.3,walk:1.4,run:5});rig.root.userData.patrolAgency=state?'state':'city';return rig.root;
+  const rig=makeHuman(look,{shadows:false,detail:false});rig.root.userData.anim=new Animator(rig,{seed:i*2.3,walk:1.4,run:5});rig.root.userData.pedRig=rig;rig.root.userData.actorHeight=base.height;rig.root.userData.patrolAgency=state?'state':'city';return rig.root;
 }
 function billboard(ad) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 256; const g = c.getContext('2d');

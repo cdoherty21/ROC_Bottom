@@ -257,7 +257,13 @@ TOPS.cityPatrol = {...TOPS.uniform, hang:1.0,
   }};
 TOPS.statePatrol = {...TOPS.uniform,
   cover:(A,i,L)=>patrolTorso(A,i,L)||patrolSleeve(A,i,L),
+  shape:(A,i,L)=>region(A,i)==='torso'&&Y(A,i)>L.collar-.055*A.m?.013:0,
   part:(A,i,L)=>patrolPatch(A,i)?PART.print:TOPS.uniform.part(A,i,L)};
+BOTTOMS.patrolSlacks={...BOTTOMS.slacks,thick:.018,ease:.060,drape:28,
+  shape:(A,i,L)=>region(A,i)==='torso'&&Y(A,i)>L.waist-.05*A.m?.012:.004,
+  part:(A,i,L)=>{const r=region(A,i),b=A.bonePos[nameOf(A,i)],m=A.m;
+    if(r==='thigh'||r==='calf')return Math.abs(X(A,i))>Math.abs(b.x)+.025*m&&Math.abs(Z(A,i)-b.z)<.045*m?PART.print:PART.cloth;
+    return BOTTOMS.slacks.part(A,i,L);}};
 
 export const WARDROBE = {tops: Object.keys(TOPS), bottoms: Object.keys(BOTTOMS), feet: Object.keys(FEET), hats: ['beanie', 'cap', 'police', 'campaign']};
 
@@ -641,41 +647,79 @@ function wardrobePalettes(look,top,bottom,feet){
     feet:[shoeC,dark(shoeC,.7),0x999da2,dark(shoeC,.6),look.sole??0x151719,0xc5c7c9,0x171718,0xffffff]};
   return {
     top: [topC, look.sleeves != null ? look.sleeves : top === 'tee' ? dark(topC, .85) : dark(topC, .78), 0xc9ccd1, dark(topC, .55), 0xeeeeee, top === 'statePatrol' ? 0xbfc4cc : 0xd4af37, 0x2a1c12, top === 'statePatrol' ? 0x313946 : top === 'uniform' ? 0xb98a2e : C(look.accent ?? 0xf2f0ea)],
-    bottom: [botC, dark(botC, .8), 0xb08d57, bottom === 'jeans' ? C(0xa4824f).lerp(C(botC), .35) : dark(botC, .6), 0xeeeeee, 0xd4af37, bottom === 'slacks' ? 0x0b0b0c : 0x3b2616, bottom === 'slacks' ? (top === 'statePatrol' ? 0x30333b : 0x7a6a3a) : dark(botC, .7)],
+    bottom: [botC, dark(botC, .8), 0xb08d57, bottom === 'jeans' ? C(0xa4824f).lerp(C(botC), .35) : dark(botC, .6), 0xeeeeee, 0xd4af37, (bottom === 'slacks'||bottom==='patrolSlacks') ? 0x0b0b0c : 0x3b2616, (bottom === 'slacks'||bottom==='patrolSlacks') ? (top === 'statePatrol' ? 0x30333b : 0x7a6a3a) : dark(botC, .7)],
     feet: [shoeC, dark(shoeC, .7), 0xc9ccd1, feet === 'sneakers' ? 0xf2f0ea : dark(shoeC, .6), look.sole ?? (feet === 'sneakers' ? 0xf2f0ea : 0x1a1410), 0xd4af37, 0x2a1c12, 0xffffff]};
 }
 
-let patrolLabel;
-function cityPatrolDetails(model,bones,A,topGeo){
-  const m=A.m,L=levels(A),y=L.chest-.065*m, x=A.bonePos.spine_03.x;
-  const positions=topGeo.attributes.position,pt=new THREE.Vector3();let z=-Infinity;
-  // Forward face in bind space, measured from the fitted garment (both bodies).
-  for(let i=0;i<positions.count;i++){
-    if(!patrolTorso(A,i,L))continue;
-    pt.fromBufferAttribute(positions,i).applyMatrix4(A.src.bindMatrix);
-    if(Math.abs(pt.x-x)<.12*m&&Math.abs(pt.y-y)<.075*m)z=Math.max(z,pt.z);
+const patrolTextures=new Map();
+function patrolPanelTexture(state,back){
+  const id=state?'state':back?'city-back':'city-front';
+  if(patrolTextures.has(id))return patrolTextures.get(id);
+  const c=document.createElement('canvas');c.width=512;c.height=512;
+  const ctx=c.getContext('2d');ctx.clearRect(0,0,512,512);
+  const box=(x,y,w,h,fill,stroke='#515861',lw=5)=>{ctx.fillStyle=fill;ctx.fillRect(x,y,w,h);ctx.strokeStyle=stroke;ctx.lineWidth=lw;ctx.strokeRect(x,y,w,h);};
+  const line=(pts,color,width)=>{ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();pts.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.stroke();};
+  const label=(x,y,w,h)=>{box(x,y,w,h,'#1c232c','#7b8089',5);ctx.fillStyle='#f2f3f6';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 62px sans-serif';ctx.fillText('POLICE',x+w/2,y+h/2,w-20);};
+  if(!state){
+    box(8,10,496,492,'#242d38','#424a54',7);
+    if(back){label(65,53,382,98);for(let y=240;y<452;y+=42)line([[34,y],[478,y]],'#45505d',6);}
+    else{
+      label(60,151,392,90);
+      for(let y=270;y<465;y+=42)line([[24,y],[488,y]],'#3a4653',6);
+      for(let x=35;x<490;x+=54)line([[x,265],[x,470]],'#313b48',3);
+      box(35,307,122,148,'#202a35','#4d5867',5);box(355,307,122,148,'#202a35','#4d5867',5);
+      box(37,45,52,90,'#20252b','#646c77',4);
+      for(let y=60;y<114;y+=10)line([[43,y],[83,y]],'#7f8993',3);
+      ctx.fillStyle='#d6dbe0';ctx.beginPath();ctx.moveTo(395,47);ctx.lineTo(442,47);ctx.lineTo(449,81);ctx.lineTo(418,112);ctx.lineTo(387,81);ctx.closePath();ctx.fill();
+      ctx.strokeStyle='#767d87';ctx.lineWidth=4;ctx.stroke();
+    }
+  }else{
+    line([[256,10],[256,506]],'#4d5257',7);
+    for(let y=68;y<506;y+=83){ctx.fillStyle='#333a40';ctx.beginPath();ctx.arc(256,y,6,0,Math.PI*2);ctx.fill();}
+    for(let x of [35,329]){
+      box(x,143,148,132,'rgba(109,113,117,.23)','#515760',5);
+      line([[x,143],[x+74,172],[x+148,143]],'#444a51',7);
+      ctx.fillStyle='#363c44';ctx.beginPath();ctx.arc(x+74,169,6,0,Math.PI*2);ctx.fill();
+    }
+    ctx.fillStyle='#60666d';for(let sx of [-1,1]){ctx.beginPath();ctx.moveTo(256+sx*31,0);ctx.lineTo(256+sx*130,0);ctx.lineTo(256+sx*80,82);ctx.closePath();ctx.fill();}
+    ctx.fillStyle='#d3d6d8';ctx.beginPath();ctx.moveTo(357,72);ctx.lineTo(395,72);ctx.lineTo(402,96);ctx.lineTo(376,123);ctx.lineTo(351,96);ctx.closePath();ctx.fill();
   }
-  if(!Number.isFinite(z))return;
-  if(!patrolLabel){
-    const c=document.createElement('canvas');c.width=256;c.height=72;
-    const ctx=c.getContext('2d');ctx.fillStyle='#131920';ctx.fillRect(0,0,256,72);
-    ctx.strokeStyle='#8b9199';ctx.lineWidth=4;ctx.strokeRect(3,3,250,66);
-    ctx.fillStyle='#e5e7eb';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 43px sans-serif';ctx.fillText('POLICE',128,38);
-    patrolLabel=new THREE.CanvasTexture(c);patrolLabel.colorSpace=THREE.SRGBColorSpace;
-  }
-  const g=new THREE.Group();g.name='city-patrol-trim';
-  const label=new THREE.Mesh(new THREE.PlaneGeometry(.153*m,.043*m),new THREE.MeshStandardMaterial({map:patrolLabel,roughness:.86}));label.name='patrol-label';g.add(label);
-  const emblem=new THREE.Mesh(new THREE.CircleGeometry(.016*m,6),new THREE.MeshStandardMaterial({color:0xbec6cc,metalness:.65,roughness:.42}));
-  emblem.position.set(.105*m,.044*m,-.009*m);g.add(emblem);
-  const pouchMat=new THREE.MeshStandardMaterial({color:0x171d25,roughness:.82});
-  for(const sx of [-1,1]){
-    const pouch=new THREE.Mesh(new THREE.BoxGeometry(.068*m,.052*m,.022*m),pouchMat);pouch.position.set(sx*.052*m,-.064*m,-.012*m);g.add(pouch);
-  }
-  const comms=new THREE.Mesh(new THREE.BoxGeometry(.033*m,.045*m,.018*m),pouchMat);
-  comms.position.set(-.101*m,.057*m,-.012*m);g.add(comms);
-  attach(model,bones,A,'spine_03',g,new THREE.Matrix4().makeTranslation(x,y,z+.004*m));
+  const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;patrolTextures.set(id,tex);return tex;
 }
-
+// Sample actual dressed geometry in bind space and bind the overlay to the same
+// nearest garment skin weights. This preserves its fit as chest and spine move.
+function fittedPatrolPanel(model,bones,A,topGeo,rebindFn,shadows,state,back=false){
+  const m=A.m,L=levels(A),cx=A.bonePos.spine_03.x,sign=back?-1:1;
+  const P=topGeo.attributes.position,J=topGeo.attributes.skinIndex,W=topGeo.attributes.skinWeight;
+  const inv=A.src.bindMatrix.clone().invert(),v=new THREE.Vector3(),samples=[];
+  const seen=new Set(topGeo.index.array);
+  const cy=A.bonePos.spine_03.z;
+  for(const i of seen){
+    if(!patrolTorso(A,i,L))continue;
+    v.fromBufferAttribute(P,i).applyMatrix4(A.src.bindMatrix);
+    if((v.z-cy)*sign>0)samples.push({i,x:v.x,y:v.y,z:v.z});
+  }
+  if(!samples.length)return;
+  const width=(state?.25:.26)*m,centerY=(state?L.chest-.04*m:L.chest-.11*m),height=(state?.25:.265)*m;
+  const ps=[],uv=[],sk=[],sw=[],idx=[],N=14;
+  for(let row=0;row<=N;row++)for(let col=0;col<=N;col++){
+    const x=cx+(col/N-.5)*width,y=centerY+(row/N-.5)*height;
+    let near=null,best=Infinity,front=sign===1?-Infinity:Infinity;
+    for(const a of samples){
+      const d=(x-a.x)**2+(y-a.y)**2;
+      if(d<best){best=d;near=a;}
+      if(d<(.034*m)**2)front=sign===1?Math.max(front,a.z):Math.min(front,a.z);
+    }
+    const z=(Number.isFinite(front)?front:near.z)+sign*.022*m;
+    v.set(x,y,z).applyMatrix4(inv);ps.push(...v.toArray());uv.push(back?1-col/N:col/N,row/N);
+    for(let j=0;j<4;j++){sk.push(J.getComponent(near.i,j));sw.push(W.getComponent(near.i,j));}
+    if(row<N&&col<N){const a=row*(N+1)+col,b=a+1,d=a+N+1,c=d+1;idx.push(a,b,d,b,c,d);}
+  }
+  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(ps,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  geo.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(sk,4));geo.setAttribute('skinWeight',new THREE.Float32BufferAttribute(sw,4));geo.setIndex(idx);geo.computeVertexNormals();geo.computeBoundingSphere();
+  const mat=new THREE.MeshStandardMaterial({map:patrolPanelTexture(state,back),transparent:state,alphaTest:.03,roughness:.88,side:THREE.DoubleSide});
+  const mesh=rebindFn({...A.src,geometry:geo},bones,mat,shadows);mesh.name=state?'trooper-shirt-trim':back?'patrol-back-panel':'patrol-label';model.add(mesh);
+}
 export function dress(model, bones, A, look, rebindFn, shadows, eyes) {
   if (eyes && look.glasses) eyewear(model, bones, A, eyes, look.glasses);
   const o = look.outfit || {}, m = A.m, kinds = [], meshes = [];
@@ -686,7 +730,10 @@ export function dress(model, bones, A, look, rebindFn, shadows, eyes) {
     const {geo} = garmentGeometry(A, kind, design); kinds.push(kind);
     const mesh = rebindFn({...A.src, geometry: geo}, bones, fabricMaterial(design.pattern, pal, m), shadows); mesh.name = 'garment:' + kind; meshes.push(mesh); model.add(mesh);
   }
-  if (top==='cityPatrol')cityPatrolDetails(model,bones,A,meshes[1].geometry);
+  if(top==='cityPatrol'||top==='statePatrol'){
+    fittedPatrolPanel(model,bones,A,meshes[1].geometry,rebindFn,shadows,top==='statePatrol');
+    if(top==='cityPatrol')fittedPatrolPanel(model,bones,A,meshes[1].geometry,rebindFn,shadows,false,true);
+  }
   if (TOPS[top].hood && !o.hat) for (const [b, mesh, at] of hoodMeshes(A, topC, m)) { if(mesh.material?.userData?.setFabricPalette)hoodMaterial=mesh.material;mesh.castShadow = shadows; attach(model, bones, A, b, mesh, at); }
   else if (TOPS[top].strings) for (const [b, mesh, at] of hoodMeshes(A, topC, m).slice(1)) attach(model, bones, A, b, mesh, at);
   if (o.hat) for (const [mesh, at] of hatMeshes(o.hat, A, {hat: look.hat ?? 0x2b2b30,hatScale:look.hatScale})) { mesh.traverse(x => { if (x.isMesh) x.castShadow = shadows; }); attach(model, bones, A, 'Head', mesh, at); }
