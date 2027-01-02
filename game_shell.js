@@ -201,7 +201,7 @@ export function createShell(api) {
     const panel = $('gs-panel'); currentPage = name; panel.dataset.page = name;
     const nav = name === 'pause' ? '' : '<nav class="roc-panel-tabs" aria-label="Game options">'+[['settings','Settings','settings'],['controls','Controls','controller'],['credits','Credits','info']].map(([id,label,glyph])=>`<button type="button" data-go="${id}" aria-pressed="${id===name}">${icon(glyph)}${label}</button>`).join('')+'</nav>';
     const header = `<header class="roc-panel-header"><div><div class="roc-ui-kicker">ROC BOTTOM <span> / </span>${name==='pause'?'GAME MENU':'OPTIONS'}</div><h2 id="gs-page-title">${names[name]}</h2></div>${name==='pause'?menuButton('resume','Resume','play',true):menuButton('back','Back','back')}</header>`;
-    const contents = name === 'settings' ? settingsHtml() : name === 'controls' ? controlsHtml() : name === 'credits' ? creditsHtml() : `<p class="gs-who">Connor · with Ringo</p><div class="gs-menu roc-pause-actions">${menuButton('settings','Settings','settings')}${menuButton('controls','Controls','controller')}${menuButton('credits','Credits','info')}${menuButton('respawn','Back to Liberty Pole','pin')}${api.airport?menuButton('airport','Rochester airport','map'):''}${api.sewer?menuButton('sewer','Fictional sewer tunnels','map'):''}${menuButton('title','Title screen','home')}</div>`;
+    const contents = name === 'settings' ? settingsHtml() : name === 'controls' ? controlsHtml() : name === 'credits' ? creditsHtml() : `<p class="gs-who">Connor · with Ringo</p><div class="gs-menu roc-pause-actions">${menuButton('settings','Settings','settings')}${menuButton('controls','Controls','controller')}${menuButton('credits','Credits','info')}${menuButton('respawn','Back to Liberty Pole','pin')}${api.station?menuButton('station','Rochester Amtrak','map'):''}${api.airport?menuButton('airport','Rochester airport','map'):''}${api.sewer?menuButton('sewer','Fictional sewer tunnels','map'):''}${menuButton('title','Title screen','home')}</div>`;
     panel.innerHTML = header+nav+`<div class="roc-panel-body">${contents}</div><footer class="roc-panel-footer"><span>${name==='settings'?'Changes are saved automatically.':name==='controls'?'Keyboard, mouse and controller support.':name==='credits'?'Made for the Flower City.':'Your progress stays saved.'}</span><span><kbd>Esc</kbd> ${name==='pause'?'Resume':'Back'}</span></footer>`;
     (name==='pause'?panel.querySelector('[data-go="resume"]'):panel.querySelector('[data-go="back"]'))?.focus({preventScroll:true});
   }
@@ -220,6 +220,7 @@ export function createShell(api) {
     if (go === 'resume') closePause();
     else if (go === 'back') returnFromPage();
     else if (go === 'respawn') { closePause(); api.respawn?.(); }
+    else if (go === 'station') { closePause(); api.station?.(); }
     else if (go === 'airport') { closePause(); api.airport?.(); }
     else if (go === 'sewer') { closePause(); api.sewer?.(); }
     else if (go === 'title') { api.onTitle?.(); playing = false; paused = false; pause.classList.add('gs-hide'); start.classList.remove('gs-hide'); $('gs-play-label').textContent='Story Mode'; $('gs-roam-label').textContent=saved()?'Continue Free Roam':'Free Roam';checkRelease(); }

@@ -6,17 +6,29 @@ const material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.78})
 const box=new THREE.BoxGeometry(), wheel=new THREE.CylinderGeometry(.47,.47,.2,12).rotateX(Math.PI/2);
 
 // Batch each car into a single reusable geometry, in local metres with +X forward.
-function carModel(kind,color) {
+function carParts(interior=false){
   const xyz=[],rgb=[],normals=[], paint=new THREE.Color();
   function part(x,h,z,l,w,d,tint,source=box) {
     const {position:p,normal:n}=source.attributes;
+    const start=xyz.length/3;
     paint.set(tint);
     for(const i of source.index.array) {
       xyz.push(x+p.getX(i)*l,h+p.getY(i)*w,z+p.getZ(i)*d);
-      rgb.push(paint.r,paint.g,paint.b);
+      const shade=interior ? .78+.18*n.getY(i)-.08*n.getX(i) : 1;
+      rgb.push(paint.r*shade,paint.g*shade,paint.b*shade);
       normals.push(n.getX(i),n.getY(i),n.getZ(i));
     }
+    return start;
   }
+  function finish(){
+    const g=new THREE.BufferGeometry();
+    for(const [name,values] of [['position',xyz],['normal',normals],['color',rgb]])g.setAttribute(name,new THREE.Float32BufferAttribute(values,3));
+    return g;
+  }
+  return {part,finish};
+}
+function carModel(kind,color) {
+  const {part,finish}=carParts();
   const dark=0x24282c, steel=0x84898c, ink=0x142739, yellow=0xf3b536;
   part(0,1,0,19.4,.35,3,dark);
   part(0,.83,0,20,.23,.27,steel);
@@ -66,9 +78,104 @@ function carModel(kind,color) {
       for(const u of [-8.6,-3,3,8.6])part(u,1.36,s*1.51,.6,.13,.08,yellow);
     }
   }
-  const g=new THREE.BufferGeometry();
-  for(const [name,values] of [['position',xyz],['normal',normals],['color',rgb]])g.setAttribute(name,new THREE.Float32BufferAttribute(values,3));
-  return g;
+  return finish();
+}
+
+// Local +X points towards the locomotive. Bake soft cabin lighting into the
+// vertex colours so each interior needs just one draw, including at night.
+export function railInterior(driver){
+  const {part,finish}=carParts(true);
+  const trim=0x172332,steel=0x8096a6,ivory=0xe1ddd3,light=0xfff3c8,gold=0xffbb3c;
+  const lamps=[];
+  if(driver){
+    part(6.2,4.39,0,4,.16,3,trim);
+    part(6.2,1.93,0,4,.16,3,trim);
+    part(4.3,3.1,0,.16,2.4,3,steel);
+    part(8.8,2.76,0,1.95,.24,2.64,gold);
+    part(8.04,2.55,0,.16,1.2,3,trim);
+    part(8.04,4.22,0,.2,.29,3,trim);
+    part(8.01,4.07,0,.08,.04,3,steel);
+    part(8.01,3.59,.46,.08,1.08,.062,trim);
+    part(7.63,2.84,0,.85,.36,2.95,0x374652);
+    part(7.57,3.036,0,.87,.035,2.95,steel);
+    part(7.76,3.09,0,.18,.15,2.95,trim);
+    for(const side of [-1,1]){
+      part(7.98,3.56,side*1.41,.22,1.16,.16,trim);
+      part(6.2,2.5,side*1.46,3.65,1.18,.1,0x47515e);
+      part(6.2,4.2,side*1.46,3.65,.3,.1,trim);
+      part(7.22,3.055,side*.72,.36,.18,.4,trim);
+      part(7.22,3.2,side*.72,.05,.26,.055,steel);
+      part(7.22,3.345,side*.72,.095,.09,.21,side<0?gold:0xb5332b);
+    }
+    for(let j=0;j<3;j++){
+      const z=(j-1)*.36;
+      part(7.43,3.15,z,.13,.27,.35,trim);
+      part(7.36,3.15,z,.02,.2,.30,0x0a171d);
+      part(7.34,3.23,z,.01,.012,.22,steel);
+    }
+    // Contiguous colour ranges let the displays change without extra meshes.
+    for(const side of [-1,1])for(let i=0;i<7;i++){
+      const h=.035+i*.014;
+      lamps.push(part(7.346,3.08+h/2,.36*side-.105+i*.035,.01,h,.022,trim));
+    }
+    for(const z of [-.062,.062]){
+      for(const [u,v] of [[0,1],[1,.5],[1,-.5],[0,-1],[-1,-.5],[-1,.5],[0,0]])
+        lamps.push(part(7.346,3.15+v*.072,z+u*.043,.01,u ? .06 : .013,u ? .014 : .076,trim));
+    }
+    for(let i=0;i<11;i++)part(7.18,3.07,-.4+i*.08,.055,.044,.054,[light,steel,gold,0xb5332b][i%4]);
+  }else{
+    part(0,1.45,0,19.6,.15,3,0x343e50);
+    part(0,4,0,19.6,.12,3,ivory);
+    for(const side of [-1,1]){
+      part(9.68*side,2.7,0,.14,2.5,3,ivory);
+      part(9.59*side,2.65,0,.06,2.25,.92,steel);
+      part(9.53*side,3,0,.06,.8,.62,trim);
+      part(0,2,side*1.48,19.6,1.1,.1,ivory);
+      part(0,2.51,side*1.41,19.6,.072,.18,steel);
+      part(0,3.76,side*1.48,19.6,.4,.12,ivory);
+      part(0,3.65,side*1.08,19.6,.08,.86,steel);
+      part(0,3.69,side*.68,19.6,.17,.08,trim);
+      part(0,3.59,side*.87,19.6,.04,.14,light);
+      part(0,3.918,side*.42,19.6,.04,.085,light);
+      for(let i=-6;i<=6;i++){
+        const x=i*1.34;
+        part(x,3.05,side*1.48,.17,1.13,.1,trim);
+        part(x,3.05,side*1.41,.11,1.13,.06,ivory);
+        if(i===6)continue;
+        for(const offset of [.59,1.13]){
+          const z=offset*side;
+          part(x,2.37,z,.15,1.05,.51,0x23476c);
+          part(x-.085,2.34,z,.026,.63,.43,0x54748b);
+          part(x-.11,2.31,z,.022,.43,.38,0xabbcc4);
+          part(x-.13,2.46,z,.02,.04,.09,trim);
+          part(x,2.92,z,.22,.27,.48,0x193758);
+          part(x,3.01,z,.23,.125,.36,0xd7e1dd);
+          part(x+.24,1.94,z,.57,.18,.52,0x315982);
+          part(x+.2,1.7,z,.38,.34,.36,trim);
+          part(x+.2,2.14,z-side*.257,.53,.071,.047,trim);
+        }
+      }
+    }
+  }
+  const mesh=new THREE.Mesh(finish(),new THREE.MeshBasicMaterial({vertexColors:true}));
+  if(driver){
+    const attr=mesh.geometry.attributes.color,digits=[63,6,91,79,102,109,125,7,127,111];
+    const off=new THREE.Color(0x213341),white=new THREE.Color(light),green=new THREE.Color(0x55e4c5),red=new THREE.Color(0xff684b);
+    let previous=-1;
+    mesh.userData.instruments=(mph,power,brakes)=>{
+      const state=mph*100+power*10+brakes;
+      if(previous===state)return;
+      previous=state;
+      for(let i=0;i<lamps.length;i++){
+        const digit=i<21?Math.floor(mph/10):mph%10;
+        const tint=i<7?(i<power?green:off):i<14?(i-7<brakes?red:off):(digits[digit]&(1<<(i%7))?white:off);
+        for(let k=lamps[i];k<lamps[i]+box.index.count;k++)attr.setXYZ(k,tint.r,tint.g,tint.b);
+      }
+      attr.addUpdateRange(lamps[0]*3,lamps.length*box.index.count*3);
+      attr.needsUpdate=true;
+    };
+  }
+  return mesh;
 }
 
 // Tile the sleeper and crushed stone pattern instead of drawing a mesh per tie.
@@ -188,6 +295,7 @@ export function createRailway(scene,low,ground) {
     traffic.tick(dt,actor);
     let used=0;
     for(const {pose,train,j} of traffic.nearby){
+      if(train===traffic.ride.train&&!traffic.ride.exterior&&j===traffic.ride.car)continue;
       const g=geometry(train,j);
       if(!pool[used]){
         const mesh=new THREE.Mesh(g,material);

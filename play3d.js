@@ -1,6 +1,8 @@
 import {assessedHouseFamily, assessedCommercialTheme} from '/architecture_core.mjs';
 import {FailureStateManager,failureOverlay} from '/failure_state.mjs';
 import {createFailureBody} from '/failure_body.mjs';
+import {createRailRide} from '/rail_ride.js';
+import {AMTRAK,FAIRPORT} from './rail_core.mjs';
 import {createRailway,buildRailTile,onRailBed,drawRailMap} from '/rail3d.js';
 import {verticalFov,visualGrade} from '/optics.mjs';
 import {lens,grain} from '/lens.js';
@@ -3152,8 +3154,8 @@ gps.setDestinations([
   {id:'casino',name:'The House Always Wins',area:'Genesee Crown downtown',point:ACT_ONE_SITES.a1Casino.road},
   {id:'pete',name:'Pete’s Easy Money',area:'Irondequoit',point:ACT_ONE_SITES.a1Pete.road},
   {id:'liberty',name:'Liberty Pole',area:'Downtown',point:[-689.763,527.321]},
-  {id:'amtrak',name:'Rochester Amtrak',area:'Central Avenue station approach',point:[-972.344,1116.31]},
-  {id:'fairport-rail',name:'Fairport rail crossing',area:'Railroad Street approach',point:[12379.289,-5873.125]},
+  {id:'amtrak',name:'Rochester Amtrak',area:'Central Avenue station approach',point:AMTRAK},
+  {id:'fairport-rail',name:'Fairport rail crossing',area:'Railroad Street approach',point:FAIRPORT},
   {id:'highfalls',name:'High Falls',area:'Commercial Street public approach',point:[-1512.285,872.215]},
   {id:'beach',name:'Ontario Beach & Pier',area:'Beach Avenue public approach',point:[-680.410,11765.558]},
   {id:'lift',name:'Fairport Lift Bridge',area:'North Main Street public approach',point:[12362.724,-6056.662]},
@@ -3193,7 +3195,7 @@ function subwayAnchor(s){
 const subway=createSubway(THREE,renderer,canvas,gps,{
  worldScene:scene,
  position:()=>me,
- canEnter:()=>me.ready&&SHELL?.playing&&!gps.opened&&!canvas.dataset.interior&&!REVIEW&&!controlsLocked()&&!SHELL?.paused&&!OW?.driving&&!OW?.carAction&&!OW?.story?.phoneOpen&&!OW?.wheelOpen&&!OW?.story?.story?.state?.active&&!OW?.police?.wanted?.stars&&!me.action,
+ canEnter:()=>me.ready&&!me.onTrain&&SHELL?.playing&&!gps.opened&&!canvas.dataset.interior&&!REVIEW&&!controlsLocked()&&!SHELL?.paused&&!OW?.driving&&!OW?.carAction&&!OW?.story?.phoneOpen&&!OW?.wheelOpen&&!OW?.story?.story?.state?.active&&!OW?.police?.wanted?.stars&&!me.action,
  before:()=>{writeSave();keys.clear();tapped.clear();document.exitPointerLock?.();},
  reset:()=>{keys.clear();tapped.clear();cam.aimHeld=false;},
  anchor:subwayAnchor,
@@ -3337,7 +3339,7 @@ function vehicleGroundAt(x,y,z){
 }
 
 let WEATHER = null, RADIO = null, LIFE = null, SHELL = null;
-function writeSave() { if(REVIEW||sibleyTour||driveDemo||storyPreview||failure.active||TRAVEL||FLIGHT?.active||subway.active)return false; try { const s = OW?.save?.(CLOCK); if (s) {
+function writeSave() { if(me.onTrain||REVIEW||sibleyTour||driveDemo||storyPreview||failure.active||TRAVEL||FLIGHT?.active||subway.active)return false; try { const s = OW?.save?.(CLOCK); if (s) {
     const floor=sibleyHall.height(me.x,me.y,me.z);
     if(!s.driving && floor!==null && floor>12) s.player.sibleyZ=floor;
     if(storyInterior.active)s.storyInterior=storyInterior.save();
@@ -3411,6 +3413,7 @@ function surfaceAt(x,y,z=me.z){
 }
 function update(dt) {
   if (!me.ready || failure.active || TRAVEL) return;
+  if (me.onTrain) { tapped.clear();return; }
   if (FLIGHT?.active) { tapped.clear(); FLIGHT.step(dt); return; }
   // Before the open-world drive/boarding early return: right stick and R3
   // must work both on foot and seated. Modals own their controls.
@@ -3548,7 +3551,7 @@ function placeCamera() {
     sun.position.copy(eye).addScaledVector(SUN_DIR, 400); sun.target.position.copy(eye);
     return;
   }
-  if (FLIGHT?.view(Math.min(.1, camDt))) {
+  if (trainRide.view()||FLIGHT?.view(Math.min(.1, camDt))) {
     sky.position.copy(camera.position); underlay.position.set(camera.position.x, camera.position.y - 40, camera.position.z); skyUniforms();
     const at = new THREE.Vector3(me.x, me.z, -me.y); sun.position.copy(at).addScaledVector(SUN_DIR, 400); sun.target.position.copy(at); SIGHT.value.copy(at);
     return;
@@ -3614,6 +3617,8 @@ const hydroFx = new Water.Hydro(scene);
 for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => hydroFx.enableAudio(), {once: true});
 // home: Liberty Pole (R, busted, out cold); otherwise the saved position when there is one (first load).
 function respawn(home = true) {
+  // A train can carry us well beyond the loaded streets around Liberty Pole.
+  if(home&&me.onTrain)return respawnAt({x:spawnPoint[0],y:spawnPoint[1],name:'Liberty Pole'},[],writeSave);
   if(home&&storyInterior.active){storyInterior.exit({force:true,saveNow:false,silent:true});storyInterior.clearPending();}
   finishImpact();
   if(!home && !REVIEW && sibleyTour){
@@ -3657,6 +3662,7 @@ document.body.append(travelEl);
 // Fast travel uses the same fade/stream path as emergency travel, but never
 // falls back to an unvalidated coordinate when the target fails to load.
 function mapTravelUnavailable(){
+  if(me.onTrain)return 'Stop and leave the train first.';
   if(storyInterior.active)return 'Return outside before fast travel.';
   if(FLIGHT?.active)return 'Land and leave the aircraft first.';
   if(subway.active)return 'Exit the subway before fast travel.';
@@ -3711,6 +3717,7 @@ function safeWaypointSpawn(tx,ty) {
   return best;
 }
 function respawnAt(site, lines = [], done = null, options = {}) {
+  if(me.onTrain)trainRide.abort();
   if(storyInterior.active){storyInterior.exit({force:true,saveNow:false,silent:true});storyInterior.clearPending();}
   finishImpact();
   if(regionMap&&!regionMap.contains(site.x,site.y)){if(options.strict)return false;site={x:spawnPoint[0],y:spawnPoint[1],name:'Liberty Pole'};lines=['Liberty Pole','Destination outside the story region; returned to the city.'];}
@@ -3881,7 +3888,7 @@ function sibleyThreshold(x,y,z){
 const missionInteriorSites={home:'a1Home',depot:'a1Depot',freight:'a1Freight',pittsford:'a1Pittsford',estate:'a1Irondequoit',casino:'a1Casino'};
 const storyInterior=createStoryInteriorRuntime(THREE,{canvas,renderer,keys,hero:()=>hero,anim:()=>heroAnim,world:scene,story:()=>OW?.story,companion:()=>OW?.ringo,toast,
   saveNow:writeSave,input:()=>input,paused:()=>!SHELL?.playing||!!SHELL?.paused,wakeVisible:()=>!TRAVEL&&travelEl.style.opacity==='0'&&travelEl.style.pointerEvents==='none',
-  canEnter:()=>!!(me.ready&&actorStartup.ready&&SHELL?.playing&&!SHELL?.paused&&!REVIEW&&!TRAVEL&&!FLIGHT?.active&&!subway.active&&!OW?.driving&&!OW?.carAction&&!OW?.story?.phoneOpen&&!OW?.wheelOpen&&!canvas.dataset.interior&&!gps.opened),
+  canEnter:()=>!!(me.ready&&!me.onTrain&&actorStartup.ready&&SHELL?.playing&&!SHELL?.paused&&!REVIEW&&!TRAVEL&&!FLIGHT?.active&&!subway.active&&!OW?.driving&&!OW?.carAction&&!OW?.story?.phoneOpen&&!OW?.wheelOpen&&!canvas.dataset.interior&&!gps.opened),
   validAnchor:p=>loaded(p.x,p.y)&&Math.hypot(me.x-p.x,me.y-p.y)<.7&&Number.isFinite(p.z)&&!characterSolid(p.x,p.y,p.z,{includeOccupied:true})&&(gregDoorNear(p.x,p.y)||groundSurfaceAt(p.x,p.y,true)!=='vehicle'),
   outdoorAnchor:id=>{if(id==='greg')return gregDoorNear(me.x,me.y)?{x:me.x,y:me.y,z:me.z,heading:me.heading}:null;const site=ACT_ONE_SITES[missionInteriorSites[id]];return site&&Math.hypot(me.x-site.walk[0],me.y-site.walk[1])<12?{x:me.x,y:me.y,z:me.z,heading:me.heading}:null;},
   restoreAnchor:p=>{for(const r of [0,.5,1,1.5,2,2.5])for(let i=0;i<16;i++){const x=p.x+r*Math.cos(i*Math.PI/8),y=p.y+r*Math.sin(i*Math.PI/8),z=walkGroundAt(x,y,p.z+.5);if(loaded(x,y)&&Number.isFinite(z)&&Math.abs(z-p.z)<.9&&(gregDoorNear(x,y)||groundSurfaceAt(x,y,true)!=='vehicle')&&!characterSolid(x,y,z,{includeOccupied:true})){Object.assign(me,{x,y,z,drawZ:z,heading:p.heading,vx:0,vy:0,vz:0,speed:0,grounded:true});return true;}}return false;},
@@ -3891,7 +3898,18 @@ const storyInterior=createStoryInteriorRuntime(THREE,{canvas,renderer,keys,hero:
 
 const rooms = interiors(THREE, scene, renderer, canvas, insideRing,
   (x,y) => !colliderHit(x,y,walkGroundAt(x,y)), walkGroundAt, () => {keys.clear(); tapped.clear(); reviewControls?.clearMotion();}, room=>coatScene(room,LOW,true));
-const sewers=createFictionalSewers(THREE,{R:RAPIER,renderer,canvas,low:LOW,reset:()=>{keys.clear();tapped.clear();reviewControls?.clearMotion();},canEnter:()=>!!(me.ready&&SHELL?.playing&&!storyInterior.active&&!subway.active&&!OW?.driving&&!OW?.carAction&&!controlsLocked()&&!gps.opened&&!REVIEW)});
+const sewers=createFictionalSewers(THREE,{R:RAPIER,renderer,canvas,low:LOW,reset:()=>{keys.clear();tapped.clear();reviewControls?.clearMotion();},canEnter:()=>!!(me.ready&&!me.onTrain&&SHELL?.playing&&!storyInterior.active&&!subway.active&&!OW?.driving&&!OW?.carAction&&!controlsLocked()&&!gps.opened&&!REVIEW)});
+const trainRide=createRailRide({rail,me,hero,scene,camera,rig,cam,keys,tapped,input,toast,save:writeSave,
+  canUse:()=>me.ready&&SHELL?.playing&&!SHELL.paused&&!REVIEW&&!controlsLocked()&&!gps.opened&&!inspector.open&&
+    !OW?.story?.phoneOpen&&!OW?.wheelOpen&&!OW?.shopOpen&&!storyInterior.active&&!subway.active&&!sewers.active&&!canvas.dataset.interior&&
+    (me.onTrain||(!OW?.driving&&!OW?.carAction&&!FLIGHT?.active&&!me.action&&!impactBody&&!me.swimming&&me.grounded&&
+      !OW?.police?.wanted?.stars&&!(OW?.story?.enabled&&OW.story.story.state.active)&&!OW?.sideMissions?.core.state.active&&!OW?.jobs?.active)),
+  ground:(x,y,h)=>{
+    if(!loaded(x,y)||Water.waterAt(x,y))return null;
+    const z=walkGroundAt(x,y,h+.5);
+    return Number.isFinite(z)&&!characterSolid(x,y,z+.06,{includeOccupied:true})?z:null;
+  }
+});
 function loop(now) {
   const realDt=Math.max(0,(now-last)/1000),dt=Math.min(.25,realDt); last=now;
   RADIO?.setCinematicMuted(!!OW?.story?.cinematic?.active);
@@ -3937,7 +3955,7 @@ function loop(now) {
   }
   if (me.ready && loadWait) { loadWait = 0; document.getElementById('loadReport')?.remove(); }
   settleStartupActor(now);
-  input?.poll(navigator.getGamepads?.(),OW?.driving||FLIGHT?.flying?'drive':'walk');
+  input?.poll(navigator.getGamepads?.(),me.onTrain||OW?.driving||FLIGHT?.flying?'drive':'walk');
   failure.tick(realDt);
   const failing=failure.active;
   // Consume the shell transition before stepping gameplay. Returning from a
@@ -3948,28 +3966,30 @@ function loop(now) {
   quietWorld(audioBlocked&&!failing);
   if(paused||controlsLocked()){keys.clear();tapped.clear();}
   const sdt=dt*(failing?failure.timeScale:(OW?.timeScale??1)),ambientDt=failing?sdt:dt;
-  rooms.street(now,me,chunks,me.ready && !paused && !controlsLocked() && !OW?.story?.interiorPlan && !OW?.driving && !FLIGHT?.active && me.grounded);
+  rooms.street(now,me,chunks,me.ready && !me.onTrain && !paused && !controlsLocked() && !OW?.story?.interiorPlan && !OW?.driving && !FLIGHT?.active && me.grounded);
   SHELL?.tick(dt); if (!paused) { WEATHER?.tick(ambientDt); LIFE?.tick(ambientDt); }
   if (!paused && CLOCK) { CLOCK.tick(ambientDt); if (CLOCK.running && (skyT -= ambientDt) <= 0) { skyT = 2; WEATHER?.setSky(skyAt(CLOCK.hour)); } }
   if (!paused && !controlsLocked() && me.ready && OW && (saveT += dt) > 20) { saveT = 0; writeSave(); }
   RADIO?.tick(ambientDt); tickStreet(); tickCars(); tickParked(camera.position);
-  if(me.ready&&!TRAVEL&&!paused&&!controlsLocked()){
+  trainRide.controls(sdt,paused);
+  if(me.ready&&!TRAVEL&&!paused&&!controlsLocked()&&(!me.onTrain||SHELL?.playing)){
     const actor=OW?.driving?OW.car:me;
     rail.tick(sdt,{x:actor.x,y:actor.y,z:actor.z,radius:OW?.driving?3.6:.46});
+    trainRide.sync();
   }
   if(failure.cinematic){failureBody?.tick(Math.min(.15,realDt*failure.timeScale));}
   else if(!paused&&!controlsLocked())for (let left = sdt; left > 1e-4; left -= 1 / 60) update(Math.min(left, 1 / 60));
   // A trigger during a movement substep takes effect before the next one.
   // Never stay under the street: a spawn height read before the terrain under it had loaded (or any other
   // slip) leaves the player below the walk surface, and nothing below it pushes back up.
-  if (me.ready && !failure.active && !OW?.driving && !OW?.carAction && !FLIGHT?.active) { const g = walkGroundAt(me.x, me.y, me.z); if (me.z < g - .6) { me.z = g + .05; me.vz = 0; } }
+  if (me.ready && !me.onTrain && !failure.active && !OW?.driving && !OW?.carAction && !FLIGHT?.active) { const g = walkGroundAt(me.x, me.y, me.z); if (me.z < g - .6) { me.z = g + .05; me.vz = 0; } }
   if(!paused&&OW&&me.ready&&!TRAVEL&&!FLIGHT?.quiet) OW.postUpdate(Math.min(failure.active?dt*failure.timeScale:sdt,.1));
   FLIGHT?.tick(dt, now);
   input?.end();
   camDt = failure.cinematic?sdt:dt; if (me.ready) placeCamera();
   if (me.ready&&!failure.active&&!audioBlocked) hydroFx.tick(dt, me, camera); else hydroFx.quietAudio();
-  sceneAudio(dt,{active:me.ready&&!audioBlocked&&!failing,rain:WEATHER?.kind==='rain'?1:0,wind:WEATHER?.kind==='rain'?.8:.4,trafficCars:OW?.traffic?.cars||[],player:me,listenerRight:{x:camera.matrixWorld.elements[0],y:-camera.matrixWorld.elements[2]},screenedBy:(x,y,z)=>colliderHit(x,y,z,0),cabin:!!OW?.driving,hour:CLOCK?.hour??12,night:(CLOCK?.hour??12)<6||(CLOCK?.hour??12)>20,water:!!Water.waterAt(me.x,me.y)});
-  if (me.ready && SHARED && !controlsLocked()) sharedTick(dt, now);
+  sceneAudio(dt,{active:me.ready&&!audioBlocked&&!failing,train:me.onTrain ? .18+me.speed/27 : 0,rain:WEATHER?.kind==='rain'?1:0,wind:WEATHER?.kind==='rain'?.8:.4,trafficCars:OW?.traffic?.cars||[],player:me,listenerRight:{x:camera.matrixWorld.elements[0],y:-camera.matrixWorld.elements[2]},screenedBy:(x,y,z)=>colliderHit(x,y,z,0),cabin:!!OW?.driving,hour:CLOCK?.hour??12,night:(CLOCK?.hour??12)<6||(CLOCK?.hour??12)>20,water:!!Water.waterAt(me.x,me.y)});
+  if (me.ready && SHARED && !me.onTrain && !controlsLocked()) sharedTick(dt, now);
   if(!renderer.shadowMap.autoUpdate&&me.ready&&(failure.cinematic||me.speed>.1||!me.grounded)&&now-lastShadow>140){renderer.shadowMap.needsUpdate=true;lastShadow=now;}
   const mode = worldFrameMode({opaque:!!SHELL?.opaqueMenu, paused, ready:me.ready,
     warmed:worldWarmed, dirty:renderDirty, previous:lastFrameMode, elapsed:now-lastPresented});
@@ -4043,7 +4063,8 @@ async function start() {
   // A choice queues once; the world cannot be interacted with before me.ready.
   let selectedMode=null;
   const initShell=()=>SHELL = createShell({ready: () => me.ready&&actorStartup.ready, coverDirect:!REVIEW, respawn: (...a) => { FLIGHT?.abort(); return respawn(...a); },
-    airport: () => { if (!FLIGHT?.airport || OW?.driving || !me.ready || controlsLocked()) { toast(OW?.driving ? 'Get out of the car first.' : 'The airport is not available right now.'); return; } FLIGHT.abort(); respawnAt(RAMP, ['Rochester airport', 'The club planes on the ramp are yours to fly. Walk up to any parked aircraft and press E.'], () => { cam.yaw = RAMP.heading - Math.PI / 2; writeSave(); }, {strict: true, spot: RAMP}); },
+    station: () => fastTravelWaypoint(AMTRAK,"Rochester Amtrak",{fromMap:true}),
+    airport: () => { if (me.onTrain || !FLIGHT?.airport || OW?.driving || !me.ready || controlsLocked()) { toast(OW?.driving ? 'Get out of the car first.' : 'The airport is not available right now.'); return; } FLIGHT.abort(); respawnAt(RAMP, ['Rochester airport', 'The club planes on the ramp are yours to fly. Walk up to any parked aircraft and press E.'], () => { cam.yaw = RAMP.heading - Math.PI / 2; writeSave(); }, {strict: true, spot: RAMP}); },
     sewer:()=>{if(!sewers.enter())toast('The fictional underground area is available on foot during normal play.');}, onStart: mode => { selectedMode=mode; OW?.story?.enable(mode==='story');
       if(!storyPreview){try{const raw=JSON.parse(localStorage.getItem(SAVE_KEY));if(raw?.storyInterior&&!raw.driving&&(mode==='story'||raw.storyInterior.id==='greg'))storyInterior.restore(raw.storyInterior);}catch{}}else storyInterior.clearPending();
       if (SHELL?.settings.radio && OW?.driving) RADIO.toggle(true); },
@@ -4131,7 +4152,7 @@ async function start() {
     const data = await airportRequest;
     FLIGHT = createFlight({scene, camera, me, cam, hero, low: LOW, toast, data, viewDistance:streetViewDistance, wantFar: true, grass: GROUND_PLAIN.color, chunks, colliderHit, walkGroundAt, groundAt, loaded, waterAt: (x, y) => Water.waterAt(x, y),
       hard: (x, y) => groundSurfaceAt(x, y, true) === 'vehicle', contains: (x, y) => !regionMap || regionMap.contains(x, y), flightContains: (x,y) => !regionMap||regionMap.containsFlight(x,y), input: () => input, hurt: (n, why) => OW?.hurt?.(n, why), driving: () => !!OW?.driving || !!OW?.carAction,
-      busy: () => controlsLocked() || inspector.open || !!SHELL?.paused || !!gps.opened || !!OW?.story?.phoneOpen || !!OW?.wheelOpen, playing: () => !!SHELL?.playing || HOLD, season: () => WEATHER?.season, pixels: () => canvas.height,
+      busy: () => me.onTrain || controlsLocked() || inspector.open || !!SHELL?.paused || !!gps.opened || !!OW?.story?.phoneOpen || !!OW?.wheelOpen, playing: () => !!SHELL?.playing || HOLD, season: () => WEATHER?.season, pixels: () => canvas.height,
       world: () => ({hour: CLOCK?.hour ?? SAVE?.hour ?? 19, rain: WEATHER?.kind === 'rain'}), anim: dt => heroAnim.update(dt, {speed: 0, heading: me.heading, grounded: false, vz: -3}),
       horizon: v => { underlay.visible = !v; },
       range(d) { sky.scale.setScalar((d + 200) / (streetViewDistance + 200)); underlay.scale.setScalar((d + 150) / (streetViewDistance + 150)); if (WEATHER) { WEATHER.api.viewDistance = d; WEATHER.apply(); } else { scene.fog.near = d * .45; scene.fog.far = d; } }});
@@ -4140,7 +4161,7 @@ async function start() {
   try {
     const data = gameplayData;
     if (data && qs.get('openworld') !== '0') OW = createOpenWorld({scene, rail, camera, renderer, physics, physicsDrive:new RapierDriveAdapter(physics,preparePhysics), me, cam, keys, input, colliderHit, characterSolid, vehicleHullHit, walkGroundAt, vehicleGroundAt, groundAt, loaded, Water, hero, gps, toast, shake: a => rig.shake(a), cinematic: () => { rig.cinematic = !rig.cinematic; toast(rig.cinematic ? 'Cinematic camera' : 'Chase camera'); },
-      saveNow:writeSave, storyInterior, gregNear:()=>gregDoorNear(me.x,me.y), gregEntry:()=>gregDoorNear(me.x,me.y)&&storyInterior.enter({layout:STORY_INTERIORS.greg},{x:me.x,y:me.y,z:me.z,heading:me.heading}), wardrobeReady:()=>actorWardrobeSettled, stream: () => stream, serviceFixtures:(x,y,r)=>[...chunks.values()].flatMap(c=>c.group?.userData?.surveyObjects||[]).filter(f=>['mailbox_home','post_box','bin'].includes(f.k)&&Math.hypot(f.x-x,f.y-y)<r).sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y)).slice(0,48), sidewalkAt:(x,y)=>groundSurfaceAt(x,y,true), audioSurfaceAt:(x,y,z)=>surfaceAt(x,y,z), data, demoCar:driveDemo, low: LOW, firstPerson: () => rig.first, review:!!REVIEW, reviewFlying:()=>reviewControls?.flying, storage:reviewStorage, storyPreview, busy: () => controlsLocked()||!!impactBody||inspector.open||!!SHELL?.paused||!!FLIGHT?.active, playing:()=>!!SHELL?.playing&&!SHELL?.paused&&!controlsLocked(), failureActive:()=>failure.active, failure:(kind,reset)=>kind==='flatlined'?failure.TriggerFlatlined(reset):failure.TriggerCuffed(reset), storyTransit,storyStart:site=>{if(!site?.walk)return false;return respawnAt({x:site.walk[0],y:site.walk[1],name:site.label},['DAY ONE','Morning Shift & Commercial Freight'],()=>{storyInterior.requestWake();OW?.story?.route();writeSave();},{strict:true});}, storyTime:(day,hour)=>{if(CLOCK&&Number.isFinite(hour)){CLOCK.hour=hour;CLOCK.day=Math.max(CLOCK.day,day-1);WEATHER?.setSky(skyAt(hour));skyT=2;}}, storyWeather:winter=>{if(WEATHER&&SHELL){const settings=SHELL.settings;WEATHER.set(winter?{...settings,season:'winter',weather:'snow'}:settings);}}, anim: () => heroAnim, respawn, respawnAt, knock:physicalKnock,
+      saveNow:writeSave, storyInterior, gregNear:()=>gregDoorNear(me.x,me.y), gregEntry:()=>gregDoorNear(me.x,me.y)&&storyInterior.enter({layout:STORY_INTERIORS.greg},{x:me.x,y:me.y,z:me.z,heading:me.heading}), wardrobeReady:()=>actorWardrobeSettled, stream: () => stream, serviceFixtures:(x,y,r)=>[...chunks.values()].flatMap(c=>c.group?.userData?.surveyObjects||[]).filter(f=>['mailbox_home','post_box','bin'].includes(f.k)&&Math.hypot(f.x-x,f.y-y)<r).sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y)).slice(0,48), sidewalkAt:(x,y)=>groundSurfaceAt(x,y,true), audioSurfaceAt:(x,y,z)=>surfaceAt(x,y,z), data, demoCar:driveDemo, low: LOW, firstPerson: () => rig.first, review:!!REVIEW, reviewFlying:()=>reviewControls?.flying, storage:reviewStorage, storyPreview, busy: () => me.onTrain||controlsLocked()||!!impactBody||inspector.open||!!SHELL?.paused||!!FLIGHT?.active, playing:()=>!!SHELL?.playing&&!SHELL?.paused&&!controlsLocked(), failureActive:()=>failure.active, failure:(kind,reset)=>kind==='flatlined'?failure.TriggerFlatlined(reset):failure.TriggerCuffed(reset), storyTransit,storyStart:site=>{if(!site?.walk)return false;return respawnAt({x:site.walk[0],y:site.walk[1],name:site.label},['DAY ONE','Morning Shift & Commercial Freight'],()=>{storyInterior.requestWake();OW?.story?.route();writeSave();},{strict:true});}, storyTime:(day,hour)=>{if(CLOCK&&Number.isFinite(hour)){CLOCK.hour=hour;CLOCK.day=Math.max(CLOCK.day,day-1);WEATHER?.setSky(skyAt(hour));skyT=2;}}, storyWeather:winter=>{if(WEATHER&&SHELL){const settings=SHELL.settings;WEATHER.set(winter?{...settings,season:'winter',weather:'snow'}:settings);}}, anim: () => heroAnim, respawn, respawnAt, knock:physicalKnock,
       world: () => ({day: CLOCK?.day ?? 0, hour: CLOCK?.hour ?? 19, rain: WEATHER?.kind === 'rain', weather: WEATHER?.kind, season: WEATHER?.season, night: NIGHT.value, density: density(CLOCK?.hour ?? 19)})});
   } catch (e) { console.warn('Open-world layer unavailable', e); }
   try {

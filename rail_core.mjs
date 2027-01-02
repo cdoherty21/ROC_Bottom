@@ -62,12 +62,87 @@ export function carPose(path,s) {
     heading:Math.atan2(b[1]-a[1],b[0]-a[0]), pitch:Math.atan2(b[2]-a[2],distance(a,b))};
 }
 
+export const AMTRAK=[-972.344,1116.31];
+export const FAIRPORT=[12379.289,-5873.125];
+
+function createRide(trains,nearby,station,freight) {
+  const ride={train:null,car:0,driver:false,exterior:false,power:false,brake:0,stopping:false,signal:false};
+  const dispatch=(path,s)=>{
+    const train=trains.reduce((best,t)=>t.path===path&&(!best||Math.abs(t.s-s)<Math.abs(best.s-s))?t:best,null);
+    return {train,s};
+  };
+  function offer({x,y,z}){
+    if(ride.train)return null;
+    for(const {pose,train,j} of nearby){
+      if(train.speed>0||(!train.passenger&&j)||Math.abs(z-pose.z)>3.5)continue;
+      const dx=x-pose.x,dy=y-pose.y,c=Math.cos(pose.heading),s=Math.sin(pose.heading);
+      if(Math.abs(dx*c+dy*s)<12&&Math.abs(dx*s-dy*c)<6)return {train,s:train.s,car:j};
+    }
+    if(Math.hypot(x-AMTRAK[0],y-AMTRAK[1])<32||Math.hypot(x-network.station[0],y-network.station[1])<62)
+      return dispatch(trains[0].path,station);
+    if(Math.hypot(x-FAIRPORT[0],y-FAIRPORT[1])<30)return dispatch(freight.path,freight.s);
+    return null;
+  }
+  function setRole(driver){
+    const t=ride.train;
+    if(!t||(!driver&&(!t.passenger||t.dir<0&&t.speed>0)))return false;
+    Object.assign(ride,{driver,car:driver?0:ride.seat,exterior:false,power:false,brake:0,stopping:false,signal:false});
+    if(!driver)t.dir=1;
+    t.wait=driver||t.speed?0:3;
+    return true;
+  }
+  function board({train:t,s,car},driver){
+    if(ride.train||(!driver&&!t.passenger))return false;
+    ride.train=t;ride.seat=car||Math.min(3,t.count-1);
+    t.s=s;t.speed=0;t.stop=null;
+    [t.x,t.y]=sample(t.path,s);
+    return setRole(driver);
+  }
+  function leave(){
+    const t=ride.train;
+    if(!t)return;
+    if(!t.local)t.dir=1;
+    t.stop=t.passenger&&t.s<t.station?t.station:null;
+    t.wait=t.speed?0:8;
+    ride.train=null;
+  }
+  function reverse(){
+    if(!ride.driver||!ride.train||ride.train.speed)return false;
+    ride.train.dir*=-1;
+    ride.stopping=false;
+    return true;
+  }
+  function step(dt){
+    const t=ride.train, {dir,path}=t,tail=(t.count-1)*CAR_LENGTH;
+    if(t.wait>0){t.wait=Math.max(0,t.wait-dt);return;}
+    const margin=t.local?180:15;
+    let room=(dir>0?path.length-t.s:t.s-tail)-margin;
+    // Never wrap a player through the map seam or back through a following train.
+    if(t.next){
+      const other=dir>0?t.next:trains.find(u=>u.next===t);
+      const gap=(other.s-t.s)*dir;
+      if(gap>0)room=Math.min(room,gap-tail-45);
+    }
+    const brake=Math.max(ride.stopping?2.8:0,ride.brake);
+    const traction=t.passenger?1.3:1;
+    const accel=brake ? -brake : (!ride.driver||ride.power ? traction : -.085);
+    const safeSpeed=Math.sqrt(2*1.6*Math.max(0,room));
+    const requested=Math.min(t.limit,Math.max(0,t.speed+accel*dt));
+    ride.signal=safeSpeed<requested||room<=.02;
+    t.speed=Math.min(requested,safeSpeed);
+    const travel=Math.max(0,Math.min(room,t.speed*dt));
+    t.s+=dir*travel;
+    if(room-travel<.02)t.speed=0;
+  }
+  return Object.assign(ride,{offer,board,setRole,leave,reverse,step});
+}
+
 const dims={len:CAR_LENGTH,width:3.08,height:4.65};
 function advance(train,dt,actor) {
   const {path,dir,count,local}=train, tail=(count-1)*CAR_LENGTH;
   if (train.wait>0) {
     train.wait-=dt;
-    if (train.wait<=0 && local) train.dir=-dir;
+    if (train.wait<=0 && local && (dir>0 ? train.s>=path.length-180 : train.s<=tail+180)) train.dir=-dir;
     return;
   }
   const end=dir>0 ? path.length-180 : tail+180;
@@ -120,10 +195,12 @@ export function createRailTraffic() {
     }
     if(fleet>1)for(let j=0;j<fleet;j++)trains[first+j].next=trains[first+(j+1)%fleet];
   }
+  const ride=createRide(trains,nearby,station,{path:paths[1],s:fairport-42});
   function tick(dt,actor) {
     nearby.length=bodies.length=warnings.length=0;
     for (const train of trains) {
-      advance(train,Math.min(dt,.1),actor);
+      if(train===ride.train)ride.step(Math.min(dt,.1));
+      else advance(train,Math.min(dt,.1),ride.train?null:actor);
       const {s,path,count}=train, [x,y]=sample(path,s);
       train.x=x;train.y=y;
       if (Math.abs(x-actor.x)>850 || Math.abs(y-actor.y)>850) continue;
@@ -155,5 +232,5 @@ export function createRailTraffic() {
       if (at!==null) path.crossings.set(c,at);
     }
   }
-  return {trains,bodies,nearby,warnings,tick};
+  return {trains,bodies,nearby,warnings,tick,ride};
 }

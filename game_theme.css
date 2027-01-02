@@ -172,3 +172,21 @@ body #gs-story button:disabled{cursor:default;background:#172230;color:#bcc6d1;b
 body #gs-story button:disabled .roc-mission-number,body #gs-story button:disabled .roc-mission-glyph{color:#a0a9b5}
 body #gs-story button:disabled .roc-mission-info small{color:#b6bcc5}
 @media(max-width:670px){.roc-campaign-acts{grid-template-columns:1fr;gap:10px;padding:12px}.roc-campaign-header{padding:14px 13px 7px}.roc-campaign-intro{padding:0 13px 12px}.roc-campaign-panel{max-height:100dvh}.roc-campaign-header h2{font-size:28px}}
+
+/* Rail boarding and cab controls */
+#rail-ride{position:fixed;left:50%;transform:translateX(-50%);bottom:max(24px,env(safe-area-inset-bottom));z-index:15;width:max-content;max-width:96vw;border-radius:10px;background:#0a1625f5;color:#f5f7f9;border:1px solid #98adc04d;box-shadow:0 5px 22px #0006;font:600 13px/1.3 system-ui;overflow:hidden;touch-action:none}
+#rail-ride header,#rail-ride div,#rail-ride button{display:flex;align-items:center;justify-content:center}
+#rail-ride header{gap:16px;padding:9px 13px;background:#1a2b3d}
+#rail-ride strong{font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:#ffcb6a}
+#rail-ride output{margin-left:auto;font-variant-numeric:tabular-nums}
+#rail-ride div{flex-wrap:wrap;padding:4px}
+#rail-ride button{gap:5px;padding:6px 8px;font:inherit;font-size:12px;cursor:pointer;background:transparent;border:0;border-radius:6px;color:inherit;touch-action:none}
+#rail-ride button:is(:hover,:active,:focus-visible){background:#354656}
+#rail-ride kbd{border-radius:4px;padding:3px 6px;background:#e3eaf2;color:#132132;font:bold 12px system-ui}
+#rail-ride button[data-key=e] kbd{background:#ffcb6a}
+.on-train :is(#ow-status,#ow-ringo-btn,#ow-cross){display:none!important}
+@media(max-width:880px),(pointer:coarse){
+  #rail-ride{top:max(8px,env(safe-area-inset-top));bottom:auto}
+  #rail-ride header span{display:none}
+  #rail-ride button{min-height:40px;padding:5px}
+}

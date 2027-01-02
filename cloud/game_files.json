@@ -25,6 +25,7 @@
   "/rail_core.mjs": "rail_core.mjs",
   "/rail_data.mjs": "rail_data.mjs",
   "/rail3d.js": "rail3d.js",
+  "/rail_ride.js": "rail_ride.js",
   "/airport_core.mjs": "airport_core.mjs",
   "/airport3d.js": "airport3d.js",
   "/far3d.js": "far3d.js",
