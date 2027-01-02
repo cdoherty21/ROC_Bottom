@@ -89,3 +89,15 @@ def box(s, x0, x1, y0, y1, z0, z1, mat, top='roof', no=70):
 def units(s, L, z):
     """Rooftop machines: (x, y, width, depth, height)."""
     for i, (x, y, a, b, h) in enumerate(L): box(s, x-a/2, x+a/2, y-b/2, y+b/2, z, z+h, 'steel', 'steel', 300+10*i)
+
+
+def seg(w, a, b, z0, z1, mat, cs, h, lo, zs, rise=.24, n=1, frame='dark', d=0., dep=.22, sill=None, arch=None, aw=.3, blind=None):
+    """One storey of openings with shallow curved heads; blind = a material that fills them (boarded up, or glass block)."""
+    import civic
+    t = zs+rise; cells(w, a, b, z0, z1, mat, [(c, h, lo, t, 0) for c in cs], d, dep)
+    for c in cs:
+        A = [(c-h+2*h*i/8, zs+rise*(1-((i-4)/4)**2)) for i in range(9)]; civic.over(w, A, t, mat, d, dep-.03)
+        if blind: w.face(c-h, c+h, lo, t, d-dep, blind, **K)
+        else: win(w, c, h, lo, t, 0, n, frame, d, dep)
+        if sill: w.box(c-h-.1, c+h+.1, lo-.16, lo, d-.02, d+.09, sill, 'flrt', **K)
+        if arch: hood(w, [(u, z+.02) for u, z in A], [(c+(u-c)*(1+aw*.5/h), z+aw) for u, z in A], d+.05, d, arch)

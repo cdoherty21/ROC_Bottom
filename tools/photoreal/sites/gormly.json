@@ -1,0 +1,79 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2027-01-02",
+  "use": "Apartments",
+  "address": "174-180 St. Paul Street",
+  "built": "about 1900",
+  "about": "Former works of the Smith Gormly Company, now loft apartments, with a small stone-front garage beside it.",
+  "tenants": [
+   {
+    "name": "The Smith Gormly",
+    "kind": "Apartments",
+    "where": "whole building",
+    "status": "open"
+   }
+  ],
+  "evidence": "Front, north and south sides follow listing photographs. Height counted from the storeys (no survey height). Back walls are estimates. The garage next door follows the edge of the same photographs; who uses it is not known.",
+  "sources": [
+   "https://rocwiki.org/Smith_Gormly_Building",
+   "https://apartments.com/the-smith-gormly-rochester-ny/yt8p5gr"
+  ],
+  "signs": {
+   "num": {
+    "text": "180",
+    "style": "letters",
+    "fg": "#d9cdb8",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
+   }
+  }
+ },
+ "photos": [
+  {
+   "url": "https://apartments.com/the-smith-gormly-rochester-ny/yt8p5gr",
+   "credit": "Listing photographs (looked at only)",
+   "shows": "Front and both sides"
+  }
+ ],
+ "evidence": "Front, north and south sides follow listing photographs. Height counted from the storeys (no survey height). Back walls are estimates. The garage next door follows the edge of the same photographs; who uses it is not known.",
+ "views": {
+  "gormly-front": {
+   "note": "St. Paul Street front and the small garage",
+   "x": -1141,
+   "y": 864,
+   "h": 1.7,
+   "yaw": 228,
+   "pitch": 17,
+   "fov": 90,
+   "hour": 10,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "gormly-south": {
+   "note": "South side over the parking lot",
+   "x": -1100,
+   "y": 800,
+   "h": 1.7,
+   "yaw": -5,
+   "pitch": 15,
+   "fov": 88,
+   "hour": 10,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

@@ -1,0 +1,79 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2027-01-02",
+  "use": "Apartments over shops",
+  "address": "114-118 St. Paul Street",
+  "built": "1910 (116)",
+  "about": "Three joined brick fronts: the 116 lofts with a hidden garage, a low painted front with filled windows, and a five-storey building at Andrews Street.",
+  "tenants": [
+   {
+    "name": "116 St. Paul",
+    "kind": "Apartments",
+    "where": "upper floors of the south building",
+    "status": "open"
+   }
+  ],
+  "evidence": "The 116 front follows a street photograph, the two northern fronts two slanted aerial listing photographs. Andrews Street side, back and corner shop fronts are estimates. Both shops at 116 were leased in 2026 but their names could not be checked, so they carry none. The mural on the south wall is left out.",
+  "sources": [
+   "https://www.apartments.com/116-st-paul-st-rochester-ny/dgptqyh/",
+   "https://www.compass.com/homedetails/114-118-St-Paul-St-Rochester-NY-14604/1ZXT8A_pid"
+  ],
+  "signs": {
+   "num": {
+    "text": "ST. 116 PAUL",
+    "style": "letters",
+    "fg": "#2b2620",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
+   }
+  }
+ },
+ "photos": [
+  {
+   "url": "https://www.apartments.com/116-st-paul-st-rochester-ny/dgptqyh/",
+   "credit": "Listing photographs (looked at only)",
+   "shows": "The 116 front"
+  }
+ ],
+ "evidence": "The 116 front follows a street photograph, the two northern fronts two slanted aerial listing photographs. Andrews Street side, back and corner shop fronts are estimates. Both shops at 116 were leased in 2026 but their names could not be checked, so they carry none. The mural on the south wall is left out.",
+ "views": {
+  "stpaul116-front": {
+   "note": "The 116 front and its neighbours",
+   "x": -1112,
+   "y": 716,
+   "h": 1.7,
+   "yaw": 262,
+   "pitch": 13,
+   "fov": 88,
+   "hour": 10,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "stpaul116-corner": {
+   "note": "Andrews Street corner",
+   "x": -1124,
+   "y": 772,
+   "h": 1.7,
+   "yaw": 228,
+   "pitch": 16,
+   "fov": 88,
+   "hour": 10,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

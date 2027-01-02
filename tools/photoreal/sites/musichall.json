@@ -1,0 +1,152 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2027-01-02",
+  "use": "Concert hall",
+  "address": "204 North Water Street",
+  "built": "not checked",
+  "about": "Brick warehouse used for concerts since 1976.",
+  "tenants": [
+   {
+    "name": "Water Street Music Hall",
+    "kind": "Live music",
+    "where": "whole building",
+    "status": "open"
+   }
+  ],
+  "evidence": "Both street sides follow two visitors’ photographs; height counted from the storeys (no survey height). East and south walls are estimates. Shows are listed into 2027.",
+  "sources": [
+   "https://en.wikipedia.org/wiki/Water_Street_Music_Hall",
+   "https://seatgeek.com/venues/water-street-music-hall/seating-chart"
+  ],
+  "signs": {
+   "roof": {
+    "text": "WATER STREET",
+    "style": "letters",
+    "fg": "#c8231d",
+    "bg": "",
+    "font": "sans",
+    "lit": 1,
+    "neon": "red"
+   },
+   "ma": {
+    "text": "A",
+    "style": "letters",
+    "fg": "#b3211c",
+    "bg": "",
+    "font": "sans",
+    "lit": 1,
+    "neon": "red"
+   },
+   "mc": {
+    "text": "C",
+    "style": "letters",
+    "fg": "#b3211c",
+    "bg": "",
+    "font": "sans",
+    "lit": 1,
+    "neon": "red"
+   },
+   "mh": {
+    "text": "H",
+    "style": "letters",
+    "fg": "#b3211c",
+    "bg": "",
+    "font": "sans",
+    "lit": 1,
+    "neon": "red"
+   },
+   "mi": {
+    "text": "I",
+    "style": "letters",
+    "fg": "#b3211c",
+    "bg": "",
+    "font": "sans",
+    "lit": 1,
+    "neon": "red"
+   },
+   "ml": {
+    "text": "L",
+    "style": "letters",
+    "fg": "#b3211c",
+    "bg": "",
+    "font": "sans",
+    "lit": 1,
+    "neon": "red"
+   },
+   "mm": {
+    "text": "M",
+    "style": "letters",
+    "fg": "#b3211c",
+    "bg": "",
+    "font": "sans",
+    "lit": 1,
+    "neon": "red"
+   },
+   "ms": {
+    "text": "S",
+    "style": "letters",
+    "fg": "#b3211c",
+    "bg": "",
+    "font": "sans",
+    "lit": 1,
+    "neon": "red"
+   },
+   "mu": {
+    "text": "U",
+    "style": "letters",
+    "fg": "#b3211c",
+    "bg": "",
+    "font": "sans",
+    "lit": 1,
+    "neon": "red"
+   }
+  }
+ },
+ "photos": [
+  {
+   "url": "https://en.wikipedia.org/wiki/Water_Street_Music_Hall",
+   "credit": "Visitor photographs (looked at only)",
+   "shows": "Corner entrance and both street sides"
+  }
+ ],
+ "evidence": "Both street sides follow two visitors’ photographs; height counted from the storeys (no survey height). East and south walls are estimates. Shows are listed into 2027.",
+ "views": {
+  "musichall-corner": {
+   "note": "Water Street and Cumberland Street corner",
+   "x": -1266,
+   "y": 892,
+   "h": 1.7,
+   "yaw": 222,
+   "pitch": 14,
+   "fov": 85,
+   "hour": 14,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "musichall-night": {
+   "note": "At night",
+   "x": -1268,
+   "y": 889,
+   "h": 1.7,
+   "yaw": 232,
+   "pitch": 14,
+   "fov": 80,
+   "hour": 21,
+   "time": "night",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

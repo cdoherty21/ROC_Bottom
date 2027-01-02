@@ -3271,6 +3271,78 @@
    ],
    "next_step": "Owner review.",
    "owner_reviewed": false
+  },
+  {
+   "id": "stpaul116",
+   "name": "116 St. Paul Street block",
+   "district": "downtown-core",
+   "osm_id": "osm-way-290746781",
+   "map_names": [
+    "116 St. Paul Street block"
+   ],
+   "model": "photographic model (photoreal/stpaul116)",
+   "published_height_m": null,
+   "current_status": "116 front from a street photo; neighbours from slanted aerial photos; shops unnamed, mural left out",
+   "sources": [
+    "https://www.apartments.com/116-st-paul-st-rochester-ny/dgptqyh/",
+    "https://www.compass.com/homedetails/114-118-St-Paul-St-Rochester-NY-14604/1ZXT8A_pid"
+   ],
+   "next_step": "Owner review; neighbours from slanted aerial photos; shops unnamed, mural left out.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "gormly",
+   "name": "Smith Gormly Building",
+   "district": "downtown-core",
+   "osm_id": "osm-way-51849717",
+   "map_names": [
+    "Smith Gormly Building"
+   ],
+   "model": "photographic model (photoreal/gormly)",
+   "published_height_m": null,
+   "current_status": "Front and sides from listing photos; height counted from storeys; garage next door included",
+   "sources": [
+    "https://rocwiki.org/Smith_Gormly_Building",
+    "https://apartments.com/the-smith-gormly-rochester-ny/yt8p5gr"
+   ],
+   "next_step": "Owner review; height counted from storeys; garage next door included.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "mortimer",
+   "name": "Mortimer Street Garage",
+   "district": "downtown-core",
+   "osm_id": "osm-way-108356300",
+   "map_names": [
+    "Mortimer Street Garage"
+   ],
+   "model": "photographic model (photoreal/mortimer)",
+   "published_height_m": null,
+   "current_status": "Clinton Avenue front from street pictures, roof from aerial; other sides estimated, covered bridge missing, 2026 renovation look unknown",
+   "sources": [
+    "https://cityofrochester.gov/locations/mortimer-street-garage",
+    "https://www.wxxinews.org/text/local-news/2026-04-06/city-of-rochester-slated-to-sell-high-falls-garage"
+   ],
+   "next_step": "Owner review; other sides estimated, covered bridge missing, 2026 renovation look unknown.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "musichall",
+   "name": "Water Street Music Hall",
+   "district": "downtown-core",
+   "osm_id": "osm-way-108356298",
+   "map_names": [
+    "Water Street Music Hall"
+   ],
+   "model": "photographic model (photoreal/musichall)",
+   "published_height_m": null,
+   "current_status": "Two street sides from visitor photos; height counted from storeys; back estimated",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Water_Street_Music_Hall",
+    "https://seatgeek.com/venues/water-street-music-hall/seating-chart"
+   ],
+   "next_step": "Owner review; height counted from storeys; back estimated.",
+   "owner_reviewed": false
   }
  ]
 }

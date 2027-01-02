@@ -4,7 +4,7 @@ Made by `python3 tools/photoreal/status.py`; do not edit by hand. The same mark 
 
 | Mark | Meaning | Count |
 |---|---|---|
-| Built from real pictures | At least the main front follows photographs or video of that building | 161 buildings, 0 homes |
+| Built from real pictures | At least the main front follows photographs or video of that building | 165 buildings, 0 homes |
 | Estimate | Real outline, style, year and size from public records; no picture was used for its looks | 9541 homes |
 | Invented | Made for the story | 1 |
 | Plain map shape | Not built yet | everything else |
@@ -908,6 +908,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Building | Still estimated |
 |---|---|
 | 10 Franklin Street (`tenfranklin`) | The two backs are estimates. |
+| 116 St. Paul Street block (`stpaul116`) | Andrews Street side, back and corner shop fronts are estimates. |
 | 120 East Avenue (former Rochester Club) (`clubcenter`) | The far half of the front repeats it; the place of the entrance along the front, the back and the low wing are estimates. |
 | 131 Chestnut Street (`chestnut131`) | North and west sides are estimates. |
 | 155 East Main Street (`main155`) | Sign places are estimates. |
@@ -1007,6 +1008,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Monroe County Crime Laboratory (`crimelab`) | The south and east sides, the roof and small sizes are estimates. |
 | Monroe County Jail and Public Safety Building (`jail`) | Court, south and plaza sides, and the exact place of the door along Plymouth Avenue, are estimates; |
 | Monroe County Office Building (`county`) | The Irving Place side repeats Fitzhugh Street; it, the back and the roof are estimates. |
+| Mortimer Street Garage (`mortimer`) | The other sides are estimates. |
 | Mulconry's Irish Pub (`mulconry`) | sides and back are estimates. |
 | National Company Building (`national`) | Sign places are estimates. |
 | Old City Hall (`cityhall`) | the north side, chimney positions and roof deck are estimates. |
@@ -1035,6 +1037,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Sibley Square (`sibley`) | Which bay the banks, the gallery and the grocery use is an estimate. |
 | Sibley Triangle Building (`triangle`) | The far part of the Main Street side, the lower floors on Stillson Street and the small north-east end are estimates. |
 | Sister Cities Garage (`garage`) | The Fitzhugh side was seen at a steep angle in photos from April 2024: bay count, awnings and sign positions are close estimates. The other three sides are estimates. |
+| Smith Gormly Building (`gormly`) | Back walls are estimates. |
 | St. Luke and St. Simon Cyrene (`church`) | Window tracery is simplified. The north side copies the south; the back is an estimate. |
 | Strasenburgh Planetarium (`planetarium`) | South and east walls are estimates. |
 | TK's Pizzeria (`tks`) | Sides, back and most of the joined house are estimates. |
@@ -1064,6 +1067,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | VIDA, South Union Street north (`vidaeast`) | Rhythm of the north part, the back and the height (three storeys) are estimates. |
 | Valley Building (`valley`) | South and east walls and the rear of the Anson Place side are estimates. |
 | WHEC-TV (`whec`) | Other walls and the exact places of the two satellite dishes are estimates. |
+| Water Street Music Hall (`musichall`) | East and south walls are estimates. |
 | Welcome to Rochester arch (`welcome`) | Sizes are scaled estimates. |
 | Whiting Building (`whiting`) | Carving is simplified. Sides and back are estimates. |
 | Wilder Building (`wilder`) | The south and east walls and the roof are estimates. |

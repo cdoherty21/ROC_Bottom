@@ -394,4 +394,8 @@ Links to the reference photos, so any building can be checked again. **No photo 
 | `main80` | [Street front](https://www.loopnet.com/Listing/80-N-Main-St-Fairport-NY/18819897/) | Leasing photograph (looked at only) |
 | `congregational` | [Tower corner](https://www.ebay.com/itm/327040237062) | The church's own site (looked at only) |
 | `assumption` | [Entrance](https://ps.dor.org/directory/church-of-the-assumption/) | Diocese of Rochester (looked at only) |
+| `stpaul116` | [The 116 front](https://www.apartments.com/116-st-paul-st-rochester-ny/dgptqyh/) and two slanted aerial listing photographs | Listing photographs (looked at only) |
+| `gormly` | [Front and sides](https://apartments.com/the-smith-gormly-rochester-ny/yt8p5gr) | Listing photographs (looked at only) |
+| `mortimer` | [Clinton Avenue](https://www.groupon.com/deals/parkwhiz-city-of-rochester-3) | Parking listing street pictures (looked at only) |
+| `musichall` | Corner and both street sides | Visitor photographs (looked at only) |
 | night lights (`CROWNS` in photoreal3d.js) | four dusk photographs sent by the owner, December 31, 2026 | looked at only, not stored |

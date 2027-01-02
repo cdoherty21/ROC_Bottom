@@ -1,0 +1,97 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2027-01-02",
+  "use": "Parking garage",
+  "address": "25 North Clinton Avenue",
+  "built": "not checked",
+  "about": "City parking garage with 600 spaces, across from the bus station.",
+  "tenants": [
+   {
+    "name": "Mortimer Street Garage",
+    "kind": "Public parking",
+    "where": "whole building",
+    "status": "open"
+   }
+  ],
+  "evidence": "Clinton Avenue front follows two street pictures, the roof the aerial photograph, heights the LiDAR survey. The other sides are estimates. The covered bridge over Clinton Avenue and the city badge are left out. It was being renovated in 2026; its look since then is not known.",
+  "sources": [
+   "https://cityofrochester.gov/locations/mortimer-street-garage",
+   "https://www.wxxinews.org/text/local-news/2026-04-06/city-of-rochester-slated-to-sell-high-falls-garage"
+  ],
+  "signs": {
+   "name": {
+    "text": "MORTIMER  STREET  GARAGE",
+    "style": "letters",
+    "fg": "#2f6f9a",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
+   }
+  }
+ },
+ "photos": [
+  {
+   "url": "https://www.groupon.com/deals/parkwhiz-city-of-rochester-3",
+   "credit": "Parking listing street pictures (looked at only)",
+   "shows": "Clinton Avenue front"
+  }
+ ],
+ "evidence": "Clinton Avenue front follows two street pictures, the roof the aerial photograph, heights the LiDAR survey. The other sides are estimates. The covered bridge over Clinton Avenue and the city badge are left out. It was being renovated in 2026; its look since then is not known.",
+ "views": {
+  "mortimer-front": {
+   "note": "Clinton Avenue, looking north",
+   "x": -847,
+   "y": 549,
+   "h": 1.7,
+   "yaw": 40,
+   "pitch": 16,
+   "fov": 90,
+   "hour": 10,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "mortimer-north": {
+   "note": "Mortimer Street corner, looking south",
+   "x": -865,
+   "y": 612,
+   "h": 1.7,
+   "yaw": 150,
+   "pitch": 14,
+   "fov": 90,
+   "hour": 10,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "mortimer-roof": {
+   "note": "Roof from the air",
+   "x": -830,
+   "y": 530,
+   "h": 62,
+   "yaw": 65,
+   "pitch": -32,
+   "fov": 70,
+   "hour": 11,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}
