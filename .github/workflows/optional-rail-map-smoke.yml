@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   actual:
-    if: github.head_ref == 'dot/optional-rail-map-final'
+    if: github.head_ref == 'dot/optional-rail-map-verified'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
