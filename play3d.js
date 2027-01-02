@@ -44,7 +44,7 @@ import {SharedWorld} from '/shared3d.js';
 import * as Water from '/water3d.js';
 import {createOpenWorld} from '/open_world.js';
 import {parkingMarkings} from '/parking_layout.mjs';
-import {underpassAt,underpassFloor,underpassClip,underpassIntersects,underpassSupport,underpassBands,underpassRoof,underpassUnderside} from '/underpass_core.mjs';
+import {underpassAt,underpassFloor,underpassClip,underpassIntersects,underpassSupport,underpassBands,underpassRoofTop,underpassRoofEdge,underpassCurbs,underpassPaint,underpassUnderside} from '/underpass_core.mjs';
 import {conformTerrainTriangle, terrainMeshHeight,seamCellTriangles,terrainNeedsSeamConform,prepareAdaptiveTerrain, barrierRing, spatialCells, cellItems} from '/road_grade_core.mjs';
 import {CHARACTER,COLLISION_GROUPS,capsuleHitsPrism,pointHitsPrism,polygonHitsPrism,ringBounds,hullRing,fixturePrism,sweepMove,breakawayKey,lightTreeBreakaway} from '/collision_core.mjs';
 import {createShell, worldFrameMode, createActorStartupGate} from '/game_shell.js';
@@ -1342,7 +1342,7 @@ function buildChunk(id, features, d, streets) {
     const fineVertices=terrain.fineEdges||terrain.adaptiveCells?.size||underpassTile?new Map():null;
     const appendTri=tri=>{for(const [x,y,z] of tri){
         const X=(x-x0)/g,Y=(y-y0)/g;
-        if(Number.isInteger(X)&&Number.isInteger(Y)){idx.push(Y*n+X);continue;}
+        if(Number.isInteger(X)&&Number.isInteger(Y)&&Math.abs(pos[(Y*n+X)*3+1]-z)<1e-5){idx.push(Y*n+X);continue;}
         const key=x+':'+y+':'+z;
         if(!fineVertices.has(key)){fineVertices.set(key,n*n+extra.length/3);extra.push(...V(x,y,z));extraUV.push(...uvOf(x,y));}
         idx.push(fineVertices.get(key));
@@ -1378,7 +1378,7 @@ function buildChunk(id, features, d, streets) {
   const meshHeight = (x,y) => terrain ? terrainMeshHeight(terrain,x,y,terrain.meshStep) : fallbackGround;
   const barrierSolids=[];
   if(underpassTile){
-    const wall=new Builder(),ceil=new Builder(),fascia=new Builder(),bed=new Builder(),walk=new Builder();
+    const wall=new Builder(),ceil=new Builder(),fascia=new Builder(),bed=new Builder(),walk=new Builder(),curb=new Builder(),paint=new Builder();
     // An estimated low public-road floor and separate measured high rail top.
     // All sections share the same analytical lower support; no source DEM data
     // is flattened and no additional terrain changes occur beyond the corridor.
@@ -1388,11 +1388,22 @@ function buildChunk(id, features, d, streets) {
     }
     support(add(bed.geometry(),ROAD,false,true,true),'road');
     support(add(walk.geometry(),WALK,false,true,true),'sidewalk');
+    for(const [p,q] of underpassCurbs(x0,y0,x1,y1)){
+      const x=underpassFloor(...p),y=underpassFloor(...q),dx=q[0]-p[0],dy=q[1]-p[1],d=Math.hypot(dx,dy)||1,n=[dy/d,0,dx/d];
+      const P=V(...p,x+.16),Q=V(...q,y+.16),A=V(...p,x+.28),B=V(...q,y+.28);
+      curb.tri(P,Q,A,n,[0,0],[d*.25,0],[0,.12]);curb.tri(Q,B,A,n,[d*.25,0],[d*.25,.12],[0,.12]);
+    }
+    if(curb.p.length)support(add(curb.geometry(),UNDERPASS_CONCRETE,false,true),'curb');
+    for(const [p,q,r] of underpassPaint(x0,y0,x1,y1)){
+      const xyz=v=>V(...v,underpassFloor(...v)+.19);paint.tri(xyz(p),xyz(q),xyz(r),up,[0,0],[0,0],[0,0]);
+    }
+    // Existing shared yellow paint material; decorative only, no collision.
+    if(paint.p.length)layPaint(add(paint.geometry(),CENTER_LINE,false,true),-2);
     for(const [p,q,r] of underpassCeiling){
       const xyz=v=>V(v[0],v[1],underpassUnderside(v[0],v[1])),uv=v=>[v[0]*.2,v[1]*.2];
       ceil.tri(xyz(p),xyz(r),xyz(q),[0,-1,0],uv(p),uv(r),uv(q));
       // Fascia only where the roof begins/ends, never across the roadway interior.
-      for(const [a,b] of [[p,q],[q,r],[r,p]])if(Math.abs(a[2]-underpassFloor(a[0],a[1])-4.05)<.005&&Math.abs(b[2]-underpassFloor(b[0],b[1])-4.05)<.005){
+      for(const [a,b] of [[p,q],[q,r],[r,p]])if(underpassRoofEdge(a,b)){
         const dx=b[0]-a[0],dy=b[1]-a[1],D=Math.hypot(dx,dy);if(D<.001)continue;
         const P=V(...a),Q=V(...b),A=xyz(a),B=xyz(b),n=[dy/D,0,dx/D],u=[0,0],v=[D*.25,0],w=[0,.1],z=[D*.25,.1];
         fascia.tri(P,A,Q,n,w,u,z);fascia.tri(Q,A,B,n,z,u,v);
@@ -1400,13 +1411,13 @@ function buildChunk(id, features, d, streets) {
     }
     for(const [p,q] of underpassWalls){
       const dx=q[0]-p[0],dy=q[1]-p[1],D=Math.hypot(dx,dy);if(D<.001)continue;
-      const a=underpassFloor(p[0],p[1])+.28,b=underpassFloor(q[0],q[1])+.28,topA=Math.max(a,p[2]),topB=Math.max(b,q[2]);if(Math.max(topA-a,topB-b)<.04)continue;
+      const a=underpassFloor(p[0],p[1])+.28,b=underpassFloor(q[0],q[1])+.28,topA=Math.max(a,underpassRoofTop(p[0],p[1],p[2])??p[2]),topB=Math.max(b,underpassRoofTop(q[0],q[1],q[2])??q[2]);if(Math.max(topA-a,topB-b)<.04)continue;
       const P=V(p[0],p[1],a),Q=V(q[0],q[1],b),A=V(p[0],p[1],topA),B=V(q[0],q[1],topB),n=[-dy/D,0,-dx/D];
       wall.tri(P,A,Q,n,[0,0],[0,(topA-a)*.25],[D*.25,0]);wall.tri(Q,A,B,n,[D*.25,0],[0,(topA-a)*.25],[D*.25,(topB-b)*.25]);
       if(Math.max(topA-a,topB-b)>.5){const ring=[p.slice(0,2),q.slice(0,2),[q[0]+dy/D*.15,q[1]-dx/D*.15],[p[0]+dy/D*.15,p[1]-dx/D*.15]];barrierSolids.push({rings:[ring],box:bbox(ring),base:Math.min(a,b),top:Math.max(topA,topB),barrier:true});}
     }
     if(wall.p.length)add(wall.geometry(),UNDERPASS_CONCRETE,false,true);
-    if(ceil.p.length)add(ceil.geometry(),UNDERPASS_CONCRETE,false,true,true);
+    if(ceil.p.length){const slab=add(ceil.geometry(),UNDERPASS_CONCRETE,false,true,true);slab.name='North Clinton underpass soffit';}
     if(fascia.p.length)add(fascia.geometry(),UNDERPASS_CONCRETE,false,true);
     group.userData.northClintonUnderpass={floorTriangles:bed.p.length/9+walk.p.length/9,roofTriangles:underpassCeiling.length,sideEdges:underpassWalls.length};
   }
@@ -1450,9 +1461,11 @@ function buildChunk(id, features, d, streets) {
   const strip = (builder, ax,ay,bx,by,nx,ny,lo,hi,lift) => {
     const polygon=clipRing([[ax+nx*hi,ay+ny*hi],[ax+nx*lo,ay+ny*lo],[bx+nx*lo,by+ny*lo],[bx+nx*hi,by+ny*hi]],x0,y0,x1,y1);
     if (polygon.length<3) return;
-    const p=polygon.map(([x,y])=>V(x,y,meshHeight(x,y)+lift));
-    const uv=polygon.map(([x,y])=>builder===walks||builder===gardenWalks?flagUV(x,y):[x/4,y/4]);
-    for(let k=1;k<p.length-1;k++) builder.tri(p[0],p[k],p[k+1],up,uv[0],uv[k],uv[k+1]);
+    const at=([x,y])=>V(x,y,meshHeight(x,y)+lift),uv=([x,y])=>builder===walks||builder===gardenWalks?flagUV(x,y):[x/4,y/4];
+    for(let k=1;k<polygon.length-1;k++){
+      const tri=[polygon[0],polygon[k],polygon[k+1]],parts=underpassTile?underpassClip(tri).outside:[tri];
+      for(const [p,q,r] of parts)builder.tri(at(p),at(q),at(r),up,uv(p),uv(q),uv(r));
+    }
   };
   const insideSurface=(x,y,rs)=>insideRing(x,y,rs[0])&&!rs.slice(1).some(h=>insideRing(x,y,h));
   // Short estimated front walks only where a clear route hits an existing
@@ -1542,7 +1555,7 @@ function buildChunk(id, features, d, streets) {
           const nrm=k=>[ix*pn[k][0],pn[k][1],-iy*pn[k][0]];
           for(let j=0;j<n;j++){
             const p=[a[0]+dx*j/n,a[1]+dy*j/n],q=[a[0]+dx*(j+1)/n,a[1]+dy*(j+1)/n],ph=meshHeight(...p),qh=meshHeight(...q);
-            if(highwayPaint?.((p[0]+q[0])/2,(p[1]+q[1])/2,true))continue;
+            if(highwayPaint?.((p[0]+q[0])/2,(p[1]+q[1])/2,true)||underpassTile&&underpassAt((p[0]+q[0])/2,(p[1]+q[1])/2))continue;
             if(roadside)seam(p,q,-ix,-iy,.22,.16,.39);
             const at=(pt,h,k)=>V(pt[0]+ix*prof[k][0],pt[1]+iy*prof[k][0],h+prof[k][1]), u0=j*len/n, u1=(j+1)*len/n;
             for(let k=1;k<prof.length;k++){
@@ -1555,7 +1568,7 @@ function buildChunk(id, features, d, streets) {
           for(;t<len;t+=LAMP_SPACING){
             const px=a[0]+dx*t/len,py=a[1]+dy*t/len;
             for(const side of [1,-1]){const qx=px+dy/len*.7*side,qy=py-dx/len*.7*side;
-              if(qx>=x0&&qx<x1&&qy>=y0&&qy<y1&&insideRing(qx,qy,ring)&&onRoad(px-dy/len*1.2*side,py+dx/len*1.2*side)&&lampFree(qx,qy)){lamps.push([qx,qy]);break;}}
+              if(qx>=x0&&qx<x1&&qy>=y0&&qy<y1&&!(underpassTile&&underpassAt(qx,qy))&&insideRing(qx,qy,ring)&&onRoad(px-dy/len*1.2*side,py+dx/len*1.2*side)&&lampFree(qx,qy)){lamps.push([qx,qy]);break;}}
           }
           lampRun=sharedLamps?0:t-len;
         }
@@ -3204,8 +3217,14 @@ function groundSurfaceAt(x,y,kindOnly=false){
   return FLIGHT?Math.max(surfaceZ,h+FLIGHT.lift(x,y)):surfaceZ;
 }
 Water.setRailGround((x,y)=>Water.waterAt(x,y)||!loaded(x,y)?null:groundSurfaceAt(x,y));
+function northClintonGrade(x,y,z){
+  const u=underpassAt(x,y);if(!u)return null;
+  if(!Number.isFinite(z)||z<u.z+2.5)return u.z;
+  const t=world?.size,c=t?chunks.get(t+':'+Math.floor(x/t)+':'+Math.floor(y/t)):null,top=renderedSupport(c)?.height(x,y)?.z??groundAt(x,y);
+  return underpassSupport(x,y,top,z);
+}
 function walkGroundAt(x,y,z){
-  const under=underpassSupport(x,y,groundAt(x,y),z);if(under!==null)return under;
+  const under=northClintonGrade(x,y,z);if(under!==null)return under;
   const ground=groundSurfaceAt(x,y), ref=Number.isFinite(z)?z:(Water.waterAt(x,y)?Infinity:ground+.65);
   if(x>-855&&x<-716&&y>505&&y<615){
     const floor=sibleyHall.height(x,y,Number.isFinite(z)?z:ground+.65);
@@ -3216,7 +3235,7 @@ function walkGroundAt(x,y,z){
 }
 // Cars never snap onto a pedestrian skyway, railway or elevated sidewalk.
 function vehicleGroundAt(x,y,z){
-  const under=underpassSupport(x,y,groundAt(x,y),z);if(under!==null)return under;
+  const under=northClintonGrade(x,y,z);if(under!==null)return under;
   const ground=groundSurfaceAt(x,y), deck=Water.roadDeckAt(x,y,(Number.isFinite(z)?z:ground+.6)-1.3); // a car climbs 1.5 m at most: it never pops up onto the road above it
   return deck===null?ground:Math.max(ground,deck);
 }
