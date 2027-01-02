@@ -65,5 +65,5 @@ vm.runInContext('leave()',leaveVM);assert.equal(leaveVM.P,null);assert.equal(pla
 
 // One display preference controls both maps without affecting route/roads.
 const railDraws=[];RegionMap.drawRail=(_ctx,_w,_h,_project,_scale,mini)=>railDraws.push(mini);
-const passes=visible=>{RegionMap.railVisible=visible;for(const minimap of [false,true]){strokes.length=0;m.draw(ctx,400,400,project,.6,{...options,minimap});assert(strokes.some(([color])=>color===colors.highway),'highway remains on both map modes');}};
+const passes=visible=>{RegionMap.railVisible=visible;for(const minimap of [false,true]){strokes.length=0;m.draw(ctx,400,400,project,.6,{...options,minimap});assert(strokes.some(([color,width])=>minimap?color==='#dec58b'&&width===2.65:color===colors.highway),'highway remains on both map modes');}};
 passes(undefined);assert.deepEqual(railDraws,[],'default off');passes(true);assert.deepEqual(railDraws,[false,true]);passes(false);assert.deepEqual(railDraws,[false,true]);delete RegionMap.railVisible;delete RegionMap.drawRail;
