@@ -38,7 +38,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
         with:
-          ref: 907c286f92b7dfa1b1a5a5fd51f35a2cf74227f7
+          ref: 035de281ca76ab14d10995863a0e34bc90f08c19
           path: work/live
       - uses: actions/setup-python@v5
         with:

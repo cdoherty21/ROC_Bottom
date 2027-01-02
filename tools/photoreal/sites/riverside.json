@@ -1,0 +1,92 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2027-01-01",
+  "use": "Former hotel, closed",
+  "address": "120 East Main Street",
+  "built": "1971",
+  "about": "Hotel of fourteen floors by the Main Street bridge, closed since 2020. A rebuilding into hotel rooms and apartments is planned.",
+  "tenants": [],
+  "vacant": "Closed since 2020; rebuilding planned to finish in 2027.",
+  "evidence": "South and river sides follow three pictures of 2024, before any rebuilding. East and north sides are estimates. The name board is plain lettering.",
+  "sources": [
+   "https://rbj.net/2024/11/06/61-million-makeover-planned-for-rochesters-riverside-hotel/",
+   "https://www.swbr.com/design/120-east-main/",
+   "https://spectrumlocalnews.com/nys/rochester/community/2024/11/20/project-to-revamp-vacant-rochester-riverside-hotel-sees-movement"
+  ],
+  "signs": {
+   "hotel": {
+    "text": "ROCHESTER",
+    "style": "letters",
+    "fg": "#d6d8dc",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "hotel2": {
+    "text": "RIVERSIDE HOTEL",
+    "style": "letters",
+    "fg": "#d6d8dc",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   }
+  }
+ },
+ "photos": [
+  {
+   "url": "https://rbj.net/2024/11/06/61-million-makeover-planned-for-rochesters-riverside-hotel/",
+   "credit": "Rochester Business Journal (looked at only)",
+   "shows": "Main Street end"
+  },
+  {
+   "url": "https://spectrumlocalnews.com/nys/rochester/community/2024/11/20/project-to-revamp-vacant-rochester-riverside-hotel-sees-movement",
+   "credit": "Spectrum News (looked at only)",
+   "shows": "From the bridge"
+  },
+  {
+   "url": "https://www.swbr.com/design/120-east-main/",
+   "credit": "SWBR (looked at only)",
+   "shows": "Drawing of the river side"
+  }
+ ],
+ "evidence": "Three pictures, OSM outline, LiDAR height, aerial photograph for the podium.",
+ "views": {
+  "riverside-bridge": {
+   "note": "From the Main Street bridge",
+   "x": -1178,
+   "y": 392,
+   "h": 13,
+   "yaw": 318,
+   "pitch": 14,
+   "fov": 85,
+   "hour": 12,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "riverside-river": {
+   "note": "From across the river",
+   "x": -1235,
+   "y": 470,
+   "h": 8,
+   "yaw": 272,
+   "pitch": 10,
+   "fov": 75,
+   "hour": 12,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}
