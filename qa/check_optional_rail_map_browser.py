@@ -18,16 +18,19 @@ try:
   page=b.new_page(viewport={'width':1060,'height':660});errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
   ready(page)
   page.evaluate("""()=>{window.qaCounts={full:0,mini:0};const draw=RegionMap.drawRail;RegionMap.drawRail=(...args)=>{qaCounts[args[5]?'mini':'full']++;return draw(...args)};}""")
-  page.locator('#open-map').click();page.wait_for_function('roc3d.gps().viewport.roads.length>0',timeout=180000)
+  page.keyboard.press('m');page.wait_for_selector('#gps-map:not([hidden])',timeout=120000);page.wait_for_function('roc3d.gps().viewport.roads.length>0',timeout=180000)
   page.locator('#gps-legend summary').click()
   assert page.locator('.gps-rails').is_hidden()
   before=snap(page);assert before['rail'] is False and before['button']=='false' and before['counts']=={'full':0,'mini':0},before
   page.screenshot(path=str(out/'01-default-off.png'))
-  page.locator('#gps-destinations').select_option(index=1)
+  page.locator('#gps-destinations').select_option(value='amtrak')
   page.wait_for_function('!!roc3d.gps().route',timeout=180000)
   route=snap(page);assert route['pin'] and route['route']!='null',route
   page.locator('#gps-rail-layer').click()
-  page.wait_for_function('qaCounts.full>0&&qaCounts.mini>0',timeout=120000)
+  page.wait_for_function('qaCounts.full>0',timeout=120000)
+  page.locator('#gps-close').click();page.wait_for_function('qaCounts.mini>0',timeout=120000)
+  page.screenshot(path=str(out/'02a-minimap-on.png'))
+  page.keyboard.press('m');page.wait_for_selector('#gps-map:not([hidden])',timeout=120000)
   on=snap(page);assert on['rail'] and on['button']=='true' and on['pref']=='true' and not on['subway'],on
   assert on['pin']==route['pin'] and on['route']==route['route'],on
   assert page.locator('.gps-rails').is_visible()
@@ -35,13 +38,15 @@ try:
   page.locator('#gps-subway-layer').click()
   both=snap(page);assert both['rail'] and both['subway'],both
   page.locator('#gps-rail-layer').click();off=snap(page)
-  page.wait_for_timeout(1200);later=snap(page)
+  page.locator('#gps-close').click();page.wait_for_timeout(1200);later=snap(page)
+  page.screenshot(path=str(out/'03a-minimap-off.png'))
+  page.keyboard.press('m');page.wait_for_selector('#gps-map:not([hidden])',timeout=120000)
   assert not off['rail'] and off['subway'] and off['pref']=='false' and later['counts']==off['counts'],later
   assert later['pin']==route['pin'] and later['route']==route['route'],later
   page.screenshot(path=str(out/'03-only-subway.png'))
   page.locator('#gps-rail-layer').click()
   # Preference survives a fresh document, not just opening/closing the same overlay.
-  ready(page);page.locator('#open-map').click();assert page.locator('#gps-rail-layer').get_attribute('aria-pressed')=='true'
+  ready(page);page.keyboard.press('m');page.wait_for_selector('#gps-map:not([hidden])',timeout=120000);assert page.locator('#gps-rail-layer').get_attribute('aria-pressed')=='true'
   assert page.locator('#gps-subway-layer').get_attribute('aria-pressed')=='false'
   page.locator('#gps-rail-layer').click();assert page.evaluate("localStorage.getItem('roc-map-rail-visible')")=='false'
   assert not errors,errors
