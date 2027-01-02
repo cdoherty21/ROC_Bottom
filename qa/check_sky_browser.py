@@ -22,6 +22,17 @@ quality=os.environ.get("ROC_SKY_QUALITY","low")
 out = Path("qa-sky-output-"+quality); out.mkdir(exist_ok=True)
 live=Path("work/live").resolve()
 assert json.loads((live/"release.json").read_text())["version"]=="cc7a9300ca"
+# Overlay precisely the sky block into the known published runtime; preserve
+# the full release/map and import versioning. Exercise the actual atlas loader.
+published=(live/"play3d.js").read_text()
+baseline=re.search(r"fragmentShader: `(.*?)`", published[published.index("// Sky dome:"):],re.S).group(1)
+begin=SOURCE.index("// Original precomputed periodic")
+end=SOURCE.index("// Ground underlay:",begin)
+lo=published.index("// Sky dome:");hi=published.index("// Ground underlay:",lo)
+(live/"play3d.js").write_text(published[:lo]+SOURCE[begin:end]+published[hi:])
+shutil.copyfile("vendor/sky-cloudfield.png",live/"vendor/sky-cloudfield.png")
+site={"x":-703,"y":530,"yaw":20,"pitch":42,"name":"Liberty Pole"} if quality=="low" else {"x":7119.61,"y":-5371.88,"yaw":3,"pitch":16,"name":"I-490 Fairport ramp"}
+
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def log_message(self,*args): pass
 server=http.server.ThreadingHTTPServer(("127.0.0.1",0),partial(Quiet,directory=str(live)))
@@ -46,35 +57,42 @@ with sync_playwright() as p:
         # materials and renderer. Both arms use the identical 9 chunks.
         if quality=="auto":
             page.evaluate("()=>{const S=roc3d.stream();S.profile.radius=1;S.profile.max_chunks=9;}")
-        page.evaluate("()=>roc3d.respawnAt({x:-703,y:530,name:'Liberty Pole sky review'},[])")
+        page.evaluate("site=>roc3d.respawnAt({x:site.x,y:site.y,name:site.name},[])",site)
         page.wait_for_function("()=>{const R=roc3d,S=R.stream();return R.me.ready&&!R.travel()&&S.target.size>=Math.min(9,R.QUALITY.max_chunks)&&[...S.target].every(t=>S.cache.has(t)&&R.chunks.get(t)?.group)&&S.pending.size===0}",timeout=360_000)
         page.wait_for_function("Array.from(roc3d.chunks.values()).filter(c=>c.group).length>=3", timeout=120_000)
         release = page.locator("meta[name=roc-release]").get_attribute("content")
         assert page.evaluate("roc3d.quality") == quality
-        setup = page.evaluate("""()=>{
+        setup = page.evaluate("""({site,baseline})=>{
             const r=roc3d;
             const sky=r.scene.children.find(o=>o.material?.uniforms?.cover&&o.material?.uniforms?.cloudDark&&o.material?.uniforms?.sunDir);
             if(!sky)throw Error('Existing live sky material not found');
-            window.qaSky=sky;window.qaOldSky=sky.material.fragmentShader;
+            window.qaSky=sky;window.qaOldSky=baseline;
             r.clock().running=false;
             // Same public Liberty Pole plaza reference view for every condition,
             // aimed above the skyline so cloud detail occupies useful pixels.
-            const x=-703,y=530,h=r.groundAt(x,y)+3.2;
-            window.qaView={x,y,h,yaw:20*Math.PI/180,pitch:42*Math.PI/180,fov:76};
+            const x=site.x,y=site.y,h=r.groundAt(x,y)+3.2;
+            window.qaView={x,y,h,yaw:site.yaw*Math.PI/180,pitch:site.pitch*Math.PI/180,fov:76};
             r.setView({x,y,altitude:h,yaw:qaView.yaw,pitch:qaView.pitch,fov:qaView.fov});
             return {detail:sky.material.uniforms.detail.value,x:r.me.x,y:r.me.y,renderer:r.renderer.getContext().getParameter(r.renderer.getContext().RENDERER)};
-        }""")
+        }""",{"site":site,"baseline":baseline})
         assert setup["detail"] == (0 if quality=="low" else 1), setup
         assert release == "cc7a9300ca", release
-        print("Live release", release, setup, flush=True)
-        # Wait for nearby detailed facades, not merely terrain/spawn. Gray
-        # temporary building silhouettes would obscure the visual comparison.
-        page.wait_for_function("""()=>{
-            const r=roc3d,s=r.buildings(),ready=r.scene.children.filter(o=>o.visible&&o.name.startsWith('photoreal ')&&o.getObjectByName('block')?.visible===false);
-            const sibley=ready.some(o=>/sibley/i.test(o.name));
-            return s.far+s.near>=6&&s.pictures>=20&&sibley&&s.loading===0;
-        }""",timeout=210_000)
-        print("Detailed facades ready", page.evaluate("roc3d.buildings()"), flush=True)
+        print("Live release", release, setup,site,flush=True)
+        page.wait_for_function("qaSky.material.uniforms.cloudReady.value===1 && qaSky.material.uniforms.cloudField.value.image.width===512",timeout=60000)
+        # Low city review uses fully published detailed Sibley architecture.
+        # Auto uses an open, mapped exterior at the ramp, because the goal is
+        # actual sky at an unobstructed horizon, not loading distant facades.
+        if quality=="low":
+            # Wait for nearby detailed facades, not merely terrain/spawn. Gray
+            # temporary building silhouettes would obscure the visual comparison.
+            page.wait_for_function("""()=>{
+                const r=roc3d,s=r.buildings(),ready=r.scene.children.filter(o=>o.visible&&o.name.startsWith('photoreal ')&&o.getObjectByName('block')?.visible===false);
+                const sibley=ready.some(o=>/sibley/i.test(o.name));
+                return s.far+s.near>=6&&s.pictures>=20&&sibley&&s.loading===0;
+            }""",timeout=210_000)
+            print("Detailed facades ready", page.evaluate("roc3d.buildings()"), flush=True)
+        else:
+            print("Open exterior ready",page.evaluate("()=>({tiles:[...roc3d.stream().target],ground:roc3d.groundAt(roc3d.me.x,roc3d.me.y),buildings:roc3d.buildings()})"),flush=True)
         results = []
         for kind, clock in [("sun","day"),("sun","golden"),("wet","dusk"),("gloom","day"),("rain","day"),("snow","day"),("sun","night")]:
             # Weather is existing runtime logic. Capture both shaders in one task,
@@ -105,6 +123,10 @@ with sync_playwright() as p:
                 const old=capture(window.qaOldSky);
                 const beforeStats={calls:r.renderer.info.render.calls,triangles:r.renderer.info.render.triangles};
                 const updated=capture(proposed);
+                if(w.kind==='sun'&&w.time==='day'){
+                    mat.uniforms.cloudReady.value=0;capture(proposed);
+                    mat.uniforms.cloudReady.value=1;capture(proposed);
+                }
                 const afterStats={calls:r.renderer.info.render.calls,triangles:r.renderer.info.render.triangles};
                 // True sky visibility mask: identical city geometry with solid
                 // white vs black sky. It measures sky behind the actual 3D

@@ -253,14 +253,19 @@ const HAZE = new THREE.Color(0xd3dde6);
 scene.fog = new THREE.Fog(HAZE, viewDistance * 0.45, viewDistance);
 const camera = new THREE.PerspectiveCamera(60, 1, 0.1, streetViewDistance + 400);
 
+// Original precomputed periodic six-octave noise. It encodes density plus
+// two slope channels so billowy cloud lighting needs only one sample per
+// field; asynchronous load with the existing procedural sky as fallback.
+const cloudFieldFallback = new THREE.DataTexture(new Uint8Array([128,128,128,255]),1,1);
+cloudFieldFallback.needsUpdate=true;
 // Sky dome: vertical gradient (horizon haze to deep blue), a sun disc with a soft glow, drifting clouds whose
 // cover and darkness follow the weather (weather.js sets cover/cloudDark), and stars at night. All procedural.
 const sky = new THREE.Mesh(new THREE.SphereGeometry(streetViewDistance + 200, 48, 24), new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false, fog: false,
   uniforms: {top: {value: new THREE.Color(0x8db2da)}, bottom: {value: HAZE}, sunDir: {value: new THREE.Vector3(-.45, .8, .4).normalize()},
-    sunCol: {value: new THREE.Color(0xfff5e6)}, cover: {value: .35}, cloudDark: {value: 0}, night: {value: 0}, time: {value: 0}, detail: {value: LOW ? 0 : 1}},
+    sunCol: {value: new THREE.Color(0xfff5e6)}, cover: {value: .35}, cloudDark: {value: 0}, night: {value: 0}, time: {value: 0}, detail: {value: LOW ? 0 : 1}, cloudField:{value:cloudFieldFallback}, cloudReady:{value:0}},
   vertexShader: 'varying vec3 p; void main(){ p = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-  fragmentShader: `uniform vec3 top, bottom, sunDir, sunCol; uniform float cover, cloudDark, night, time, detail; varying vec3 p;
+  fragmentShader: `uniform vec3 top, bottom, sunDir, sunCol; uniform float cover, cloudDark, night, time, detail, cloudReady; uniform sampler2D cloudField; varying vec3 p;
     // Cheap non-periodic hash (no trigonometric noise in the cloud field).
     float h(vec2 q){
       vec3 a=fract(vec3(q.xyx)*.1031); a+=dot(a,a.yzx+33.33);
@@ -277,6 +282,11 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(streetViewDistance + 200, 48
       float a=h(i),b=h(i+vec2(1,0)),c=h(i+vec2(0,1)),e=h(i+vec2(1,1));
       return vec3(mix(mix(a,b,u.x),mix(c,e,u.x),u.y),
         mix(b-a,e-c,u.y)*du.x,mix(c-a,e-b,u.x)*du.y);
+    }
+    vec3 atlasCloud(vec2 q){
+      vec3 f=texture2D(cloudField,q/16.).rgb;
+      // Image rows are flipped on WebGL upload, so the v derivative reverses.
+      return vec3(f.r,(f.g-.5)*4.,-(f.b-.5)*4.);
     }
     const mat2 turn=mat2(.8,.6,-.6,.8);
     void main(){
@@ -305,10 +315,8 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(streetViewDistance + 200, 48
         col+=vec3(.38,.47,.64)*pow(mu,180.)*.04*visibleNight;
         col=mix(col,vec3(.78,.84,.94)*2.4,moon);
       }
-      // Both quality modes render clouds. The Low path uses only five 2D
-      // noise samples, two projected layers, no texture fetch or ray marches.
-      // Extra fine edge shape is restricted to Auto. Layer offsets/rotation
-      // and non-integer scale avoid mirrored or visibly tiled formations.
+      // Both quality modes use prefiltered fractal clouds: 4 Low / 6 Auto texture reads, no ray marches.
+      // The procedural fallback retains a complete sky during asynchronous loading.
       if(d.y>-.025){
         // Curved projection widens distant cloud bands without pinching
         // the whole sky into a singularity at the horizon.
@@ -320,8 +328,14 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(streetViewDistance + 200, 48
         // High, wispy cirrus drift independently above the deeper banks.
         vec2 hi=turn*ray*.95+vec2(81.7,-42.9)+wind*.38;
         hi.y*=3.4;
-        float wisps=n(hi);
-        if(detail>.5)wisps=.67*wisps+.33*n(turn*hi*2.31+vec2(-7.3,15.1));
+        float wisps;
+        if(cloudReady>.5){
+          wisps=atlasCloud(hi*.7).x;
+          if(detail>.5)wisps=.8*wisps+.2*atlasCloud(turn*hi*1.43+vec2(-7.3,15.1)).x;
+        }else{
+          wisps=n(hi);
+          if(detail>.5)wisps=.67*wisps+.33*n(turn*hi*2.31+vec2(-7.3,15.1));
+        }
         float veil=smoothstep(.52-.07*cover,.80-.07*cover,wisps)*.34;
         veil*=smoothstep(.015,.21,d.y)*(1.-.75*smoothstep(.65,1.,cover));
         vec3 highDay=mix(vec3(.80,.87,.98),sunCol,.38*up*daylight);
@@ -332,25 +346,30 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(streetViewDistance + 200, 48
         // octaves and directional shading give big rounded bodies with
         // coherent darker undersides, not a flat pattern of white patches.
         vec2 q=ray*mix(2.6,1.65,cloudDark)+wind+vec2(-23.6,19.2);
-        float broad=n(q*.46+vec2(12.7,-5.1));
-        q+=(broad-.5)*vec2(1.3,-.95);
-        vec3 sampleCloud=nSlope(q);float shape=sampleCloud.x;
-        vec2 q2=turn*q*2.11+vec2(17.2,8.9);
-        vec2 q3=turn*q2*3.73+vec2(-8.4,11.5);
-        vec3 secondary=nSlope(q2);
-        float fine=n(q3);
-        float density=.46*shape+.32*secondary.x+.22*fine;
-        // Fine billows break up the otherwise rounded, liquid-like outline;
-        // keep the broad formation coherent rather than adding random specks.
-        density+=(fine-.5)*.065*smoothstep(.25,.65,shape);
-        if(detail>.5){ density=.93*density+.07*n(turn*q3*2.31+vec2(2.7,29.4)); }
-        density+=(broad-.5)*.09;
+        float density, fine; vec2 slope;
+        if(cloudReady>.5){
+          float broad=atlasCloud(q*.39+vec2(12.7,-5.1)).x;
+          q+=(broad-.5)*vec2(1.9,-1.2);
+          vec3 main=atlasCloud(q);
+          vec3 secondary=atlasCloud(turn*q*.63+vec2(5.89,2.27));
+          // Two independent, prefiltered fractal fields give larger puffy
+          // masses with genuinely fine edge erosion, no expensive raymarch.
+          density=.75*main.x+.25*secondary.x+(broad-.5)*.12;
+          fine=main.x;
+          slope=.75*main.yz+.25*.63*(mat2(.8,-.6,.6,.8)*secondary.yz);
+          if(detail>.5){vec3 f=atlasCloud(turn*q*1.83+vec2(2.7,9.4));density+=.10*(f.x-.5);slope+=f.yz*.12;}
+        }else{
+          float broad=n(q*.46+vec2(12.7,-5.1));q+=(broad-.5)*vec2(1.3,-.95);
+          vec3 sampleCloud=nSlope(q);vec2 q2=turn*q*2.11+vec2(17.2,8.9),q3=turn*q2*3.73+vec2(-8.4,11.5);
+          vec3 secondary=nSlope(q2);fine=n(q3);
+          density=.46*sampleCloud.x+.32*secondary.x+.22*fine+(broad-.5)*.09;
+          if(detail>.5)density=.93*density+.07*n(turn*q3*2.31+vec2(2.7,29.4));
+          slope=.46*sampleCloud.yz+.34*2.11*(mat2(.8,-.6,.6,.8)*secondary.yz);
+        }
         float threshold=mix(.725,.235,cover);
-        float alpha=smoothstep(threshold-.032,threshold+.047,density)*distanceFade;
-        float core=smoothstep(threshold+.025,threshold+.22,density);
-        // Two analytic gradients use the existing noise corners. Their
-        // combined normal gives the billows broad shadow and small highlights.
-        vec2 slope=.46*sampleCloud.yz+.34*2.11*(mat2(.8,-.6,.6,.8)*secondary.yz);
+        if(cloudReady>.5)threshold=mix(.635,.33,cover);
+        float alpha=smoothstep(threshold-.025,threshold+.055,density)*distanceFade;
+        float core=smoothstep(threshold+.022,threshold+.17,density);
         vec3 normal=normalize(vec3(-slope.x,.78,-slope.y));
         float lambert=clamp(dot(normal,s),0.,1.);
         float rim=(1.-core)*pow(mu,16.)*daylight;
@@ -377,6 +396,14 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(streetViewDistance + 200, 48
       #include <colorspace_fragment>
     }`}));
 sky.renderOrder = -1;
+new THREE.TextureLoader().load(new URL('./vendor/sky-cloudfield.png',import.meta.url).href,texture=>{
+  texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
+  texture.minFilter=THREE.LinearMipmapLinearFilter;texture.magFilter=THREE.LinearFilter;
+  texture.colorSpace=THREE.NoColorSpace;texture.needsUpdate=true;
+  sky.material.uniforms.cloudField.value=texture;sky.material.uniforms.cloudReady.value=1;
+  cloudFieldFallback.dispose();
+},undefined,()=>{}); // offline/broken atlas: the original analytic fallback stays visible
+
 // Ground underlay: a plain ground disc 40 m below the camera, drawn after the sky and before everything else,
 // without depth. Map blocks that have not streamed in yet (or lie past the detail area) show ground and haze
 // instead of a hole through to the sky dome; loaded terrain always draws over it.
