@@ -54,7 +54,7 @@ CAPTURE="""async({view,version})=>{const R=roc3d;
  R.renderer.setRenderTarget(null);R.renderer.render(R.scene,R.camera);
  const drawCount=R.renderer.info.render.calls,triCount=R.renderer.info.render.triangles,times=[],gl=R.renderer.getContext();
  for(let i=0;i<3;i++){const start=performance.now();R.renderer.render(R.scene,R.camera);gl.finish();times.push(performance.now()-start);}
- return {png,frameMs:times.sort((a,b)=>a-b)[1],tiles:[...R.stream().target].sort(),camera:R.camera.position.toArray(),walls:wallSignatures.sort(),seeds:seeds.size,groundMaterials:[...groundMaterials],contact,contactSupport:Math.max(0,...supports),cars:cars.sort((a,b)=>a[0].localeCompare(b[0])),sample,draws:drawCount,tri:triCount,effects:R.effects(),quality:R.quality}"""
+ return {png,frameMs:times.sort((a,b)=>a-b)[1],tiles:[...R.stream().target].sort(),camera:R.camera.position.toArray(),walls:wallSignatures.sort(),seeds:seeds.size,groundMaterials:[...groundMaterials],contact,contactSupport:Math.max(0,...supports),cars:cars.sort((a,b)=>a[0].localeCompare(b[0])),sample,draws:drawCount,tri:triCount,effects:R.effects(),quality:R.quality}}"""
 def capture(browser,path,label):
  server,url=serve(path);page=browser.new_page(viewport={'width':1024,'height':680},device_scale_factor=1);errors=[]
  page.on('pageerror',lambda e:errors.append(str(e)))
