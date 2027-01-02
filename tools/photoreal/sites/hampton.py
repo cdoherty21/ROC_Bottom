@@ -37,7 +37,7 @@ def build(s):
     for i, mat, c in ((6, 'white', [1.7, 4.9]), (10, 'white', [1.3])):
         pass
     panels(E[6], 0, l[6], 'white', [1.7, 4.9]); street(E[6], 0, l[6], 'glass'); E[10].face(0, l[10], G, T+.5, .01, M['white'], **Q); w = E[10]; lights(w, .7, 2.3, 4.9, T-1.4, .02, M['frame'], M['frame'], 1, None, 3., .08); [w.box(.7, 2.3, z-.35, z, .0, .05, M['dusk'], 'ftb', **K) for z in F[1:]]
-    w.sign('hampton', 3.5, T-1., .12, 5.6, 1.25); w.sign('hampton2', 3.5, T-2.2, .12, 4.6, .95); w.box(2.7, 5.6, 2.9, 3.15, 0, 1.6, M['dusk'], 'flrtb', **K); lights(w, 2.9, 5.4, .03, 2.9, .03, M['frame'], M['frame'], 3, None, 4., .09)
+    w.sign('hampton', 2.95, T-1., .12, 4.9, 1.1); w.sign('hampton2', 2.95, T-2.1, .12, 4.1, .85); w.box(2.7, 5.6, 2.9, 3.15, 0, 1.6, M['dusk'], 'flrtb', **K); lights(w, 2.9, 5.4, .03, 2.9, .03, M['frame'], M['frame'], 3, None, 4., .09)
     panels(E[14], 0, l[14], 'grey', [1.6, 4.9, 8.2, 11.], ); street(E[14], 0, l[14], 'glass')
     # glass slot, then the blue corner over the white porch of the restaurant
     for i in (15, 17): plain(i, 'grey')
