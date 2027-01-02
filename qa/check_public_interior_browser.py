@@ -1,6 +1,6 @@
 """Actual same-world Riverside threshold and original Sibley entry. Only exterior
 fixture position is set before keyboard movement; never set indoor player coordinates."""
-import json, math, os, pathlib, shutil, sys, threading, http.server
+import json, math, os, pathlib, shutil, sys, threading, http.server, base64
 from playwright.sync_api import sync_playwright
 site=pathlib.Path(sys.argv[1]).resolve();out=pathlib.Path(sys.argv[2]);out.mkdir(exist_ok=True)
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -20,12 +20,19 @@ try:
    wait('window.roc3d?.renderer')
    page.evaluate('()=>{const r=roc3d.renderer;if(!r.__qaDraw){r.__qaDraw=r.render.bind(r);r.render=()=>{}}}')
    wait('roc3d.me.ready&&!roc3d.travel()&&document.getElementById("gs-loading").classList.contains("gs-hide")')
+   page.evaluate('()=>{const r=roc3d;r.clock().hour=13;r.clock().running=false;r.weather().set({...r.shell().settings,time:"day",weather:"sun",season:"fall",clock:"frozen"});r.weather().setSky({a:"day",b:"day",t:0});}')
   page.goto(url,wait_until='domcontentloaded',timeout=120000);ready()
   def shot(name):
    wait('()=>{const e=document.getElementById("travel-fade");return !e||getComputedStyle(e).opacity<.01}',timeout=12000)
    page.wait_for_timeout(500)
-   page.evaluate('()=>{const r=roc3d;r.renderer.__qaDraw(r.scene,r.camera)}')
-   page.screenshot(path=str(out/(name+'.png')),timeout=60000)
+   frame=page.evaluate('''()=>{const r=roc3d,v=r.renderer,old=v.getRenderTarget();v.setRenderTarget(null);
+     v.__qaDraw(r.scene,r.camera);const png=v.domElement.toDataURL('image/png').split(',')[1];
+     const c=document.createElement('canvas');c.width=64;c.height=48;const ctx=c.getContext('2d');ctx.drawImage(v.domElement,0,0,64,48);const p=ctx.getImageData(0,0,64,48).data;let lit=0;
+     for(let k=0;k<p.length;k+=4)if(Math.max(p[k],p[k+1],p[k+2])>30)lit++;
+     v.setRenderTarget(old);return{png,lit:lit/(p.length/4),camera:{x:r.camera.position.x,y:r.camera.position.y,z:r.camera.position.z},boom:r.rig.boom};}''')
+   (out/(name+'.png')).write_bytes(base64.b64decode(frame.pop('png')))
+   save(name+'Frame',frame);assert frame['lit']>.54,(name,frame)
+   page.screenshot(path=str(out/(name+'-hud.png')),timeout=60000)
   def pose():return page.evaluate('()=>({x:roc3d.me.x,y:roc3d.me.y,z:roc3d.me.z,room:roc3d.storyInterior().active,travel:!!roc3d.travel()})')
   def move(k,pred,arg):
    page.keyboard.down(k)

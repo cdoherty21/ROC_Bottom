@@ -12,7 +12,7 @@ const car=vehiclePrism({x:8,y:0,heading:0,kind:'sedan'},{len:4.5,width:1.8,heigh
 let occupiedFlag=null;
 class Vector3{constructor(){this.x=this.y=this.z=0;}}
 const env=vm.createContext({physics:{isBroken:b=>!!b.broken,propSolid:()=>false},chunks:new Map([['one',c]]),SHARED:null,OW:{vehicleCollisionShapes:(_x,_y,_z,_ignore,include)=>{occupiedFlag=include;return [car];}},
- rail:{bodies:[]}, FLIGHT:{near:()=>true,airport:{cartBodies:[]}}, CHARACTER,COLLISION_GROUPS,capsuleHitsPrism,pointHitsPrism,polygonHitsPrism,ringBounds,insideRing,cellItems:()=>[],sibleyHall:{hit:()=>null},riversideHall:{hit:()=>null},
+ rail:{bodies:[]}, FLIGHT:{near:()=>true,airport:{cartBodies:[]}}, CHARACTER,COLLISION_GROUPS,capsuleHitsPrism,pointHitsPrism,polygonHitsPrism,ringBounds,insideRing,cellItems:()=>[],sibleyHall:{hit:()=>null,local:()=>[0,0]},riversideHall:{hit:()=>null},
  THREE:{Vector3},camera:{getWorldDirection(v){v.x=1;v.z=0;}},me:{x:0,y:0}});
 vm.runInContext(between(play,'function* collisionCandidates(','function ringDistance('),env);
 vm.runInContext(between(play,'function pickBuilding()','function inspectorText()'),env);
