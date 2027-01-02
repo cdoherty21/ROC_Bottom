@@ -15,7 +15,10 @@ return {x:m.x,y:m.y,z:m.z,ground:m.grounded,action:m.action?.kind||null,physical
 fixture="""async()=>{const r=roc3d,o=r.ow(),c=o.car,m=r.me,rel=await fetch('release.json').then(v=>v.json()),core=await import('./collision_core.js?v='+rel.version);
 r.clock().running=false;r.weather().set({...r.shell().settings,time:'day',weather:'sun',season:'fall',clock:'frozen'});
 const shape=o.vehicleCollisionShapes(c.x,c.y,c.z,null,true).find(v=>v.physicsKey==='own'),dims=shape.physicsPose.dims;
-const valid=(x,y,h)=>{const z=r.vehicleGroundAt(x,y),C=Math.cos(h),S=Math.sin(h);if(!Number.isFinite(z))return false;
+const valid=(x,y,h)=>{const z=r.vehicleGroundAt(x,y),C=Math.cos(h),S=Math.sin(h),side=dims.width*.5+1.45; 
+ // Aircraft have normal interaction priority at the airport: exclude pads
+ // where the staged driver's door would instead offer a parked plane.
+ if(!Number.isFinite(z)||r.flight.active||r.flight.airport.nearest(x-S*side,y+C*side))return false;
  for(let d=-3;d<=33;d+=2){const X=x+d*C,Y=y+d*S,g=r.vehicleGroundAt(X,Y,z+.6),poly=core.hullRing(X,Y,h,dims,.12);
  if(Math.abs(g-z)>.45||r.vehicleHullHit(poly,g+.05,g+dims.height)||r.water.waterAt(X,Y)||!r.chunks.get(r.stream().id(X,Y))?.group)return false;
  for(const b of [dims.width*.5+.75,dims.width*.5+1.45,-dims.width*.5-.75]){const A=X-b*S,B=Y+b*C,v=r.walkGround(A,B,g+.6);if(Math.abs(v-g)>.35||r.characterSolid(A,B,v)||r.water.waterAt(A,B))return false;}
@@ -44,8 +47,11 @@ def enter(page,touch=False):
  # Car may be in a different streamed region. Locate its known dimensions from its state.
  page.evaluate("()=>{const r=roc3d,c=r.ow().car,m=r.me;Object.assign(c,{x:m.x+2,y:m.y,z:r.vehicleGroundAt(m.x+2,m.y),heading:0,placed:true});}")
  return page.evaluate(fixture)
-def board(page):
- page.evaluate(stage);page.wait_for_timeout(300);page.keyboard.press('e')
+def board(page,method='keyboard'):
+ page.evaluate(stage);page.wait_for_timeout(300)
+ assert page.evaluate('!roc3d.flight.active&&!roc3d.flight.airport.nearest(roc3d.me.x,roc3d.me.y)'), 'fixture must offer an ordinary curbside vehicle, not an aircraft'
+ if method=='touch':page.locator('#tc-act [aria-label="Use"]').tap()
+ else:page.keyboard.press('e')
  page.wait_for_function('roc3d.ow().driving&&roc3d.ow().car.engine',timeout=90000)
 def start_drive(page,target):
  page.keyboard.down('w')
@@ -59,7 +65,7 @@ def request_exit(page,method):
  elif method=='touch':page.locator('#tc-act [aria-label="Use"]').tap()
  else:page.keyboard.press('e')
 def moving_case(page,name,target,method):
- board(page);before=start_drive(page,target);page.evaluate(trace);request_exit(page,method);page.keyboard.up('w')
+ board(page,method);before=start_drive(page,target);page.evaluate(trace);request_exit(page,method);page.keyboard.up('w')
  page.wait_for_function('!roc3d.ow().driving&&roc3d.ow().coasting&&roc3d.me.action?.physicalImpact',timeout=90000)
  if method=='controller':page.evaluate('qaController.buttons[3].pressed=false;qaController.buttons[3].value=0')
  released=page.evaluate(sample);page.screenshot(path=str(out/(name+'-ragdoll.png')),timeout=90000)
@@ -90,7 +96,7 @@ try:
    blocked=page.evaluate(sample);assert blocked['driving'] and not blocked['bailing'] and not blocked['coast'] and blocked['health']==100,blocked
    page.screenshot(path=str(out/'blocked-side.png'),timeout=90000);page.evaluate(clearwall)
    page.keyboard.down('Space');page.wait_for_function('roc3d.ow().carLinearSpeed<.5',timeout=90000);page.keyboard.up('Space');page.keyboard.press('e');page.wait_for_function('!roc3d.ow().driving&&!roc3d.ow().carAction',timeout=90000);report['cases']['blocked']=blocked;page.close()
-   page=browser.new_page(viewport={'width':1024,'height':720},has_touch=True,is_mobile=True);page.on('pageerror',lambda e:report['errors'].append(str(e)));enter(page,True);report['cases']['touch']=moving_case(page,'touch',5.5,'touch')
+   page=browser.new_page(viewport={'width':1024,'height':720},has_touch=True,is_mobile=True);page.on('pageerror',lambda e:report['errors'].append(str(e)));report['touchFixture']=enter(page,True);print('touch fixture',report['touchFixture'],flush=True);report['cases']['touch']=moving_case(page,'touch',5.5,'touch')
    assert not report['errors'],report['errors'];report['status']='PASS'
   except BaseException as e:
    report['failure']=str(e)
