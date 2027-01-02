@@ -77,7 +77,7 @@ with sync_playwright() as p:
    assert a.size==bb.size
    diff=ImageChops.difference(a,bb)
    mean=ImageStat.Stat(diff).mean
-   r,g,b=diff.split();local=ImageChops.lighter(ImageChops.lighter(r,g),b).histogram()
+   red,green,blue=diff.split();local=ImageChops.lighter(ImageChops.lighter(red,green),blue).histogram()
    changed=sum(local[4:]);unchanged=sum(local[:2])/math.prod(a.size)
    a.save(out/f'{i}-direct.png');bb.save(out/f'{i}-focus.png')
    # A tight, already-focused insert may contain very little defocused area.
