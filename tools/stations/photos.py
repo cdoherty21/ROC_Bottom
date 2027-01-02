@@ -4,6 +4,7 @@
 
 Sources: the Open Images dataset, photographs by Flickr users under CC BY 2.0. Originals stay out of the repository; only the cropped,
 straightened and retouched pieces are kept, with author, title, link and licence per photograph in cloud/stations/credits.json.
+Brick, block, render and wood are Poly Haven photographs (CC0).
 They are real shops and a real pump, but not the Rochester ones. Lettering on packets is softened, and the brand on the pump is painted out.
 """
 import csv, json, os, sys, urllib.request
@@ -82,7 +83,27 @@ def flat(name, pid, corners, size, mean, colour):
     g = a.mean(axis=2, keepdims=True); a = np.clip(g + (a - g) * colour, 0, 255)
     Image.fromarray(a.astype('uint8')).save(os.path.join(OUT, name + '.webp'), quality=86, method=6)
 
+HAVEN = {'brick-red': ('red_brick', 1.0, 128), 'brick-dark': ('red_brick_03', 1.1, 112), 'block': ('brick_wall_003', 1.0, 158), 'render': ('white_plaster_02', .35, 222)}
+
+def haven(name):
+    """A surface from Poly Haven (CC0), 1024 pixels across."""
+    p = os.path.join(RAW, 'haven-' + name + '.jpg'); get = lambda u: urllib.request.urlopen(urllib.request.Request(u, headers={'User-Agent': 'game-asset-tool/1.0'}), timeout=60).read()
+    if not os.path.exists(p):
+        f = json.loads(get('https://api.polyhaven.com/files/' + name)); k = next(k for k in f if k.lower().startswith('diff') or k.lower() == 'color')
+        with open(p, 'wb') as o: o.write(get(f[k]['1k']['jpg']['url']))
+    return Image.open(p).convert('RGB')
+
+def walls():
+    for out, (name, colour, mean) in HAVEN.items():
+        a = np.asarray(haven(name), float); g = a.mean(axis=2, keepdims=True); a = g + (a - g) * colour
+        if out == 'render': b = np.pad(a, ((256, 256), (256, 256), (0, 0)), 'wrap'); a = a / np.asarray(Image.fromarray(b.mean(axis=2).astype('uint8')).filter(ImageFilter.GaussianBlur(40)), float)[256:-256, 256:-256, None]  # no blotches to repeat
+        a = a / a.mean() * mean  # render is near white: it takes its paint from the site
+        Image.fromarray(np.clip(a, 0, 255).astype('uint8')).save(os.path.join(OUT, out + '.webp'), quality=80, method=6)
+    wood = haven('ash_veneer').resize((256, 256), Image.LANCZOS); sheet = Image.new('RGB', (2048, 250))  # 8 m of counter front, 1 m high
+    for i in range(8): sheet.paste((wood if i % 2 == 0 else wood.transpose(Image.FLIP_LEFT_RIGHT)).crop((0, 3, 256, 253)), (i * 256, 0))
+    sheet.save(os.path.join(OUT, 'wood.webp'), quality=82, method=6)
+
 if __name__ == '__main__':
-    os.makedirs(RAW, exist_ok=True); goods(); pump()
+    os.makedirs(RAW, exist_ok=True); goods(); pump(); walls()
     flat('floor', '064e5cfaa911ab53', [((180 + x / 2) / 1.0711, (500 + y / 2) / 1.0711) for x, y in [(559, 230), (1021, 230), (1101, 490), (493, 490)]], 512, 188, .55)
     flat('ceiling', '54a79d702b21b583', [(x / 1.0711, y / 1.0711) for x, y in [(161, 83), (647, 153), (583, 253), (190, 215)]], 512, 214, .3)
