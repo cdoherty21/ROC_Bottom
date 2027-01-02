@@ -14,14 +14,20 @@ test('zoom keeps the selected street, dragging pans, clearing cancels pending gu
     getBoundingClientRect:()=>({left:10,top:50}),
     addEventListener(type,listener){listeners[type]=listener;}
   };
+  const buttons=new Map(),legend=[{},{},{}],storage=new Map();
+  global.localStorage={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)};
   global.document={
     body:{append(){}},
-    createElement:()=>({querySelector(){},addEventListener(){}}),
-    getElementById:id=>id==='gps-canvas'?canvas:{style:{},classList:{toggle(){}}}
+    createElement:()=>({querySelector(){},querySelectorAll(){return legend;},addEventListener(){}}),
+    getElementById:id=>{if(id==='gps-canvas')return canvas;if(!buttons.has(id))buttons.set(id,{style:{},classList:{toggle(){}},setAttribute(k,v){this[k]=v;}});return buttons.get(id);}
   };
   const gps=new window.GPS(()=>({x:0,y:0}),()=>null);
   gps.scale=1;
   gps.draw=()=>{};
+  assert.equal(gps.railLayerButton['aria-pressed'],'false');assert(legend.every(k=>k.hidden));
+  gps.railLayerButton.onclick();assert.equal(RegionMap.railVisible,true);assert(legend.every(k=>!k.hidden));assert.equal(storage.get('roc-map-rail-visible'),'true');assert.equal(gps.subwayStopsVisible,false);
+  gps.subwayLayerButton.onclick();assert.equal(gps.subwayStopsVisible,true);assert.equal(RegionMap.railVisible,true);
+  gps.railLayerButton.onclick();assert.equal(RegionMap.railVisible,false);assert(legend.every(k=>k.hidden));assert.equal(gps.subwayStopsVisible,true);assert.equal(storage.get('roc-map-rail-visible'),'false');
   let finish;
   gps.api=()=>new Promise(resolve=>{finish=resolve;});
   const fire=(type,x=510)=>listeners[type]({
