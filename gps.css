@@ -87,3 +87,9 @@
 #gps-travel-reason{max-width:250px}
 @media(max-width:1150px){.gps-help{display:none}}
 @media(max-width:820px){.gps-travel-action{max-width:100%;width:100%;grid-template-columns:minmax(0,1fr) auto}#gps-map #gps-destinations{max-width:none;width:100%}}
+
+#gps-legend :is(.gps-rails,.gps-passenger,.gps-freight)[hidden]{display:none}
+#gps-map .gps-filter-buttons{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:5px;min-width:0}
+#gps-map #gps-rail-layer{white-space:nowrap}
+#gps-map #gps-rail-layer[aria-pressed=true]{border-color:#e3c699;color:#e3c699}
+@media(max-width:535px){#gps-map .gps-filter-buttons button{padding:8px 7px;font-size:11px}}
