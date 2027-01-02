@@ -39,3 +39,27 @@ export function mountRiverside(T,scene,ready){
  return {group:g,height:inside,hit(x,y,z){if(!ready()||!shell(x,y)||z<R.base-.1||z>R.floor+7)return null;const [u,v]=localRiverside(x,y);if(u<8||u>45||v<76||v>123)return null;return riversideBlocked(u,v,.36);},
  tick(camera,me){g.visible=ready()&&Math.hypot(me.x-R.x,me.y-R.y)<190;},ready};
 }
+
+// LiDAR ground remains unchanged for all elevation and collision calculations.
+// Only the normally concealed base terrain fragments *inside* the authored
+// room are masked, to prevent a raised terrain bank poking through the slab.
+// Not applied to road, sidewalk, vegetation or neighbouring street materials.
+export function maskRiversideGround(material){
+ const old=material.onBeforeCompile,key=material.customProgramCacheKey();
+ material.onBeforeCompile=function(sh,renderer){
+   old?.call(this,sh,renderer);
+   sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 rocPublicRoomXZ;')
+     .replace('#include <begin_vertex>','#include <begin_vertex>\nrocPublicRoomXZ=(modelMatrix*vec4(position,1.0)).xz;');
+   sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 rocPublicRoomXZ;')
+     .replace('#include <clipping_planes_fragment>',`#include <clipping_planes_fragment>
+       vec2 rd=vec2(rocPublicRoomXZ.x+1061.3,-rocPublicRoomXZ.y-274.);
+       vec2 ru=vec2(dot(rd,vec2(${Math.cos(R.angle)},${Math.sin(R.angle)})),dot(rd,vec2(-${Math.sin(R.angle)},${Math.cos(R.angle)})));
+       if((ru.x>=9.&&ru.x<=44.&&ru.y>=77.&&ru.y<=115.)||
+          (ru.x>=18.&&ru.x<=36.&&ru.y>=115.&&ru.y<=119.34)||
+          (ru.x>=26.62&&ru.x<=28.20&&ru.y>=119.34&&ru.y<=120.9))discard;
+     `);
+ };
+ material.customProgramCacheKey=()=>key+'-riverside-room-mask-v1';
+ material.needsUpdate=true;
+ return material;
+}

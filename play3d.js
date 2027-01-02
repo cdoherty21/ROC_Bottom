@@ -7,7 +7,7 @@ import {lens,grain} from '/lens.js';
 import {coat,air,coatScene,wear,setSunlight} from '/surface.js';
 import {ShaftPass} from '/shafts.js';
 import {SnowVolumePass} from '/weather_volume.js';
-import {mountRiverside} from './public_interior3d.js';
+import {mountRiverside,maskRiversideGround} from './public_interior3d.js';
 import {localRiverside,insideRiverside,RIVERSIDE} from './public_interior.mjs';
 import {mountSibley,mercantileDoor} from './sibley.js';
 import {interiors} from '/interiors.js';
@@ -1318,7 +1318,7 @@ function buildChunk(id, features, d, streets) {
     if (!LOW) addPuddles(photo, .5);
     disposables.push(photo, d.texture);
   }
-  const surface = photo || (terrain ? lawnMaterial(features, d.data?.trees || [], x0, y0, size, disposables, d.data?.landcover,!!d.data?.crops) : GROUND_PLAIN);
+  let surface = photo || (terrain ? lawnMaterial(features, d.data?.trees || [], x0, y0, size, disposables, d.data?.landcover,!!d.data?.crops) : GROUND_PLAIN);
   // What the ground is made of comes from public-domain aerial photographs (groundcover3d.js): lawn, lots and streets of this square.
   const seen = !photo && d.ground, made = (m, kind) => { if (!seen) return m; const c = m.clone(); c.color = m.color; c.map = m.map; c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; c.userData = {...m.userData}; disposables.push(c); return groundCover(c, seen, kind); };
   // Weather and late textures change the shared material; its copies follow.
@@ -1328,6 +1328,13 @@ function buildChunk(id, features, d, streets) {
   const cropTile=terrain&&d.data?.crops?registerCrops(group,x0,y0,d.data.crops,(x,y)=>meshHeight(x,y)):null;
   if(cropTile&&surface!==GROUND_PLAIN)cropGroundMaterial(surface,cropTile,disposables);
   if (seen) { disposables.push(seen.texture); if (cropTile) disposables.push(seen.farm = farmland(cropTile.raw)); if (surface !== GROUND_PLAIN) groundCover(surface, seen, 'lawn'); }
+  // Only the tile(s) intersecting the mapped Riverside public hall get a
+  // local visual terrain mask. Sampling, support mesh, roads and exterior
+  // elevations are untouched.
+  if(x0<-1020&&x1>-1110&&y0<405&&y1>345){
+    if(surface===GROUND_PLAIN){const base=surface;surface=base.clone();surface.color=base.color;surface.onBeforeCompile=base.onBeforeCompile;surface.customProgramCacheKey=base.customProgramCacheKey;disposables.push(surface);}
+    maskRiversideGround(surface);
+  }
   const uvOf = (x, y) => [(x - x0) / size, (y - y0) / size];
   // Ground
   if (terrain) {
