@@ -37,6 +37,7 @@ const HEAD = `
   float gcHash(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973)); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
   float gcNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(gcHash(i), gcHash(i + vec2(1., 0.)), f.x), mix(gcHash(i + vec2(0., 1.)), gcHash(i + 1.), f.x), f.y); }
   float gcField(vec2 xy) { return clamp(texture2D(rocGcFarm, clamp((xy - rocGcAt) / 256., 0., 1.)).r * 255., 0., 1.); }
+  float gcPaved(vec2 xy){vec2 l=clamp(xy-rocGcAt,0.,256.);return texture2D(rocGc,(l+1.)/vec2(258.,388.)).r;}
   vec3 gcRead(vec2 xy) { // paved 0..1, ln light, ln warmth
     vec2 l = clamp(xy - rocGcAt, 0., 256.), h = (l + 2.) * .5;
     float p = texture2D(rocGc, (l + 1.) / vec2(${SIDE}., ${ROWS}.)).r;
@@ -50,12 +51,18 @@ const BODY = `
   float gcN = mix(.5, gcNoise(gcXY * 1.1) * .36 + gcNoise(gcXY * 3.7) * .32 + gcNoise(gcXY * 13.) * .32, gcNear);
   // Real edges jump within a metre or two. A slow in-between value is ground hidden under crowns and shadows, filled in from around it:
   // that is a yard far more often than a lot, so it counts as paved only when nearly everything round it is.
-  float gcStep = abs(gcRead(gcXY + vec2(1.3, 0.)).x - gc.x) + abs(gcRead(gcXY + vec2(0., 1.3)).x - gc.x);
+  // A symmetric gradient avoids raster steps changing character depending
+  // on which side of a road the source cell falls. Pure paved and natural
+  // cells retain their evidence; only mixed edge pixels get art detail.
+  float gcStep=max(abs(gcPaved(gcXY+vec2(.85,0.))-gcPaved(gcXY-vec2(.85,0.))),abs(gcPaved(gcXY+vec2(0.,.85))-gcPaved(gcXY-vec2(0.,.85))));
   gc.x = mix(smoothstep(.9, .995, gc.x), gc.x, smoothstep(.05, .2, gcStep));
   float gcEdge = 4. * gc.x * (1. - gc.x), gcFarm = gcField(gcXY);
   // The farm map has holes inside fields: warm bare ground with farmland close by is the same field.
   gcFarm = max(gcFarm, smoothstep(.02, .08, gc.z) * clamp(gcField(gcXY + vec2(30., 0.)) + gcField(gcXY - vec2(30., 0.)) + gcField(gcXY + vec2(0., 30.)) + gcField(gcXY - vec2(0., 30.)) + gcField(gcXY + vec2(55., 55.)) + gcField(gcXY - vec2(55., 55.)), 0., 1.));
-  float gcK = smoothstep(.5 - mix(.3, .07, gcNear), .5 + mix(.3, .07, gcNear), gc.x + (gcN - .5) * (.5 + 1.9 * gcEdge) * step(.02, gcEdge));
+  float gcIrregular=(gcN-.5)*mix(.28+1.35*gcEdge,.5+1.9*gcEdge,gcFarm)*step(.02,gcEdge);
+  float gcThreshold=mix(mix(.33,.15,gcNear),mix(.3,.07,gcNear),gcFarm);
+  float gcK=smoothstep(.5-gcThreshold,.5+gcThreshold,gc.x+gcIrregular);
+  float gcFringe=smoothstep(.06,.38,gc.x)*(1.-smoothstep(.64,.96,gc.x))*smoothstep(.035,.28,gcStep)*(1.-gcFarm);
   float gcGrit = texture2D(rocGcGrain, gcXY * .5).r * 1.98, gcEarth = max(smoothstep(.13, .27, gc.z), gcFarm);
   vec3 gcWarm = exp(clamp(gc.z, -.3, .7) * vec3(.3, .02, -.36));
   vec3 gcStone = vec3(.131, .125, .121) * exp(clamp(gc.y, -.9, .75)) * gcWarm * mix(1., gcGrit, .8) * mix(1., .72 + .56 * gcNoise(gcXY * 7.), gcEarth * gcNear) * mix(1., .62, rocGcWet);
@@ -65,8 +72,8 @@ const GRASS = `
   float gcDry = smoothstep(.16, .5, gc.z) * (1. - gc.x * .4);
   vec3 gcTint = mix(vec3(1.), vec3(1.34, 1.06, .74), gcDry) * exp(clamp((gc.y + .55) * .55, -.42, .38));
   // Where the pavement ends the grass is thin and the earth shows through.
-  float gcWorn = smoothstep(.1, .45, gc.x) * smoothstep(.62, .38, gcN) * .75;
-  vec3 gcSoil = vec3(.118, .086, .058) * (.75 + .5 * gcN) * mix(1., .6, rocGcWet);`;
+  float gcWorn = max(smoothstep(.1,.45,gc.x)*(1.-smoothstep(.38,.62,gcN))*.75,gcFringe*(.36+.48*gcN));
+  vec3 gcSoil=vec3(.135,.105,.073)*(.70+.60*gcN)*mix(1.,gcGrit,.28)*mix(1.,.60,rocGcWet);`;
 // Ground steeper than about 48 degrees holds no lawn: along the Genesee it is bedrock. Beds of shale and limestone run level through the cliffs,
 // harder ones stand out paler, with ferns and grass on the ledges. Bed thickness and colour follow photographs of High Falls; where each bed lies is generated.
 const CLIFF = `
@@ -96,17 +103,23 @@ export function groundCover(m, square, kind) {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGc;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGc = (modelMatrix * vec4(position, 1.)).xyz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + HEAD).replace('#include <metalnessmap_fragment>', `{ ${BODY}
       ${kind === 'lawn' ? GRASS + `
-      vec3 gcOut = mix(mix(diffuseColor.rgb * gcTint, gcSoil, gcWorn), gcStone, gcK); ${CLIFF}
+      vec3 gcOut=mix(mix(diffuseColor.rgb*gcTint,gcSoil,gcWorn),gcStone,gcK);
+      // A mixed source pixel is a thin gravel/soil embankment, not abruptly
+      // switching green lawn to perfect grey; grain follows the existing scan.
+      vec3 gcShoulder=mix(gcSoil,gcStone,.34+.36*gcN);
+      gcOut=mix(gcOut,gcShoulder,gcFringe*.52*(1.-gcFarm));
+      ${CLIFF}
       diffuseColor.rgb = mix(gcOut, diffuseColor.rgb, clamp(rocGcSnow * .9, 0., 1.));`
       : kind === 'lot' ? GRASS + `
       // Only where the photograph clearly shows plants inside the mapped lot: weeds in the seams first, then turf.
-      float gcWeed = 1. - smoothstep(.16, .30, gc.x + (gcN - .5) * .34 * step(.02, gcEdge));
+      float gcWeed = 1. - smoothstep(.12, .39, gc.x + (gcN - .5) * .31 * step(.02, gcEdge));
       vec3 gcTurf = vec3(.118, .148, .066) * clamp(texture2D(rocGcTurf, gcXY * .5).rgb / vec3(.194, .212, .061), vec3(.5), vec3(1.6)) * gcTint;
       vec3 gcOut = mix(diffuseColor.rgb * exp(clamp(gc.y, -.75, .6)) * mix(vec3(1.), gcWarm, .8), mix(gcTurf, gcSoil, gcWorn), gcWeed);
+      gcOut=mix(gcOut,mix(gcSoil,gcStone,.45+.23*gcN),gcFringe*.40*(1.-gcFarm));
       diffuseColor.rgb = mix(gcOut, diffuseColor.rgb, clamp(rocGcSnow * .9, 0., 1.));`
       : `
       diffuseColor.rgb *= mix(exp(clamp(gc.y, -.45, .4) * .85) * mix(vec3(1.), gcWarm, .6), vec3(1.), max(gPaveKnown, clamp(rocGcSnow, 0., 1.)));`} }
       #include <metalnessmap_fragment>`);
   };
-  m.customProgramCacheKey = () => key + '|ground5' + kind; m.needsUpdate = true; return m;
+  m.customProgramCacheKey = () => key + '|ground6-edge-transition' + kind; m.needsUpdate = true; return m;
 }
