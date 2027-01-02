@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {streetFixtureStyle,fixtureLampHeads,closeFixtureSelection,STREET_FIXTURE_BUDGET} from '../street_fixture_style.mjs';
+import {streetFixtureStyle,fixtureLampHeads,closeFixtureSelection,STREET_FIXTURE_BUDGET,publicTransitRole,planTransitFurniture,transitLocal,TRANSIT_FURNITURE_CAP} from '../street_fixture_style.mjs';
 import {treeDiameter,trunkScale,treeTrunkRadius} from '../vegetation_core.mjs';
 import {fixturePrism} from '../collision_core.mjs';
 const f={id:'mapillary-1',k:'bench',src:'mapillary',x:-801,y:513};
@@ -50,3 +50,44 @@ assert.ok(startup.includes('void loadSurveyArt();'));assert.ok(!/const assetsRea
 assert.ok(survey.includes('if(s.farMeshes)fill(s.farMeshes,s.items.filter(f=>!wanted.has(f)))'));
 assert.ok(survey.includes('for(const set of detailSets)'));assert.ok(survey.includes('art.get(kind),parts=imported||closeShapes.get(kind)'));
 console.log('Three CC0 PBR GLBs, source-hash pinning, triangle/byte caps, self-contained textures, static routes and nonblocking fallback passed.');
+
+
+// Existing public-transit shelter/stop source records only. The representative
+// built envelope is validated against actual walk, source footprint and grade.
+const roads=[{id:'source-road',kind:'road',tags:{highway:'residential'},points:[[0,15],[80,15]]}];
+const point={id:'source-shelter-point',kind:'poi',geometry:{type:'Point'},points:[[20,20]],tags:{highway:'bus_stop',shelter:'yes'}};
+const polyRing=[[29,19.3],[33,19.3],[33,20.9],[29,20.9],[29,19.3]];
+const shelter={id:'source-shelter-polygon',kind:'building',geometry:{type:'Polygon',coordinates:[polyRing]},points:polyRing,tags:{amenity:'shelter',shelter_type:'public_transport',height:'2.65 m'}};
+const stop={id:'source-stop',kind:'point',geometry:{type:'Point'},points:[[45,20]],tags:{highway:'bus_stop'}};
+const generic={...point,id:'generic-shelter',tags:{amenity:'shelter'}};
+const bounds=[0,0,80,40],ground=(x,y)=>({z:5,kind:y<16.9?'road':'walk'});
+assert.equal(publicTransitRole(point),'shelter');assert.equal(publicTransitRole(shelter),'shelter');assert.equal(publicTransitRole(stop),'stop');assert.equal(publicTransitRole(generic),null);
+assert.equal(publicTransitRole({...shelter,tags:{...shelter.tags,access:'private'}}),null);
+const plan=planTransitFurniture({features:[generic,stop,point,shelter],roads,bounds,ground});
+assert.equal(plan.length,3);
+const mappedPoly=plan.find(p=>p.id===shelter.id),mappedPoint=plan.find(p=>p.id===point.id);
+assert.ok(mappedPoly.replaceBuilding&&!mappedPoint.replaceBuilding);
+assert.equal(mappedPoly.heightSource,'osm-height');assert.equal(mappedPoly.h,2.65);
+assert.equal(mappedPoly.source,'osm-public-transit-footprint');assert.equal(mappedPoint.source,'osm-public-transit-point');
+assert.deepEqual([mappedPoint.x,mappedPoint.y],[20,20],'source point immovable');
+assert.ok(mappedPoint.ny<0,'open shelter faces the mapped public road');
+assert.ok(mappedPoly.w<4&&mappedPoly.d<1.6&&mappedPoly.bench,'fits inside mapped shelter outline');
+for(const p of plan)assert.ok(Math.abs(p.z-5)<=.0081);
+assert.deepEqual(planTransitFurniture({features:[generic,stop,point,shelter],roads,bounds,ground}),plan,'stable source placement');
+assert.equal(planTransitFurniture({features:[point],roads,bounds,ground:()=>({z:5,kind:'road'})}).length,0,'never in a vehicle lane');
+assert.equal(planTransitFurniture({features:[point],roads,bounds,ground:(x,y)=>({z:5,kind:y<19?'road':'walk'})}).length,0,'withhold if opening/bypass constricted');
+assert.equal(planTransitFurniture({features:[point],roads,bounds,ground:(x,y)=>({z:x*.3,kind:'walk'})}).length,0,'unsafe terrain grade');
+assert.equal(planTransitFurniture({features:[point],roads,bounds,ground,blocked:()=>true}).length,0,'withhold occupied footprints');
+assert.equal(planTransitFurniture({features:[shelter],roads,bounds,ground,protectedBuilding:()=>true}).length,0,'preserve protected mapped structures');
+assert.equal(planTransitFurniture({features:[point],roads,bounds:[20,0,80,40],ground}).length,0,'no clipped boundary');
+const many=Array.from({length:9},(_,i)=>({...point,id:'s'+i,points:[[10+i*6,20]]}));
+for(const low of [true,false])assert.equal(planTransitFurniture({features:many,roads,bounds,ground,low}).length,TRANSIT_FURNITURE_CAP[low?'low':'auto']);
+console.log('public transit source-preservation, footprint and walk-clearance checks passed');
+
+const gapGround=(x,y)=>({z:y<18.55?5.10:5,kind:y<18.55?'walk':'terrain'});
+const connector=planTransitFurniture({features:[point],roads,bounds,ground:gapGround})[0];
+assert.ok(connector?.apron,'short absent apron is bridged only to a measured walk');
+assert.deepEqual(connector.apron.ends,[5.108,5.108,5.108,5.108,5.108]);
+assert.equal(planTransitFurniture({features:[point],roads,bounds,ground:()=>({z:5,kind:'terrain'})}).length,0,'no invented standalone sidewalk');
+assert.equal(planTransitFurniture({features:[point],roads,bounds,ground:(x,y)=>({z:5,kind:x<20?'terrain':y<18.55?'walk':'terrain'})}).length,0,'all lateral lanes must connect');
+assert.equal(planTransitFurniture({features:[point],roads,bounds,ground:gapGround,blocked:(x,y)=>y<19&&y>18.6}).length,0,'no apron across a physical obstruction');

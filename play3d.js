@@ -64,8 +64,8 @@ import {GroundLightLayer} from '/ground_light3d.js';
 import {addRoadSurfaceDetails,pavedReceiver,projectPavedPaint} from '/road_surface3d.js';
 import {touchesLight,POOL_RADIUS} from '/lamp_receiver_core.mjs';
 import {tickProps, loadProps, hasProp, placeProps as placeScanned} from '/props3d.js';
-import {addSurveyObjects,tickSurveyObjects,surveyDetailStats,loadSurveyArt,tipMeter} from '/survey_objects3d.js';
-import {streetFixtureStyle,fixtureLampHeads} from '/street_fixture_style.mjs';
+import {addSurveyObjects,tickSurveyObjects,surveyDetailStats,loadSurveyArt,tipMeter,addTransitFurniture} from '/survey_objects3d.js';
+import {streetFixtureStyle,fixtureLampHeads,planTransitFurniture,publicTransitRole} from '/street_fixture_style.mjs';
 import {treeTrunkRadius,inferredLandscapeTree,landscapeTreeGround} from '/vegetation_core.mjs';
 import {mergedPoints, observedAt, candidates as signalCandidates} from '/street_asset_core.mjs';
 import {regionalPoleCandidates, ordinaryRoadType} from '/regional_poles.mjs';
@@ -2052,6 +2052,34 @@ function buildChunk(id, features, d, streets, packedStalls) {
   const plainExport = !d.game?.scans?.length && !d.game?.materials?.some(batch => batch.photo);
   const reviewedWalls = (d.reviewed || []).filter(Boolean);
   const kitHouses = [];
+  // Source-mapped public-transit shelter / stop assets only. A shell
+  // replaces a generic building extrusion only when its mapped footprint
+  // is compatible, a whole opening and bypass have supported pavement,
+  // and no protected or neighboring feature is affected.
+  const transitCandidates=features.filter(f=>publicTransitRole(f));
+  const transitBuildings=new Set();
+  if(streets&&!field&&transitCandidates.length){
+    const sample=pavementSampler??pavedReceiver(roadDetailLayers);
+    const surface=(x,y)=>sample.at(x,y)??{z:meshHeight(x,y),kind:'terrain'};
+    const otherBuilding=(x,y,id)=>plots.some(({f,ring,bounds:[a,b,c,d]})=>f.id!==id&&x>=a&&x<=c&&y>=b&&y<=d&&insideRing(x,y,ring));
+    const blocked=(x,y,id)=>{
+      if(Water.waterAt(x,y)||Water.nearDeck(x,y,.45)!==null||photorealCovers(x,y)||otherBuilding(x,y,id))return true;
+      if(borders.some(s=>['road','parking'].includes(s.kind)&&insideSurface(x-x0,y-y0,s.rings)))return true;
+      if((d.data?.trees||[]).some(([tx,ty])=>Math.hypot(x-tx,y-ty)<.38))return true;
+      const z=surface(x,y)?.z;
+      return !Number.isFinite(z)||colliders.some(c=>pointHitsPrism(x,y,z+.16,c,.13)||pointHitsPrism(x,y,z+1.4,c,.13)||pointHitsPrism(x,y,z+2.4,c,.13));
+    };
+    const protectedBuilding=f=>{
+      const key=lookKey(f),ring=rings(f)[0];
+      return !ring||RECON.ids.has(f.id)||!!photoreal(key)||!!massingFor(f)||SHARED?.heightFor(key)!=null||!!wallColour(f)||
+       (exportedIds.has(f.id)&&!plainExport)||reviewedWalls.some(({wall:[ax,ay,bx,by]})=>ringDistance((ax+bx)/2+x0,(ay+by)/2+y0,ring)<1.5);
+    };
+    const audit=[];const plans=planTransitFurniture({audit,features:transitCandidates,roads:carriageways,bounds:[x0,y0,x1,y1],ground:surface,blocked,protectedBuilding,low:LOW});
+    const built=addTransitFurniture(group,plans,{low:LOW,addSupport:support,disposables});
+    for(const b of built.colliders)colliders.push({...b,group:COLLISION_GROUPS.WORLD});
+    for(const p of built.built)if(p.replaceBuilding){transitBuildings.add(p.id);rebuiltStreet.add(p.id);}
+    group.userData.transitShelterSourceCount=transitCandidates.length;group.userData.transitShelterAudit=audit;
+  }
   const civicPoints=features.filter(f=>f.kind==='infrastructure'&&f.points?.length===1&&civicExteriorKind(f.tags));
   // Plain building=yes footprints of house size count as houses unless they share a wall with a neighbour
   // (attached storefronts and row houses on Main Street keep the downtown treatment).
@@ -2070,7 +2098,7 @@ function buildChunk(id, features, d, streets, packedStalls) {
   }
   if (field) for (const s of field.colliders(x0, y0, x1, y1)) colliders.push({f:{id:'airport',kind:'barrier',tags:{}},rings:[s.ring],box:bbox(s.ring),top:s.top,base:s.base});
   for (const f of features) {
-    if (f.kind !== 'building') continue;
+    if (f.kind !== 'building'||transitBuildings.has(f.id)) continue;
     const fullRings = rings(f); if (!fullRings.length) continue;
     const m = heights[f.id], mass = massingFor(f), fix = SHARED?.heightFor(lookKey(f));
     f._downtown = !!d.data && !d.data.coarseTerrain;
