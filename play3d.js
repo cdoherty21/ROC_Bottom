@@ -89,7 +89,7 @@ import {KIT, KIT_SPECS, buildKit, MAIN_STREET, mainStreetSpec, streetHeight} fro
 import {loadHumanoid, loadNativeHumanoids, humanoidReady, makeSkinned, ClipAnimator} from '/humanoid.js';
 import {demoCar,BODIES} from '/car_core.mjs';
 import {setCarQuality, tickCars, releaseShowroomCar,carModel} from '/car3d.js';
-import {createMover, stepMover, knockDown, keyboardWalkIntent} from '/locomotion.js';
+import {createMover, stepMover, knockDown, keyboardWalkIntent, moverFloor} from '/locomotion.js';
 import {CameraRig} from '/camera_rig.js';
 import {createFlight, RAMP} from '/flight3d.js';
 import {createStreetHorizon} from '/street_horizon3d.js';
@@ -2874,6 +2874,17 @@ function characterPointSolid(x,y,z){
  }
  return !!OW?.vehicleCollisionShapes?.(x,y,z).some(b=>pointHitsPrism(x,y,z,b));
 }
+// Walkable object tops from the same loaded collision geometry. Do not grant
+// roof access from approximate building envelopes or moving vehicle hulls.
+function staticClimbSupport(x,y,cap){
+ let top=null;
+ for(const b of collisionCandidates(x,y)){
+  if(physics.isBroken(b)||b.civic||b.group===COLLISION_GROUPS.VEHICLE||Number.isFinite(b.r)||b.under||!Number.isFinite(b.top)||b.top>cap+.00001)continue;
+  if(!(b.barrier||b.f?.kind==='barrier'||b.group===COLLISION_GROUPS.WORLD&&b.rings))continue;
+  if(pointHitsPrism(x,y,b.top-.0001,b)&& (top===null||b.top>top))top=b.top;
+ }
+ return top;
+}
 // Chassis prism uses the same static world collision shapes as the player.
 // Query all touched 16m grid cells and deduplicate without scanning all buildings.
 function vehicleHullHit(poly,base,top){
@@ -3209,7 +3220,7 @@ let FLIGHT = null; // the airport, its traffic and flying (flight3d.js)
 let OW = null; // open-world layer (open_world.js): Ringo, car, traffic, weapons, missions, GPS line
 const steps = new Footsteps();let previousSwim=false,swimDistance=0,swimXY=null;
 // Solid for the mover: buildings, parked cars and walls (colliderHit), and bridge rails.
-const moveEnv = {exactGround:true,solid: characterPointSolid, capsuleSolid: characterSolid, physicsMove: (m,dx,dy,dz)=>{
+const moveEnv = {exactGround:true,solid: characterPointSolid,capsuleSolid: characterSolid,supportAt:staticClimbSupport, physicsMove: (m,dx,dy,dz)=>{
  if(!loaded(m.x+dx,m.y+dy)||Water.railBlocks(m.x,m.y,m.x+dx,m.y+dy,m.z))return {x:m.x,y:m.y,z:m.z,dx:0,dy:0,dz:0,blocked:true,grounded:m.grounded};
  if(sibleyHall.height(m.x,m.y,m.z)!==null||sibleyHall.height(m.x+dx,m.y+dy,m.z)!==null)return null; // authored interior/elevator
  return physics.moveCharacter(m,dx,dy,dz,m.grounded,true);
@@ -3355,14 +3366,18 @@ function update(dt) {
   // Animation: gait, crouch, air, landing, vault/climb, knockdown, swimming, aiming, plus head look and lean.
   const moved = Math.hypot(me.x - x0, me.y - y0);
   heroAnim.update(dt, {speed: me.speed, travelled:moved, grounded: me.grounded, vz: me.vz, swimming: me.swimming, heading: me.heading,
-    blocked: false, aiming: !!OW?.aiming && (OW.pistolStance ?? 'aim') === 'aim', crouch: me.gait === 'crouch' || (me.crouchOn && me.speed < .2), action: me.action?.kind, actionT: me.action ? me.action.t / me.action.dur : 0,
+    blocked: false, aiming: !!OW?.aiming && (OW.pistolStance ?? 'aim') === 'aim', crouch: me.gait === 'crouch' || (me.crouchOn && me.speed < .2), action: me.action?.kind, actionT: me.action ? me.action.t / me.action.dur : 0,traversal:me.action?.lip||null,
     turnRate: me.turnRate, look: lookTarget, events,equipProgress:OW?.equipProgress});
   if(syncSteps&&heroAnim.footfall&&moved>.003&&!events.some(e=>e==='land'||e==='hardland')){steps.play(surfaceAt(me.x,me.y),stepGain);if(!riding)OW?.footprint?.(me.x,me.y,me.z,me.heading);}
   // Rendered height eases over steps (the physics snaps; the body should not).
   me.drawZ = me.swimming || !me.grounded || me.drawZ == null || Math.abs(me.drawZ - me.z) > .6 ? me.z : Math.max(me.z, me.drawZ + (me.z - me.drawZ) * Math.min(1, dt * 14));
   hero.root.position.set(me.x, me.swimming ? water.level - .25 : me.drawZ, -me.y);
   hero.root.rotation.y = me.heading - Math.PI / 2;
-  if (me.grounded && !me.swimming && !me.action && !OW?.driving && hero.root.visible) { hero.root.updateMatrixWorld(true); heroAnim.plant?.(dt, (x, z) => walkGroundAt(x, -z, me.z + .5), {moving: me.speed}); }
+  if(me.action?.lip&&hero.root.visible){
+    hero.root.updateMatrixWorld(true);
+    heroAnim.traverseGrip?.(me.action,me.heading);
+  }
+  if (me.grounded && !me.swimming && !me.action && !OW?.driving && hero.root.visible) { hero.root.updateMatrixWorld(true); heroAnim.plant?.(dt, (x, z) => moverFloor(moveEnv,x,-z,me.z+.04,.04), {moving: me.speed}); }
   OW?.weaponPose?.(dt); // pistol in the hands: arm IK and fingers over the final body pose (pistol3d.js)
   if (moved > 0 && OW?.noise) OW.noise(me.x, me.y, me.gait === 'sprint' ? 14 : me.gait === 'crouch' ? 2 : 6);
 }

@@ -76,3 +76,43 @@ for(const hz of [20,60,144]){
 }
 
 assert(!keyboardWalkIntent(new Set(['w'])));assert(keyboardWalkIntent(new Set(['alt','w'])));assert(!keyboardWalkIntent(new Set()));assert(keyboardWalkIntent(new Set(),{walk:true}));assert(!keyboardWalkIntent(new Set(['w']),{walk:false}));
+
+// Full capsule queries, matching runtime geometry, rather than isolated
+// point mocks. Model a low fence, a deep platform, a blocked headspace and
+// a tall non-traversable wall.
+import {capsuleHitsPrism,pointHitsPrism} from '../collision_core.mjs';
+const box=(x0,x1,y0,y1,base,top)=>({box:[x0,y0,x1,y1],rings:[[[x0,y0],[x1,y0],[x1,y1],[x0,y1]]],base,top});
+const makeWorld=(shapes,ground=()=>0)=>({exactGround:true,ground,loaded:()=>true,
+ solid:(x,y,z)=>shapes.some(b=>pointHitsPrism(x,y,z,b)),
+ capsuleSolid:(x,y,z)=>shapes.some(b=>capsuleHitsPrism(x,y,z,b)),
+ supportAt:(x,y,cap)=>shapes.filter(b=>!b.noTop&&b.top<=cap&&pointHitsPrism(x,y,b.top-.0001,b)).reduce((z,b)=>Math.max(z,b.top),-Infinity)});
+const tick=(m,world,inp,n=1)=>{const events=[];for(let i=0;i<n;i++){events.push(...stepMover(m,inp,1/60,world));assert.ok(!world.capsuleSolid(m.x,m.y,m.z),'traversal cannot penetrate geometry');}return events;};
+for(const [height,depth,kind] of [[.56,.12,'vault'],[1.04,.28,'vault'],[1.86,2,'climb']]){
+ const world=makeWorld([box(0,depth,-2,2,-.15,height)]),a=createMover(-1.8,0,0,0);
+ tick(a,world,east,90);assert.ok(a.x<-.34&&a.x>-.6);
+ const start=a.x;assert.ok(tick(a,world,{...east,jump:true}).includes(kind),kind+' starts');
+ assert.equal(a.grounded,false);
+ let peak=a.z,last=a.x;while(a.action){tick(a,world,{},1);peak=Math.max(peak,a.z);assert.ok(a.x>=last-.005&&Math.abs(a.x-last)<.25);last=a.x;}
+ assert.ok(a.grounded&&Math.abs(a.z-(kind==='climb'?height:0))<.035&&peak>height&&a.x>start+(kind==='climb'?.55:.8),JSON.stringify({a,peak,start,height,depth,kind}));
+ if(kind==='climb'){tick(a,world,{},40);assert.ok(a.grounded&&Math.abs(a.z-height)<.025,'supported top remains solid');tick(a,world,east,100);assert.ok(a.x>depth&&!world.capsuleSolid(a.x,a.y,a.z),JSON.stringify({msg:'walk off top into ordinary gravity',a}));}
+}
+for(const [key,shapes,ground] of [
+ ['tall',[box(0,.3,-2,2,0,3.0)]],
+ ['low-ceiling',[box(0,.2,-2,2,0,1),{...box(-1,2,-2,2,2.05,2.25),noTop:true}]],
+ ['drop',[box(0,.22,-2,2,-.2,.9)],x=>x>.25?-5:0],
+ ['noneligible',[{...box(0,.3,-2,2,0,1.0),noTop:true}]]
+]){
+ const world=makeWorld(shapes,ground),a=createMover(-.39,0,0,0);
+ const e=tick(a,world,{...east,jump:true});
+ assert.deepEqual(e.filter(k=>['vault','climb'].includes(k)),[],key+' rejects scripted traversal');
+ assert.ok(e.includes('jump'),key+' still jumps');
+}
+// Dynamic obstruction after commitment aborts at the last free pose, not the endpoint.
+{
+ const shapes=[box(0,.26,-2,2,0,.9)],world=makeWorld(shapes),a=createMover(-.39,0,0,0);
+ assert.ok(tick(a,world,{...east,jump:true}).includes('vault'));
+ tick(a,world,{},5);shapes.push({...box(.30,.6,-2,2,.0,4),noTop:true});
+ for(let i=0;i<90;i++)tick(a,world,{},1);
+ assert.ok(a.x<0&&!a.action&&a.grounded,JSON.stringify(a));
+}
+console.log('Full capsule obstacle support, safe vault/climb, unsupported/restricted paths and obstruction abort passed.');
