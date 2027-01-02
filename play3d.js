@@ -30,7 +30,7 @@ import {EffectComposer, RenderPass, UnrealBloomPass, OutputPass, ShaderPass, GTA
 import {LOOKS, PICKABLE, BUILDINGS, PROPS, TILE, paintTile, paintMask, lookKey, AUTO_BLANK, FITTED, CROWNS} from '/reference_looks.js';
 import {initPhotoreal, photoreal, photorealAround, photorealActive, photorealCovers, photorealPaving, photorealUnmapped, photorealLandmark, tickPhotoreal, photorealStats} from '/photoreal3d.js';
 import {signMesh} from '/signs3d.js';
-import {BASIS, boards, civicExteriorBoards, describe, inside, isBusiness, sameAddress} from '/city_places.mjs';
+import {BASIS, boards, civicExteriorKind, civicFacadePanels, civicExteriorBoards, describe, inside, isBusiness, sameAddress} from '/city_places.mjs';
 import {makeCrown, updateCrowns, eastmanHQ, sibleySquare, sibleyClock, plazaMast} from '/landmarks3d.js';
 import {RECON, listReconstructions, loadReconstructions} from '/recon3d.js';
 import {isHouse, planHouse, buildHouses, blockFamily, storeysFor, roofColourFrom} from '/houses3d.js';
@@ -1953,6 +1953,7 @@ function buildChunk(id, features, d, streets) {
   const plainExport = !d.game?.scans?.length && !d.game?.materials?.some(batch => batch.photo);
   const reviewedWalls = (d.reviewed || []).filter(Boolean);
   const kitHouses = [];
+  const civicPoints=features.filter(f=>f.kind==='infrastructure'&&f.points?.length===1&&civicExteriorKind(f.tags));
   // Plain building=yes footprints of house size count as houses unless they share a wall with a neighbour
   // (attached storefronts and row houses on Main Street keep the downtown treatment).
   {
@@ -2067,6 +2068,13 @@ function buildChunk(id, features, d, streets) {
         cx >= x0 && cx < x1 && cy >= y0 && cy < y1);
       if (made) { for (const w of made.rooms) dress.room(w.a, w.b, w.lo, w.hi, w.id); for (const r of made.solids || [ring]) colliders.push({f, rings: [r], box: bbox(r), top: base + height, base}); continue; }
     }
+    const civicLabel=civicExteriorKind(f.tags)||(!f.tags?.amenity&&!['private','no'].includes(f.tags?.access)&&!f.tags?.disused&&!f.tags?.abandoned?
+      civicExteriorKind(civicPoints.find(v=>inside(v.points[0][0],v.points[0][1],fullRings[0]))?.tags):'');
+    // A deliberately invented, solid civic composition over a source-tagged
+    // architectural mass. Authored looks, materials, scans & photo walls win.
+    const civicFacade=!!civicLabel&&!look&&!exported&&(!mass||(mass.tiers.length===1&&mass.tiers[0].polygons.length===1))&&fix==null&&fullRings.length===1&&
+      !String(f.id).includes('-part-')&&height>=4.4&&height<=22&&
+      !reviewedWalls.some(({wall:[ax,ay,bx,by]})=>ringDistance((ax+bx)/2,(ay+by)/2,fullRings[0])<1.5);
     const baseStyle = styleFor(f, height), col = tint(f);
     const mappedPaint = !look && !exported && wallColour(f);
     const lpKey = !exported && look && BUILDINGS[lookKey(f)] === look ? lookKey(f) : null;
@@ -2129,6 +2137,7 @@ function buildChunk(id, features, d, streets) {
     const auto = !look && !exported && FITTED.has(style), hintedEntry=family && CITY[family.family].entry;
     const entryKind = !LOW ? hintedEntry : !look && !exported && !mass && top-base>=4.5 && mediumEntryBudget>0 && ['lobby','docks'].includes(hintedEntry) ? hintedEntry : null;
     const frontEdge = entryKind && part.lo == null && rs[0] ? streetEntrance(edgeRings[0], roadSegs) : -1;
+    const civicEdge=civicFacade&&part.lo==null&&rs[0]?streetEntrance(edgeRings[0],roadSegs):-1;
     const walkRings = []; // a recessed lobby lets the player walk under the overhang, up to the inset glass
     for (const r of edgeRings) {
       let run = 0;
@@ -2264,6 +2273,12 @@ function buildChunk(id, features, d, streets) {
                 addBox(a[0], a[1], dx, dy, ox, oy, L / 2, top - .75, L + .25, .22, .28, trim);
               }
             }
+          }
+          if(i===civicEdge&&r===edgeRings[0]&&!covered&&!against&&!nextDoor(f,a0,b0)&&!textured&&!registration&&L>=7) {
+            const dx=(b[0]-a[0])/L,dy=(b[1]-a[1])/L,z0=Math.max(base,groundAt(mx,my));
+            const panels=civicFacadePanels(civicLabel,L,top-z0);
+            if(panels.length){group.userData.civicFacadePanelCount=(group.userData.civicFacadePanelCount||0)+panels.length;}
+            for(const d of panels)addBox(a[0],a[1],dx,dy,dy,-dx,d.t,z0+d.z,d.w,d.h,d.depth,d.color);
           }
           if (apartment && !covered && r === edgeRings[0]) {
             const dx = (b[0] - a[0]) / L, dy = (b[1] - a[1]) / L;

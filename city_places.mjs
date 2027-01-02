@@ -38,6 +38,33 @@ export function civicExteriorKind(t = {}) {
   if (t.amenity === 'police') return 'POLICE DEPARTMENT';
   return '';
 }
+
+// Representative decorative civic facade panels. They are solid visual relief:
+// no aperture, doorway, interior, security or access information is generated.
+export function civicFacadePanels(kind, width, height) {
+  if (!['FIRE STATION','POLICE DEPARTMENT'].includes(kind) || !Number.isFinite(width) ||
+      !Number.isFinite(height) || width<7 || height<4.4 || height>22) return [];
+  const fire=kind==='FIRE STATION', panels=[], center=width/2;
+  // Symmetric invented civic composition, never an actual bay count or door layout.
+  const w=Math.min(width*.54,fire?8:6), h=Math.min(height-.7,fire?3.3:2.55);
+  const z=h/2+.24;
+  const add=(t,z,w,h,depth,color)=>panels.push({t,z,w,h,depth,color});
+  add(center,z,w+.32,h+.36,.19,0xb5aca0);
+  add(center,z,w,h,.25,fire?0x77352e:0x495b67);
+  add(center,z+h/2+.22,w+.55,.20,.31,0xc6b9a5);
+  if(fire) {
+    for(let j=1;j<5;j++) add(center,z-h/2+h*j/5,w-.08,.035,.28,0x57332d);
+    add(center,z+h*.22,w-.32,h*.22,.29,0x41535a);
+    add(center,z+h*.22,.09,h*.22,.31,0x8b6554);
+  } else {
+    add(center,z,w*.72,h*.58,.29,0x788b94);
+    add(center,z,.08,h*.65,.31,0xb7b4a7);
+    add(center,z,w*.74,.08,.31,0xb7b4a7);
+  }
+  for(const side of [-1,1])add(center+side*(w/2+.27),z,.19,h+.45,.31,0xbead97);
+  return panels;
+}
+
 // Use only the already-streamed public civic feature and its existing host footprint.
 // One generic fictional sign per host, no dispatch, entry, unit-number or resource record.
 export function civicExteriorBoards(features, hosts, bounds, ground, limit=24) {
