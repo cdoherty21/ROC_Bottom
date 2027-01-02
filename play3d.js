@@ -3544,24 +3544,30 @@ document.body.append(travelEl);
 // Fast travel uses the same fade/stream path as emergency travel, but never
 // falls back to an unvalidated coordinate when the target fails to load.
 function mapTravelUnavailable(){
-  if(storyInterior.active)return 'Return outside before fast travel.';
   if(FLIGHT?.active)return 'Land and leave the aircraft first.';
   if(subway.active)return 'Exit the subway before fast travel.';
-  if(!me.ready||!stream||controlsLocked()||REVIEW||SHELL?.paused)return 'Wait until free roam resumes.';
-  if(OW?.story?.enabled&&OW.story.story.state.active)return 'Finish or leave the active story mission first.';
-  if(OW?.sideMissions?.core.state.active||OW?.jobs?.active)return 'Finish or leave your active side activity first.';
-  if(OW?.driving||OW?.carAction)return 'Park and exit your vehicle before fast travel.';
-  if(me.action||impactBody)return 'Finish your current action first.';
+  if(OW?.story?.cinematic?.active||storyInterior.stats()?.waking)return 'Wait for the current scene to finish.';
+  if(canvas.dataset.interior&&!storyInterior.active)return 'Leave the current underground or building interior first.';
+  if(!me.ready||!stream||controlsLocked()||REVIEW||SHELL?.paused||!SHELL?.playing)return 'Wait until normal gameplay resumes.';
+  if(OW?.police?.wanted?.stars)return 'Lose your wanted level before fast travelling.';
+  if(OW?.story?.phoneOpen||OW?.shopOpen||OW?.wheelOpen)return 'Close the current interaction first.';
+  if(OW?.carAction||me.action||impactBody||OW?.story?.working||OW?.sideMissions?.working)return 'Finish your current action first.';
+  if(OW?.driving&&!OW?.canMapVehicleTravel?.())return 'Wait for the vehicle to settle on its wheels.';
   return '';
 }
 function fastTravelWaypoint(point,name,{fromMap=false}={}) {
   if(fromMap){const reason=mapTravelUnavailable();if(reason){toast(reason);return false;}}
-  if(storyInterior.active){toast('Return outside before fast travel.');return false;}
+  if(storyInterior.active&&!fromMap){toast('Return outside before fast travel.');return false;}
   if(!me.ready||!stream||controlsLocked()||REVIEW||SHELL?.paused||!Array.isArray(point)||point.length!==2||!point.every(Number.isFinite))return false;
   const [x,y]=point;
   if(regionMap&&!regionMap.contains(x,y))return false;
   if(!world?.chunks?.some(c=>c.id===stream.id(x,y)))return false;
-  const accepted=respawnAt({x,y,name:name||'Waypoint'},[name||'Waypoint','Fast travel complete'],()=>writeSave(),{strict:true});if(accepted)globalThis.rocUISound?.('travel');return accepted;
+  // Save the untouched origin (including a room save) before a reversible trip.
+  if(fromMap)writeSave();
+  const room=fromMap&&storyInterior.active?storyInterior.save():null;
+  if(room&&!storyInterior.travelExit())return false;
+  const mapTrip=fromMap?{vehicle:!!OW?.driving,avoid:OW?.mapTravelAvoid?.()||[],room}:null;
+  const nearObjective=mapTrip?.avoid.some(q=>Math.hypot(x-q.x,y-q.y)<q.r);const accepted=respawnAt({x,y,name:name||'Waypoint'},[name||'Waypoint',nearObjective?'Arrived nearby · complete the objective normally':'Fast travel complete'],()=>{writeSave();if(fromMap)OW?.resumeMapObjective?.();},{strict:true,mapTrip});if(accepted)globalThis.rocUISound?.('travel');return accepted;
 }
 // Story trips reuse the strict fade/stream pipeline; the single live
 // vehicle stays seated and unchanged until a validated arrival commits.
@@ -3575,7 +3581,7 @@ function cancelMissionTravel(){
   Object.assign(T,{x:T.origin.x,y:T.origin.y,t:0,returning:true,name:'Travel cancelled',lines:['Travel cancelled','Returning to your parked vehicle and current objective.'],done:null});
   travelEl.querySelector('#cancel-story-travel')?.remove();return true;
 }
-function safeWaypointSpawn(tx,ty) {
+function safeWaypointSpawn(tx,ty,avoid=[]) {
   let best=null;
   for(const chunk of stream.cache.values())for(const f of chunk.features){
     const t=f.tags||{};
@@ -3583,9 +3589,9 @@ function safeWaypointSpawn(tx,ty) {
     for(let i=1;i<f.points.length;i++){
       const a=f.points[i-1],b=f.points[i],dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy);if(len<.1)continue;
       const nx=-dy/len,ny=dx/len,along=Math.max(0,Math.min(len,((tx-a[0])*dx+(ty-a[1])*dy)/len));
-      for(const offset of [-9,-6,-4,4,6,9]){
-        const x=a[0]+dx/len*along+nx*offset,y=a[1]+dy/len*along+ny*offset,d=Math.hypot(x-tx,y-ty);
-        if(d>70||!loaded(x,y)||Water.waterAt(x,y))continue;
+      for(const shift of (avoid.length?[0,-15,15,-30,30,-45,45,-60,60]:[0]))for(const offset of [-9,-6,-4,4,6,9]){
+        const k=Math.max(0,Math.min(len,along+shift)),x=a[0]+dx/len*k+nx*offset,y=a[1]+dy/len*k+ny*offset,d=Math.hypot(x-tx,y-ty);
+        if(d>70||!loaded(x,y)||Water.waterAt(x,y)||regionMap&&!regionMap.contains(x,y)||avoid.some(q=>Math.hypot(x-q.x,y-q.y)<q.r))continue;
         const surface=groundSurfaceAt(x,y,true),score=d+(surface==='sidewalk'?0:surface==='vehicle'?25:10);
         if(best&&score>=best.score)continue;
         const z=walkGroundAt(x,y);
@@ -3601,9 +3607,9 @@ function respawnAt(site, lines = [], done = null, options = {}) {
   if(storyInterior.active){storyInterior.exit({force:true,saveNow:false,silent:true});storyInterior.clearPending();}
   finishImpact();
   if(regionMap&&!regionMap.contains(site.x,site.y)){if(options.strict)return false;site={x:spawnPoint[0],y:spawnPoint[1],name:'Liberty Pole'};lines=['Liberty Pole','Destination outside the story region; returned to the city.'];}
-  if(!options.mission)OW?.cancelInteraction?.();
+  if(!options.mission&&!options.mapTrip)OW?.cancelInteraction?.();
   const door=!options.strict&&Number.isFinite(site.door?.x)&&Number.isFinite(site.door?.y)?site.door:null; // the jail lets you out at its own door
-  TRAVEL = {x: door?.x??site.x, y: door?.y??site.y, name: site.name, lines, done, t: 0,serial:++travelSerial,strict:!!options.strict,spot:options.spot||null,mission:options.mission||null,door,origin:options.strict?{x:me.x,y:me.y,z:me.z,heading:me.heading}:null};
+  TRAVEL = {x: door?.x??site.x, y: door?.y??site.y, name: site.name, lines, done, t: 0,serial:++travelSerial,strict:!!options.strict,spot:options.spot||null,mission:options.mission||null,mapTrip:options.mapTrip||null,door,origin:options.strict?(options.mapTrip?.vehicle?{x:OW.car.x,y:OW.car.y,z:OW.car.z,heading:OW.car.heading}:{x:me.x,y:me.y,z:me.z,heading:me.heading}):null};
   me.ready = false; me.action = null; me.vz = 0; me.speed = 0; keys.clear();
   travelEl.style.zIndex=options.mission?'2147483000':'20';if(options.mission)document.exitPointerLock?.();
   // Every streamed travel uses the shared seven-second art/tip rotation.
@@ -3625,7 +3631,7 @@ function travelTick(dt) {
   if (!(built && T.t > (T.mission?3:1.5)) && T.t < 25) return; // after 25 s go with whatever has loaded
   let p;
   if(T.strict){
-    p=T.returning?(built?T.origin:null):T.mission?(built?OW?.missionLanding?.(T.mission):null):T.spot?(built?{...T.spot,z:walkGroundAt(T.x,T.y)}:null):safeWaypointSpawn(T.x,T.y);
+    p=T.returning?(built?T.origin:null):T.mission?(built?OW?.missionLanding?.(T.mission):null):T.spot?(built?{...T.spot,z:walkGroundAt(T.x,T.y)}:null):T.mapTrip?.vehicle?(built?OW?.mapVehicleLanding?.(T.x,T.y,T.mapTrip.avoid):null):safeWaypointSpawn(T.x,T.y,T.mapTrip?.avoid);
     if(!p){
       if(T.t<25)return;
       if(!T.returning){Object.assign(T,{x:T.origin.x,y:T.origin.y,t:0,returning:true,name:'Travel cancelled',lines:['Travel cancelled','No safe street landing was available. Returning you to your previous location.'],done:null});return;}
@@ -3640,6 +3646,9 @@ function travelTick(dt) {
   if(T.mission&&!T.returning){
     if(!OW?.commitMissionLanding?.(p,T.mission)){cancelMissionTravel();return;}
     me.ready=true;
+  }else if(T.mapTrip?.vehicle){
+    if(!OW?.commitMapLanding?.(p)){if(!T.returning){Object.assign(T,{x:T.origin.x,y:T.origin.y,t:0,returning:true,name:'Travel cancelled',lines:['Travel cancelled','Vehicle landing not available. Returning to your previous location.'],done:null});return;}OW?.commitMapLanding?.(T.origin);}
+    me.ready=true;
   }else{
   me.x=p.x;me.y=p.y;me.z=T.strict?p.z+(T.returning?0:.12):(p.z??walkGroundAt(p.x,p.y)+.5);me.vz=0;if(T.strict){me.vx=me.vy=0;me.drawZ=null;me.speed=0;me.grounded=true;}me.heading=T.strict||T.door?p.heading:Math.atan2(T.y-p.y,T.x-p.x)+Math.PI;me.ready=true;
   if(typeof OW!=='undefined'&&OW?.driving&&!T.returning&&!T.mission)OW.releaseAt?.({x:me.x,y:me.y,z:me.z,heading:me.heading});
@@ -3648,6 +3657,7 @@ function travelTick(dt) {
   window.rocLoading?.stop?.(travelEl);travelEl.classList.remove('roc-loading-view');
   travelEl.style.transition='opacity .6s';
   if(failure.active)document.getElementById('roc-failure').style.visibility='';
+  if(T.returning&&T.mapTrip){if(T.mapTrip.room)storyInterior.restore(T.mapTrip.room);else writeSave();OW?.resumeMapObjective?.();}
   T.done?.();
   travelEl.innerHTML = `<b style="font-size:26px">${esc(T.lines[0] || T.name)}</b>` + T.lines.slice(1).map(l => `<span style="max-width:560px">${esc(l)}</span>`).join('');
   setTimeout(() => { if(!TRAVEL&&travelSerial===T.serial){travelEl.style.opacity = 0; travelEl.style.pointerEvents = 'none';if(T.mission)travelEl.style.zIndex='20';} }, 3200);
@@ -3757,7 +3767,7 @@ function reviewFrame(now,dt){
 const sibleyHall = mountSibley(THREE,scene,LOW);
 const missionInteriorSites={home:'a1Home',depot:'a1Depot',freight:'a1Freight',pittsford:'a1Pittsford',estate:'a1Irondequoit',casino:'a1Casino'};
 const storyInterior=createStoryInteriorRuntime(THREE,{canvas,renderer,keys,hero:()=>hero,anim:()=>heroAnim,world:scene,story:()=>OW?.story,companion:()=>OW?.ringo,toast,
-  saveNow:writeSave,input:()=>input,paused:()=>!SHELL?.playing||!!SHELL?.paused,wakeVisible:()=>!TRAVEL&&travelEl.style.opacity==='0'&&travelEl.style.pointerEvents==='none',
+  saveNow:writeSave,input:()=>input,paused:()=>!SHELL?.playing||!!SHELL?.paused||gps.opened,wakeVisible:()=>!TRAVEL&&travelEl.style.opacity==='0'&&travelEl.style.pointerEvents==='none',
   canEnter:()=>!!(me.ready&&actorStartup.ready&&SHELL?.playing&&!SHELL?.paused&&!REVIEW&&!TRAVEL&&!FLIGHT?.active&&!subway.active&&!OW?.driving&&!OW?.carAction&&!OW?.story?.phoneOpen&&!OW?.wheelOpen&&!canvas.dataset.interior&&!gps.opened),
   validAnchor:p=>loaded(p.x,p.y)&&Math.hypot(me.x-p.x,me.y-p.y)<.7&&Number.isFinite(p.z)&&!characterSolid(p.x,p.y,p.z,{includeOccupied:true})&&(gregDoorNear(p.x,p.y)||groundSurfaceAt(p.x,p.y,true)!=='vehicle'),
   outdoorAnchor:id=>{if(id==='greg')return gregDoorNear(me.x,me.y)?{x:me.x,y:me.y,z:me.z,heading:me.heading}:null;const site=ACT_ONE_SITES[missionInteriorSites[id]];return site&&Math.hypot(me.x-site.walk[0],me.y-site.walk[1])<12?{x:me.x,y:me.y,z:me.z,heading:me.heading}:null;},
@@ -3776,7 +3786,7 @@ function loop(now) {
   storyInterior.maybeRestore();
   if(storyInterior.active){
     quietWorld(false);hydroFx.quietAudio();sceneAudio(dt,{active:!!SHELL?.playing&&!SHELL?.paused,indoor:true,rain:WEATHER?.kind==='rain'?1:0});
-    input?.poll(navigator.getGamepads?.(),'walk');if(!OW?.story?.phoneOpen)SHELL?.controller(input);SHELL?.tick(dt);
+    input?.poll(navigator.getGamepads?.(),'walk');if(!OW?.story?.phoneOpen){SHELL?.controller(input);if(!SHELL?.paused)gps.tick(input,now,dt);}SHELL?.tick(dt);
     storyInterior.draw(dt);input?.end();requestAnimationFrame(loop);return;
   }
   if (subway.active)quietWorld(false);
