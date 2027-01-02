@@ -24,7 +24,7 @@ def serve(path):
  threading.Thread(target=s.serve_forever,daemon=True).start()
  return s,'http://127.0.0.1:'+str(s.server_port)+'/'
 views=[
- {'key':'exit25','point':[7119.61,-5371.88],'look':[7110,-5307],'offset':[-5,-15],'alt':3.5},
+ {'key':'exit25','point':[7119.61,-5371.88],'look':[7110,-5307],'offset':[4,-15],'alt':2.1},
  {'key':'590-split','point':[3476.3,-1678.8],'look':[3490,-1580],'offset':[-5,-28],'alt':3.5},
  {'key':'ramp','point':[7111,-5257],'look':[7112,-5190],'offset':[0,-13],'alt':2.4}
 ]
@@ -43,15 +43,15 @@ SNAP="""s=>{const R=roc3d,[x,y]=s.point,[a,b]=s.offset;R.clock().hour=13;R.clock
  return {png,signs,reflectors,samples,ground,blocked:R.colliderHit(x,y,ground+.6),draws:R.renderer.info.render.calls,triangles:R.renderer.info.render.triangles,quality:R.quality};
 }"""
 TRAFFIC="""()=>{const R=roc3d,O=R.ow(),obs=new Set(),last=new Map(),max={cars:0,jump:0},D={sedan:[4.7,1.86],suv:[4.95,1.98],hatch:[4.2,1.78],pickup:[5.45,2.05],van:[5.1,2]};
- let moving=0,collisions=0,transitions=0,frames=0;const overlap=(a,b)=>{if(Math.hypot(a.x-b.x,a.y-b.y)>6||Math.abs(a.z-b.z)>2)return false;
+ let moving=0,collisions=0,transitions=0,frames=0,distance=0,movingSteps=0;const overlap=(a,b)=>{if(Math.hypot(a.x-b.x,a.y-b.y)>6||Math.abs(a.z-b.z)>2)return false;
  const [al,aw]=a.hwDims||D[a.kind]||D.sedan,[bl,bw]=b.hwDims||D[b.kind]||D.sedan,ax=Math.cos(a.heading),ay=Math.sin(a.heading),bx=Math.cos(b.heading),by=Math.sin(b.heading),dx=b.x-a.x,dy=b.y-a.y;
  return [[ax,ay],[-ay,ax],[bx,by],[-by,bx]].every(([x,y])=>Math.abs(dx*x+dy*y)<al/2*Math.abs(x*ax+y*ay)+bl/2*Math.abs(x*bx+y*by)+aw/2*Math.abs(-x*ay+y*ax)+bw/2*Math.abs(-x*by+y*bx));};
- for(let i=0;i<1200;i++){R.step(1/60);const cars=O.traffic.cars.filter(c=>c.hw);max.cars=Math.max(max.cars,cars.length);
+ for(let i=0;i<600;i++){R.step(1/60);O.postUpdate(1/60);const cars=O.traffic.cars.filter(c=>c.hw);max.cars=Math.max(max.cars,cars.length);
   for(let j=0;j<cars.length;j++){const a=cars[j],old=last.get(a.id);obs.add(a.id);frames++;if(a.speed>5)moving++;
-   if(old){max.jump=Math.max(max.jump,Math.hypot(a.x-old.x,a.y-old.y));if(a.edge.id!==old.edge)transitions++;}last.set(a.id,{x:a.x,y:a.y,edge:a.edge.id});
+   if(old){const step=Math.hypot(a.x-old.x,a.y-old.y);max.jump=Math.max(max.jump,step);distance+=step;if(step>.005)movingSteps++;if(a.edge.id!==old.edge)transitions++;}last.set(a.id,{x:a.x,y:a.y,edge:a.edge.id});
    for(let k=j+1;k<cars.length;k++){const b=cars[k],related=a.edge===b.edge||a.turn===b.edge||b.turn===a.edge||a.turn&&a.turn===b.turn;if(related&&overlap(a,b))collisions++;}
   }
- }return {cars:max.cars,jump:max.jump,unique:obs.size,frames,moving,collisions,transitions};}"""
+ }return {cars:max.cars,jump:max.jump,unique:obs.size,frames,moving,collisions,transitions,distance,movingSteps};}"""
 STAGE="""()=>{const R=roc3d,O=R.ow(),c=O.car,m=R.me,x=7110.65,y=-5267,dx=-.044,dy=.999,h=Math.atan2(dy,dx),z=R.vehicleGroundAt(x,y),px=x-dy*1.7,py=y+dx*1.7,g=R.walkGround(px,py,z+.6);
  O.traffic.cars=[];Object.assign(c,{x,y,z,heading:h,speed:0,vx:0,vy:0,r:0,health:100,placed:true,engine:false,fuelLitres:30});Object.assign(m,{x:px,y:py,z:g,drawZ:g,heading:h-Math.PI/2,grounded:true,vx:0,vy:0,vz:0,speed:0});R.cam.yaw=m.heading-Math.PI/2;R.rig.pivot=null;R.keys.clear();}"""
 DRIVE="""()=>{const R=roc3d,O=R.ow(),c=O.car,start={x:c.x,y:c.y};let max=0,n=0;R.keys.add('w');
@@ -82,7 +82,7 @@ def capture(browser,path,label):
     if spec['key']=='ramp':
      if quality=='low':
       d['npc']=page.evaluate(TRAFFIC);print('actual highway NPC',d['npc'],flush=True)
-      assert d['npc']['cars']>=2 and d['npc']['frames']>100 and d['npc']['collisions']==0 and d['npc']['jump']<1.2,d['npc']
+      assert d['npc']['cars']>=2 and d['npc']['frames']>100 and d['npc']['movingSteps']>100 and d['npc']['distance']>20 and d['npc']['collisions']==0 and .005<d['npc']['jump']<1.2,d['npc']
      page.evaluate(STAGE);page.evaluate('()=>roc3d.ow().enterCar()');page.wait_for_function('roc3d.ow().driving&&!roc3d.ow().carAction',timeout=30000)
      d['drive']=page.evaluate(DRIVE);print('actual ramp drive',d['drive'],flush=True)
      assert d['drive']['travel']>=18 and d['drive']['health']==100 and d['drive']['driving'],d['drive']
