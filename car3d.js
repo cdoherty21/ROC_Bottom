@@ -236,28 +236,28 @@ function patrolGraphic(state,side){
       c.fillStyle='#f0d36d';for(let i=0;i<5;i++){const a=i*Math.PI*2/5;c.beginPath();c.ellipse(330+Math.cos(a)*18,144+Math.sin(a)*18,17,11,a,0,Math.PI*2);c.fill();}
     }else{
       // Sweeping charcoal wing across the shoulder with a blue taper below.
-      c.fillStyle='#242c34';c.beginPath();c.moveTo(0,4);c.lineTo(1024,4);c.lineTo(1024,42);c.bezierCurveTo(680,20,350,42,0,124);c.closePath();c.fill();
-      c.fillStyle='#244b9d';c.beginPath();c.moveTo(505,48);c.bezierCurveTo(700,33,890,31,1024,51);c.lineTo(1024,70);c.bezierCurveTo(882,43,660,52,505,87);c.closePath();c.fill();
-      c.fillStyle='#1e3974';c.beginPath();c.moveTo(111,112);c.lineTo(169,112);c.lineTo(164,157);c.quadraticCurveTo(139,180,116,157);c.closePath();c.fill();
-      c.lineWidth=3;c.strokeStyle='#a7bfd6';c.stroke();c.fillStyle='#fff';c.beginPath();c.arc(140,135,10,0,Math.PI*2);c.fill();
+      c.fillStyle='#242c34';c.beginPath();c.moveTo(0,4);c.lineTo(1024,4);c.lineTo(1024,42);c.bezierCurveTo(680,20,350,31,0,90);c.closePath();c.fill();
+      c.fillStyle='#244b9d';c.beginPath();c.moveTo(505,48);c.bezierCurveTo(700,33,890,31,1024,51);c.lineTo(1024,66);c.bezierCurveTo(882,43,660,49,505,75);c.closePath();c.fill();
+      c.fillStyle='#1e3974';c.beginPath();c.moveTo(145,86);c.lineTo(199,86);c.lineTo(194,126);c.quadraticCurveTo(172,145,150,126);c.closePath();c.fill();
+      c.lineWidth=3;c.strokeStyle='#a7bfd6';c.stroke();c.fillStyle='#fff';c.beginPath();c.arc(172,106,9,0,Math.PI*2);c.fill();
     }
     c.restore();
     const point=x=>side>0?x:W-x;
     c.textAlign='center';c.textBaseline='middle';
     if(state){c.font='italic 900 68px sans-serif';c.fillStyle='#e9b72e';c.fillText('STATE TROOPER',point(660),153,550);}
-    else {c.fillStyle='#202731';c.font='800 35px sans-serif';c.fillText('ROCHESTER',point(575),111,300);c.fillStyle='#203f92';c.font='italic 900 94px sans-serif';c.fillText('POLICE',point(575),175,525);}
+    else {c.fillStyle='#202731';c.font='800 45px sans-serif';c.fillText('ROCHESTER',point(523),108,330);c.fillStyle='#173d96';c.font='italic 900 130px sans-serif';c.fillText('POLICE',point(523),187,580);}
     const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=8;
     const m=new THREE.MeshStandardMaterial({map,transparent:true,alphaTest:.10,depthWrite:false,roughness:.42,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-6});m.userData.clean=true;return m;
   });
 }
 function patrolSide(car,state,side){
-  const n=30,rows=6,pos=[],uv=[];
+  const n=30,rows=8,pos=[],uv=[];
   // Sample the shoulder itself, not a plane suspended in front of the doors.
   // The wide central graphic fits between arch openings; only thin stripes
   // reach the wheel areas. Both sides keep the same front-to-rear shape.
   const grid=Array.from({length:n+1},(_,i)=>{
     const z=1.73-i/n*3.46,top=car.belt(z)-.034;
-    return car.panel(z,z,top-.36,top,1,rows,.012)[0];
+    return car.panel(z,z,top-(state?.36:.49),top,1,rows,.012)[0];
   });
   for(let i=0;i<n;i++)for(let r=0;r<rows;r++)for(const [a,b] of side<0?[[0,0],[0,1],[1,1],[0,0],[1,1],[1,0]]:[[0,0],[1,1],[0,1],[0,0],[1,0],[1,1]]){
     const p=grid[i+a][r+b],u=(i+a)/n;pos.push(p[0]*side,p[1],p[2]);uv.push(side>0?u:1-u,(r+b)/rows);
