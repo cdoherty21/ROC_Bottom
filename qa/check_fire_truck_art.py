@@ -32,6 +32,7 @@ try:
      civicReview.models=[old,fresh];return {role,kind,old:metric(old),fresh:metric(fresh)};}""",role)
    assert info['fresh']['handcrafted'] and not info['old']['handcrafted']
    assert info['fresh']['dims']==info['old']['dims']
+   assert info['fresh']['bounds'][4] <= 2.76,info['fresh']['bounds'] # stowed ladder and lamps stay near the original roof envelope
    assert len(info['fresh']['wheels'])==len(info['old']['wheels'])==4
    for a,c in zip(info['old']['wheels'],info['fresh']['wheels']):
     for k in ('x','y','z'):assert abs(a[k]-c[k])<1e-6,(role,k,a,c)
