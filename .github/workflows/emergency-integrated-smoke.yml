@@ -1,0 +1,48 @@
+name: Integrated civic and fictional fire response review
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+concurrency:
+  group: emergency-integrated-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  actual:
+    if: github.head_ref == 'dot/fire-reference-integration'
+    strategy:
+      fail-fast: false
+      matrix:
+        feature: [fire-art, emergency-gameplay, civic-exteriors]
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - uses: actions/checkout@v4
+        with:
+          ref: 7b764ca66356d8b0eb86e97436920edb3aaba0f0
+          path: work/live
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: python -m pip install playwright pillow
+      - run: python qa/stage_published_runtime.py
+      - if: matrix.feature == 'fire-art'
+        run: python -u qa/check_fire_truck_art.py work/main-fixture fire-truck-output
+      - if: matrix.feature == 'emergency-gameplay'
+        run: |
+          node tests/test_emergency_core.mjs
+          python -u qa/check_emergency_browser.py
+      - if: matrix.feature == 'civic-exteriors'
+        run: |
+          node tests/test_civic_exteriors.mjs
+          python -u qa/check_civic_exteriors.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: integrated-${{ matrix.feature }}
+          path: |
+            fire-truck-output
+            qa-emergency
+            qa-civic-plaques
+          retention-days: 1

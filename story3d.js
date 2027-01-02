@@ -113,7 +113,7 @@ export function createStory(api){
   const nextTarget=()=>{const m=story.mission,q=m?.steps[0],p=q&&sites[q.site];return p?{x:p.walk[0],y:p.walk[1],site:p}:null;};
   function routeNext(){if(indoor()){toast('Exit the room before routing to another mission.');return;}const p=nextTarget();if(p){activeRoute=true;gps?.navigate?.([p.x,p.y],p.site.label);}}
   const showLines=stage=>stage?.lines?.length&&say(stage.lines,10);
-  const phoneContext=()=>{const h=api.phoneHour?.();const min=Number.isFinite(h)?Math.floor(((h%24+24)%24)*60):9*60+41;return {enabled,canonical:!preview&&enabled,preview:!!preview,m:enabled?story.mission:null,s:enabled?story.state:{index:0,earned:0,active:false},missions:enabled?story.missions:[],sites,time:String(Math.floor(min/60)).padStart(2,'0')+':'+String(min%60).padStart(2,'0')};};
+  const phoneContext=()=>{const h=api.phoneHour?.();const min=Number.isFinite(h)?Math.floor(((h%24+24)%24)*60):9*60+41;return {enabled,canonical:!preview&&enabled,preview:!!preview,m:enabled?story.mission:null,s:enabled?story.state:{index:0,earned:0,active:false},missions:enabled?story.missions:[],sites,emergency:api.emergencyStatus?.(),time:String(Math.floor(min/60)).padStart(2,'0')+':'+String(min%60).padStart(2,'0')};};
   function open(which='home',kind=null){
     if(!isPlaying()||!player().ready||!canOpen())return false;
     globalThis.rocUISound?.('phone');tab=which;modal=kind;cinematicPage=0;phone.hidden=false;keys.clear();document.exitPointerLock?.();draw();(cinematic.active?content.querySelector('[data-action=cut-pause]'):phone.querySelector('[data-action=close]'))?.focus();return true;
@@ -122,6 +122,7 @@ export function createStory(api){
   function act(name,arg){
     if(cinematic.action(name))return;
     if(name==='close'){close();return;}
+    if(name==='emergency-call'){if(preview||indoor()){toast('Emergency calls are available in outdoor free roam.');return;}if(api.emergencyCall?.(arg))close();else draw();return;}
     if(name?.startsWith('social-')&&social.act(name,arg,close)){if(!phone.hidden)draw();return;}
     if(name==='home'||name==='tab'){api.sideMissions?.closeView();tab=name==='home'?'home':arg;modal=null;draw();return;}
     if(!indoor()&&api.sideMissions?.act(name,arg,{content,draw,close}))return;
