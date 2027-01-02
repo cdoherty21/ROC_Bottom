@@ -169,7 +169,7 @@ function canvasTex(key, w, h, draw) {
 // One tile = 2.6 m of wall x one 2.75 m storey. Siding is near-white so vertex colours tint it.
 function sidingTex(kind, shutters) {
   return canvasTex('siding:' + kind + shutters, 208, 220, (g, w, h) => {
-    g.fillStyle = '#f4f4f2'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#eae9e4'; g.fillRect(0, 0, w, h);
     const masonry = ['brick', 'stone', 'concrete'].includes(kind);
     if (masonry) {
       const row = kind === 'brick' ? 7 : kind === 'stone' ? 22 : 110;
@@ -182,18 +182,42 @@ function sidingTex(kind, shutters) {
     }
     const reveal = kind === 'shingle' ? 11 : kind === 'vinyl' ? 14 : 13;
     if (!masonry) for (let y = 0; y < h; y += reveal) {
-      g.fillStyle = 'rgba(0,0,0,.13)'; g.fillRect(0, y, w, 2); g.fillStyle = 'rgba(255,255,255,.5)'; g.fillRect(0, y + 2, w, 1);
+      // The lower board sits proud of the board beneath: a shaded lap, fine
+      // exposed edge, and thin highlight with non-repeating board tints.
+      const value=219+hashStr(kind+'board'+y)%30;
+      const board=g.createLinearGradient(0,y,0,y+reveal);
+      board.addColorStop(0,'rgb('+[value-29,value-30,value-32].join(',')+')');
+      board.addColorStop(.17,'rgb('+[value+5,value+4,value+2].join(',')+')');
+      board.addColorStop(.31,'rgb('+[value,value-1,value-3].join(',')+')');
+      board.addColorStop(1,'rgb('+[value-6,value-7,value-9].join(',')+')');
+      g.fillStyle=board;g.fillRect(0,y,w,reveal);
+      g.fillStyle='rgba(45,43,37,.24)';g.fillRect(0,y,w,1);
       if (kind === 'shingle') for (let x = (y / reveal % 2) * 9; x < w; x += 18) { g.fillStyle = 'rgba(0,0,0,.1)'; g.fillRect(x, y, 1.5, reveal); }
     }
     // Window: 0.85 x 1.45 m, sill 0.85 m above the floor (tile bottom = floor), white trim, 6 lights.
     const px = 80, wx = (w - .85 * px) / 2, wy = h - (0.85 + 1.45) * px, ww = .85 * px, wh = 1.45 * px;
-    if (shutters) { g.fillStyle = '#2e3a35'; g.fillRect(wx - 24, wy, 18, wh); g.fillRect(wx + ww + 6, wy, 18, wh); }
-    g.fillStyle = '#fbfbf8'; g.fillRect(wx - 7, wy - 8, ww + 14, wh + 16);
-    const glass = g.createLinearGradient(0, wy, 0, wy + wh); glass.addColorStop(0, '#5d6d78'); glass.addColorStop(1, '#2b3238');
-    g.fillStyle = glass; g.fillRect(wx, wy, ww, wh);
-    g.fillStyle = '#fbfbf8'; g.fillRect(wx, wy + wh / 2 - 2.5, ww, 5); g.fillRect(wx + ww / 2 - 2, wy, 4, wh);
-    g.fillRect(wx, wy + wh / 4 - 1.5, ww, 3); g.fillRect(wx, wy + wh * 3 / 4 - 1.5, ww, 3);
-    g.fillStyle = 'rgba(255,255,255,.18)'; g.fillRect(wx + 4, wy + 4, ww / 2 - 8, wh / 2 - 8);
+    if(shutters)for(const X of [wx-24,wx+ww+6]){
+      g.fillStyle='#26332e';g.fillRect(X,wy,18,wh);
+      for(let Y=wy+4;Y<wy+wh-4;Y+=5){g.fillStyle='#46564d';g.fillRect(X+2,Y,14,1.5);}
+      g.fillStyle='rgba(0,0,0,.26)';g.fillRect(X+15,wy,3,wh);
+    }
+    // Real casing reads as several steps, not a flat white rectangle.
+    g.fillStyle='rgba(51,47,42,.45)';g.fillRect(wx-8,wy-8,ww+17,wh+18);
+    g.fillStyle='#deded7';g.fillRect(wx-7,wy-8,ww+14,wh+16);
+    g.fillStyle='#fffdf3';g.fillRect(wx-6,wy-7,ww+12,3);g.fillRect(wx-6,wy-7,2,wh+14);
+    g.fillStyle='#928f86';g.fillRect(wx+ww+3,wy-5,3,wh+11);g.fillRect(wx-6,wy+wh+4,ww+12,3);
+    g.fillStyle='#333a3b';g.fillRect(wx-1,wy-1,ww+2,wh+2);
+    const glass=g.createLinearGradient(0,wy,0,wy+wh);glass.addColorStop(0,'#627785');glass.addColorStop(.45,'#3b505d');glass.addColorStop(1,'#19262c');
+    g.fillStyle=glass;g.fillRect(wx,wy,ww,wh);
+    for(const yy of [wy+wh/4,wy+wh/2,wy+wh*3/4]){
+      g.fillStyle='#b2b5b0';g.fillRect(wx,yy-2,ww,4);
+      g.fillStyle='#f3f3e8';g.fillRect(wx,yy-2,ww,1.6);
+    }
+    g.fillStyle='#d8dedb';g.fillRect(wx+ww/2-2,wy,4,wh);
+    g.fillStyle='#fafaf0';g.fillRect(wx+ww/2-2,wy,1.6,wh);
+    // A slightly projecting sill catches daylight, then casts a narrow shadow.
+    g.fillStyle='#d9d7c9';g.fillRect(wx-9,wy+wh+6,ww+18,2);
+    g.fillStyle='rgba(32,30,25,.27)';g.fillRect(wx-9,wy+wh+8,ww+18,2);
   });
 }
 function shingleTex() {
@@ -251,18 +275,18 @@ function garageDoorTex() {
 // Mesh building
 
 class Geo {
-  constructor() { this.p = []; this.uv = []; this.c = []; this.wear=[]; }
-  tri(a, b, c, ua, ub, uc, col) { this.p.push(...a, ...b, ...c); this.uv.push(...ua, ...ub, ...uc); for (let k = 0; k < 3; k++) this.c.push(col.r, col.g, col.b); if(this.weather||this.wear.length){if(!this.wear.length)this.wear=new Array((this.p.length/3-3)*4).fill(0);for(const v of [a,b,c])this.wear.push(...wearVertex(this.weather,v));} }
+  constructor() { this.p = []; this.uv = []; this.c = []; this.wear=[]; this.home=[]; }
+  tri(a, b, c, ua, ub, uc, col) { this.p.push(...a, ...b, ...c); this.uv.push(...ua, ...ub, ...uc); for (let k = 0; k < 3; k++) this.c.push(col.r, col.g, col.b); if(this.homeSeed!==undefined)this.home.push(this.homeSeed,this.homeSeed,this.homeSeed); if(this.weather||this.wear.length){if(!this.wear.length)this.wear=new Array((this.p.length/3-3)*4).fill(0);for(const v of [a,b,c])this.wear.push(...wearVertex(this.weather,v));} }
   quad(a, b, c, d, ua, ub, uc, ud, col) { this.tri(a, b, c, ua, ub, uc, col); this.tri(a, c, d, ua, uc, ud, col); }
   build() {
     if (!this.p.length) return null;
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); if(this.wear.length===this.p.length/3*4)g.setAttribute('rocWear',new THREE.Int16BufferAttribute(this.wear,4)); g.computeVertexNormals(); return g;
+    g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); if(this.home.length===this.p.length/3)g.setAttribute('rocHomeSeed',new THREE.Float32BufferAttribute(this.home,1)); if(this.wear.length===this.p.length/3*4)g.setAttribute('rocWear',new THREE.Int16BufferAttribute(this.wear,4)); g.computeVertexNormals(); return g;
   }
 }
 const MATS = {};
-function mats(low=false) {
+function mats(low=false,lighting={skyTop:{value:new THREE.Color(0x7fa6d3)},skyHorizon:{value:new THREE.Color(0xd3dde6)},night:{value:0}}) {
   if (MATS.wall) return MATS;
   MATS.wall = {};
   for (const kind of ['clapboard', 'vinyl', 'shingle', 'brick', 'stone', 'concrete']) for (const sh of [false, true]) {
@@ -270,11 +294,44 @@ function mats(low=false) {
     // Keep siding paint out of the window and casing. The rectangle matches
     // the 208 x 220 siding texture after the canvas texture's vertical flip.
     wall.onBeforeCompile = shader => {
-      shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', `
+      // Stable per-façade window interiors and reflection, no extra map,
+      // geometry, render pass or invented observation of residents.
+      Object.assign(shader.uniforms,{homeSkyTop:lighting.skyTop,homeSkyHorizon:lighting.skyHorizon,homeNight:lighting.night});
+      shader.vertexShader='attribute float rocHomeSeed; varying float homeSeed; varying vec3 homeWorld,homeNormal;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nhomeSeed=rocHomeSeed;homeWorld=(modelMatrix*vec4(transformed,1.)).xyz;homeNormal=normalize(mat3(modelMatrix)*objectNormal);');
+      shader.fragmentShader='uniform vec3 homeSkyTop,homeSkyHorizon; uniform float homeNight; varying float homeSeed; varying vec3 homeWorld,homeNormal;\n'+shader.fragmentShader.replace('#include <color_fragment>', `
         vec2 cellPx = fract(vMapUv) * vec2(208., 220.);
-        float trim = step(63., cellPx.x) * step(cellPx.x, 145.) * step(60., cellPx.y) * step(cellPx.y, 192.);
-        diffuseColor.rgb *= mix(vColor.rgb, vec3(1.), trim);
-      `);
+        float trim=step(63.,cellPx.x)*step(cellPx.x,145.)*step(60.,cellPx.y)*step(cellPx.y,192.);
+        diffuseColor.rgb*=mix(vColor.rgb,vec3(1.),trim);
+        float hNear=1.-smoothstep(40.,105.,length(vViewPosition));
+        float homeGlass=step(70.5,cellPx.x)*step(cellPx.x,137.5)*step(69.,cellPx.y)*step(cellPx.y,183.);
+        homeGlass*=smoothstep(1.9,2.8,abs(cellPx.x-104.))*smoothstep(1.8,2.8,abs(cellPx.y-126.))*smoothstep(1.3,2.1,min(abs(cellPx.y-97.),abs(cellPx.y-155.)));
+        float homeKind=fract(sin(dot(floor(vMapUv)+vec2(homeSeed*97.,homeSeed*131.),vec2(23.71,61.23)))*43758.5453);
+        float homeBlind=step(.56,homeKind)*smoothstep(137.+homeKind*22.,140.+homeKind*22.,cellPx.y);
+        float homeCurtain=step(.81,homeKind)*(1.-smoothstep(12.,22.,min(cellPx.x-70.5,137.5-cellPx.x)));
+        float homeSlat=.94+.06*smoothstep(.35,.70,fract(cellPx.y*.32));
+        vec3 homeInterior=mix(vec3(.030,.038,.041),vec3(.078,.070,.056),homeKind);
+        homeInterior=mix(homeInterior,vec3(.23,.21,.17)*homeSlat,max(homeBlind,homeCurtain*.72));
+        diffuseColor.rgb=mix(diffuseColor.rgb,homeInterior,homeGlass*hNear*.85);
+        // The negative wall UV is the separate exposed concrete foundation,
+        // not siding painted grey. Block joints and a dark grade splash.
+        float homeBase=1.-smoothstep(-.035,0.,vMapUv.y);
+        float homeMasonryX=abs(homeNormal.x)>.6?homeWorld.z:homeWorld.x;
+        float homeCourse=homeWorld.y/.205;
+        float homeMortar=max(1.-smoothstep(.025,.085,min(fract(homeCourse),1.-fract(homeCourse))),1.-smoothstep(.015,.048,abs(fract(homeMasonryX/.41+floor(homeCourse)*.5)-.5)));
+        vec3 homeConcrete=vec3(.24,.23,.205)*(.86+.23*homeKind)*mix(1.,.67,homeMortar*hNear);
+        diffuseColor.rgb=mix(diffuseColor.rgb,homeConcrete,homeBase*.83);
+      `).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+        roughnessFactor=mix(roughnessFactor,.27,homeGlass*hNear);
+      `).replace('#include <opaque_fragment>',`
+        vec3 homeView=normalize(cameraPosition-homeWorld),homeN=normalize(homeNormal);
+        homeN*=dot(homeN,homeView)<0.?-1.:1.;
+        vec3 homeRay=reflect(-homeView,homeN);
+        vec3 homeSky=mix(homeSkyHorizon,homeSkyTop,smoothstep(.02,.65,homeRay.y));
+        homeSky=mix(vec3(.037,.042,.035),homeSky,smoothstep(-.20,.18,homeRay.y));
+        float homeFresnel=.16+.45*pow(1.-clamp(dot(homeView,homeN),0.,1.),4.);
+        vec3 homeRoomGlow=vec3(.60,.38,.16)*step(.87,homeKind)*homeNight;
+        outgoingLight=mix(outgoingLight,outgoingLight+homeRoomGlow+homeSky*homeFresnel*(1.-homeNight*.88)*(1.-homeBlind*.55),homeGlass*hNear*.75);
+        #include <opaque_fragment>`);
     };
     mediumPhotoSurface(wall,kind,{mode:"house",shutters:sh,gain:1.15,low});
     MATS.wall[kind + sh] = wall;
@@ -292,10 +349,10 @@ const WHITE = new THREE.Color(1, 1, 1);
  * Meshes for planned houses. V(x, y, h) maps game coordinates to three.js; ground(x, y) is the walk surface.
  * Returns {group, colliders: [{rings, top, base}], disposables}.
  */
-export function buildHouses(plans, {V, ground, low = false}) {
-  const M = mats(low), group = new THREE.Group(); group.name = 'houses';
+export function buildHouses(plans, {V, ground, low = false,lighting}) {
+  const M = mats(low,lighting), group = new THREE.Group(); group.name = 'houses';
   const walls = {}, roof = new Geo(), trim = [], doors = [], gdoors = [], porches = [], colliders = [], facadeCable=[];
-  const box = (list, x, y, z, w, h, dep, rot) => list.push({x, y, z, w, h, dep, rot});
+  const box = (list, x, y, z, w, h, dep, rot, pitch=0) => list.push({x, y, z, w, h, dep, rot, pitch});
   const foundation = new THREE.Color(0x928e86); let detailBudget=low?120:480;
   for (const p of plans) {
     const R = roofFn(p), wcol = new THREE.Color(p.siding), rcol = new THREE.Color(p.roofColour);
@@ -305,6 +362,7 @@ export function buildHouses(plans, {V, ground, low = false}) {
     const ring = p.ring;
     for (let i = 0; i < ring.length; i++) {
       const a = ring[i], b = ring[(i + 1) % ring.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < .05) continue;
+      wg.homeSeed=hashStr(String(p.id)+'|'+i)/4294967295;
       wg.weather=faceWeather(p.weatherFeature||{id:p.id},{family:p.family,style:p.sidingKind,a,b,base:p.base,height:p.eave-p.base,street:p.frontEdge?.i===i,allowIvy:!p.garage&&p.frontEdge?.i!==i});
       const ts = [0, 1];
       for (const cr of R.creases) {
@@ -344,8 +402,20 @@ export function buildHouses(plans, {V, ground, low = false}) {
     // Fascia board under the eaves (thin trim strip around the overhang edge).
     for (let i = 0; i < over.length; i++) {
       const a = over[i], b = over[(i + 1) % over.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < .2) continue;
-      const za = R.z(...a), zb = R.z(...b);
-      if (Math.abs(za - zb) < .05) box(trim, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, za - .12, L, .2, .06, Math.atan2(b[1] - a[1], b[0] - a[0]));
+      // Trace the same piecewise roof surface as the wall and roof mesh.
+      // Gable edges cross the ridge: one chord would cut below the roof.
+      const ts=[0,1], [aa,ab]=R.local(...a), [ba,bb]=R.local(...b);
+      for(const cr of R.creases){
+        const fa=cr.ka*aa+cr.kb*ab-cr.c,fb=cr.ka*ba+cr.kb*bb-cr.c;
+        if(fa*fb<0)ts.push(fa/(fa-fb));
+      }
+      ts.sort((a,b)=>a-b);
+      for(let j=1;j<ts.length;j++){
+        const t0=ts[j-1],t1=ts[j],len=L*(t1-t0);if(len<.025)continue;
+        const P=[a[0]+(b[0]-a[0])*t0,a[1]+(b[1]-a[1])*t0],Q=[a[0]+(b[0]-a[0])*t1,a[1]+(b[1]-a[1])*t1];
+        const za=R.z(...P),zb=R.z(...Q);
+        box(trim,(P[0]+Q[0])/2,(P[1]+Q[1])/2,(za+zb)/2-.06,Math.hypot(len,zb-za),.13,.07,Math.atan2(b[1]-a[1],b[0]-a[0]),Math.atan2(zb-za,len));
+      }
     }
     colliders.push({rings: [ring], top: p.eave + p.rise, base: p.base});
     // Front: door (and porch) on the street-facing edge.
@@ -423,7 +493,7 @@ export function buildHouses(plans, {V, ground, low = false}) {
   const inst = (list, mat) => {
     if (!list.length) return;
     const im = new THREE.InstancedMesh(unit, mat, list.length), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
-    list.forEach((b, i) => { const [x, y, z] = V(b.x, b.y, b.z); e.set(0, b.rot, 0); q.setFromEuler(e); m.compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(b.w, b.h, b.dep)); im.setMatrixAt(i, m); });
+    list.forEach((b, i) => { const [x, y, z] = V(b.x, b.y, b.z); e.set(0, b.rot, b.pitch||0,'YXZ'); q.setFromEuler(e); m.compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(b.w, b.h, b.dep)); im.setMatrixAt(i, m); });
     im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); group.add(im);
   };
   inst(trim, M.trim); inst(doors, M.door); inst(gdoors, M.garageDoor); inst(porches, M.porch);

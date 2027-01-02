@@ -47,7 +47,7 @@ import {CHARACTER,COLLISION_GROUPS,capsuleHitsPrism,pointHitsPrism,polygonHitsPr
 import {createShell, worldFrameMode, createActorStartupGate} from '/game_shell.js';
 import {previewMissionFromQuery,normalStoryURL} from '/story_menu.mjs';
 import {GameClock, skyAt, density, START_HOUR, SAVE_KEY, readSave} from '/world_sim.js';
-import {Weather, SNOW, NIGHT, WET, SIGHT, snowify} from '/weather.js';
+import {Weather, SNOW, NIGHT, WET, SIGHT, snowify, WET_SKY_TOP, WET_SKY_HORIZON} from '/weather.js';
 import {Radio} from '/radio.js';
 import {Life} from '/life.js';
 import {mainCurbPlan, curbPanels, roadJunctions} from '/curb_layout.mjs';
@@ -2353,7 +2353,7 @@ function buildChunk(id, features, d, streets) {
       }
       if (plan) { plans.push(plan); h.f._house = plan.evidence; }
     }
-    const kit = buildHouses(plans, {V, ground: (x, y) => meshHeight(x, y), low: LOW});
+    const kit = buildHouses(plans, {V, ground:(x,y)=>meshHeight(x,y),low:LOW,lighting:{skyTop:WET_SKY_TOP,skyHorizon:WET_SKY_HORIZON,night:NIGHT}});
     group.add(kit.group); disposables.push(...kit.disposables);
     // Generic facade-local cable art, merged into the same utility silhouette draw.
     group.userData.facadeCable=kit.facadeCable;
@@ -2532,6 +2532,43 @@ function buildChunk(id, features, d, streets) {
     const vrings=[...streets.filter(s=>s.kind==='road').map(s=>s.rings[0].map(([x,y])=>[x+x0,y+y0])),...vergeShoulders];
     const verges=addRoadVerges(group,{rings:vrings,features,bounds:[x0,y0,x1,y1],low:LOW,roadAt:vergeRoad,groundAt:vergeGround,naturalAt:vergeNatural,blocked:sourceBlocked});
     vergePlan=verges.plan;if(verges.mesh){disposables.push(verges.mesh.geometry);lampReceivers.push(verges.mesh);}
+    // Low has no moving shadow map, but the authored static lawn display
+    // must sit on its wheels rather than appear suspended. Project a
+    // bounded soft contact layer on the same actual terrain triangles.
+    // No new collision, route, vehicle or height record.
+    if(LOW){
+      const shade=new Builder(),rgba=[],samples=[];
+      for(const c of colliders.filter(c=>c.parked&&c.id?.startsWith('mario-fictional-lawn-car-')).slice(0,8)){
+        const ring=c.rings[0],cx=ring.reduce((s,q)=>s+q[0],0)/ring.length,cy=ring.reduce((s,q)=>s+q[1],0)/ring.length;
+        const point=(v,k,alpha)=>{const x=cx+(v[0]-cx)*k,y=cy+(v[1]-cy)*k;
+          const h=hAt(x,y);
+          return h&&h.kind==='terrain'&&x>x0&&x<x1&&y>y0&&y<y1?{x,y,z:h.z,alpha}:null;};
+        const layers=[[.12,.62],[.78,.53],[1.04,.23],[1.26,0]].map(([k,a])=>ring.map(v=>point(v,k,a)));
+        if(layers.flat().some(v=>!v))continue;
+        const center=point([cx,cy],0,.62),tris=[];
+        if(!center)continue;
+        for(let i=0;i<ring.length;i++){
+          const j=(i+1)%ring.length;tris.push([center,layers[0][i],layers[0][j]]);
+          for(let k=1;k<layers.length;k++){
+            const a=layers[k-1][i],b=layers[k-1][j],q=layers[k][i],r=layers[k][j];
+            tris.push([a,b,q],[q,b,r]);
+          }
+        }
+        // Reject the entire motif if any sample bridges a ground seam
+        // or leaves natural surface. This is strictly visual.
+        if(!tris.every(tri=>[[1/3,1/3,1/3],[.5,.5,0],[.5,0,.5],[0,.5,.5]].every(w=>{
+          const mix=k=>tri.reduce((s,v,i)=>s+v[k]*w[i],0),h=hAt(mix('x'),mix('y'));
+          return h?.kind==='terrain'&&Math.abs(h.z-mix('z'))<.021;
+        })))continue;
+        for(const tri of tris){
+          shade.tri(...tri.map(v=>V(v.x,v.y,v.z+.012)),up,[0,0],[0,0],[0,0]);
+          for(const v of tri)rgba.push(.012,.011,.009,v.alpha);
+        }
+        samples.push({x:cx,y:cy,triangles:tris.length});
+      }
+      const geo=shade.geometry();
+      if(geo){geo.setAttribute('color',new THREE.Float32BufferAttribute(rgba,4));const mesh=add(geo,contactMat,false,false);mesh.name='Static low-tier vehicle ambient contact';mesh.userData.noAO=true;mesh.userData.contactSamples=samples;mesh.renderOrder=-3;}
+    }
   }
   if(QUALITY.trees&&(grassAreas.length||woodSources||vergePlan.length||lawnNatural)){
     const masks=grassAreas.map(a=>({rings:a.rings,box:bbox(a.rings[0]),lift:a.lift??.07}));
