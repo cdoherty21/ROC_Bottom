@@ -1,0 +1,47 @@
+name: Actual visual motion feel review
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+concurrency:
+  group: roc-motion-feel-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  real-camera:
+    if: github.head_ref == 'dot/visual-motion-pass'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v4
+        with:
+          ref: d91a1b721dec50cdf8c1c62dc555928bb118ad18
+          path: work/live
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: node tests/test_camera_input.mjs
+      - run: |
+          python -m pip install playwright
+          if ! command -v google-chrome && ! command -v chromium; then python -m playwright install chromium; fi
+          python qa/stage_published_runtime.py
+          python - <<'PY'
+          import json,pathlib,subprocess,re
+          p=pathlib.Path('work/main-fixture');q=json.loads((p/'qa-candidate.json').read_text())
+          old=subprocess.check_output(['git','show','598d66efbe46fa1a5617f0c3acafd767faad1e4c:camera_rig.js'],text=True)
+          old=re.sub(r"""(['"])/([\w./-]+\.(?:js|mjs))\1""",lambda m:m[1]+'./'+m[2].replace('.mjs','.js')+'?v='+q['version']+m[1],old)
+          (p/'camera-before.js').write_text(old)
+          PY
+      - run: python -u qa/check_visual_motion_feel.py work/main-fixture qa-visual-motion
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: visual-motion-feel
+          path: qa-visual-motion
+          retention-days: 1

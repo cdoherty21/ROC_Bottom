@@ -1,0 +1,41 @@
+"""Actual staged regional map and matched follow-camera review; no changes to save or world time."""
+import base64,http.server,json,pathlib,shutil,sys,threading,math
+from playwright.sync_api import sync_playwright
+site=pathlib.Path(sys.argv[1]).resolve();out=pathlib.Path(sys.argv[2]);out.mkdir(parents=True,exist_ok=True)
+class Handler(http.server.SimpleHTTPRequestHandler):
+ def log_message(self,*a):pass
+server=http.server.ThreadingHTTPServer(('127.0.0.1',0),lambda *a,**kw:Handler(*a,directory=str(site),**kw));threading.Thread(target=server.serve_forever,daemon=True).start()
+errors=[]
+try:
+ with sync_playwright() as p:
+  b=p.chromium.launch(executable_path=shutil.which('google-chrome') or shutil.which('chromium'),headless=True,args=['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
+  page=b.new_page(viewport={'width':1000,'height':640});page.on('pageerror',lambda e:errors.append(str(e)))
+  page.goto(f'http://127.0.0.1:{server.server_port}/?quality=low&fresh=1&hold=1',wait_until='domcontentloaded')
+  page.wait_for_selector('#gs-start:not(.gs-hide)',timeout=240000);page.locator('#gs-free-roam').click()
+  page.wait_for_function('roc3d.me.ready&&roc3d.anim()?.rig?.realisticFace&&!roc3d.shell()?.opaqueMenu&&!roc3d.travel()',timeout=240000)
+  # Real keyboard input plus the native follow-camera function against the same actual mapped scene.
+  page.evaluate('()=>{roc3d.rig.lastInput=performance.now()-5000;roc3d.keys.clear()}')
+  p0=page.evaluate('()=>[roc3d.me.x,roc3d.me.y]')
+  page.keyboard.down('w');page.wait_for_timeout(2400);page.keyboard.up('w')
+  p1=page.evaluate('()=>[roc3d.me.x,roc3d.me.y]')
+  assert math.dist(p0,p1)>.3,(p0,p1)
+  data=page.evaluate("""async()=>{const r=roc3d,v=(await fetch('./release.json').then(x=>x.json())).version,T=await import('./vendor/three.module.min.js?v='+v),A=(await import('./camera_rig.js?v='+v)).CameraRig,B=(await import('./camera-before.js')).CameraRig;
+  const m=r.me,h=m.heading,c=r.camera.clone(),origin=[m.x,m.y],result={},shots={};
+  const state=JSON.stringify(r.ow().story.story.state),cash=r.ow().police.cash;
+  for(const [name,R] of [['before',B],['after',A]]){
+   const rig=new R({yaw:h-Math.PI/2,pitch:.22},{camera:'mid'}),rows=[];
+   for(let i=0;i<90;i++){const d=Math.min(2.4,i*.04),x=origin[0]+d*Math.cos(h),y=origin[1]+d*Math.sin(h);if(i===60)rig.shake(.45);
+    const o=rig.update(1/60,{x,y,z:r.walkGround(x,y),heading:h,speed:i<60?2.4:0,grounded:true,driving:false,now:5000+i*1000/60,solid:(x,y,z)=>r.colliderHit(x,y,z),ground:(x,y)=>r.groundAt(x,y)});
+    rows.push({i,lead:rig.lookLead?.length()||0,fov:o.fov,base:rig.fov,position:o.position.toArray(),look:o.lookAt.toArray()});
+    if([45,60,89].includes(i)){c.position.copy(o.position);c.lookAt(o.lookAt);c.fov=o.fov;c.updateProjectionMatrix();r.renderer.render(r.scene,c);shots[name+'-'+i]=r.renderer.domElement.toDataURL('image/png').split(',')[1];}
+   }result[name]=rows;
+  }
+  if(state!==JSON.stringify(r.ow().story.story.state)||cash!==r.ow().police.cash)throw Error('camera review changed game state');
+  return {result,shots};}""")
+  for name,png in data.pop('shots').items():(out/(name+'.png')).write_bytes(base64.b64decode(png))
+  rows=data['result']['after'];assert .15<rows[45]['lead']<=.45
+  assert rows[60]['fov']<rows[60]['base'] and rows[89]['base']-rows[89]['fov']<.02
+  assert not errors,errors
+  (out/'report.json').write_text(json.dumps({'walk_distance':math.dist(p0,p1),**data},indent=2))
+  print('Actual keyboard distance',math.dist(p0,p1),'matched lead',rows[45]['lead'],'impact',rows[60]['base']-rows[60]['fov'],flush=True);b.close()
+finally:server.shutdown()
