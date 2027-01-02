@@ -1,0 +1,24 @@
+{
+  "base_map_commit": "fd2f36e",
+  "published_map_commit": "fd6358e",
+  "source": "https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPImagery/ImageServer/exportImage",
+  "source_license": "USDA NAIP public domain via USGS National Map",
+  "license_url": "https://www.usgs.gov/centers/eros/science/usgs-eros-archive-aerial-photography-national-agriculture-imagery-program-naip",
+  "resolution_m": 3,
+  "images": 2,
+  "sample_keys": 27194,
+  "applied_ids": 24951,
+  "preserved_prior_roofs": 2243,
+  "changed_chunks": 1148,
+  "caveats": "Interior aerial pixel colour hint only, not measured surface material; withheld for small, mixed, vegetated or shadowed samples. No photos, addresses or private reference images distributed. Source-mapped roof colors and prior matches remain authoritative.",
+  "coverage": {
+    "sampled": 27194,
+    "variable_sample": 7764,
+    "vegetation_shadow_or_mixed": 8831,
+    "small_sample": 4118,
+    "small_interior": 22,
+    "source_unavailable": 190262,
+    "protected_photo_or_records": 9685,
+    "total_building_ids": 247876
+  }
+}

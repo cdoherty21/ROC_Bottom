@@ -1,0 +1,735 @@
+{
+  "version": 1,
+  "terrain_cells_corrected": 582,
+  "detail_chunks_changed": 71,
+  "crossings": [
+    {
+      "upper": "osm-way-163783472",
+      "upper_name": "North Clinton Avenue",
+      "lower": "osm-way-123617752",
+      "lower_name": "Inner Loop",
+      "point": [
+        -963.26,
+        991.86
+      ],
+      "deck": 7.35,
+      "ground_before": 7.04,
+      "estimated_under_deck": 1.04,
+      "evidence": "LiDAR approaches on both sides"
+    },
+    {
+      "upper": "osm-way-38655376",
+      "upper_name": "CSX Rochester Subdivision",
+      "lower": "osm-way-20115942",
+      "lower_name": "Outer Loop",
+      "point": [
+        4125.67,
+        -1135.22
+      ],
+      "deck": -10.17,
+      "ground_before": -14.46,
+      "estimated_under_deck": -16.97,
+      "evidence": "LiDAR approaches on both sides"
+    },
+    {
+      "upper": "osm-way-44075297",
+      "upper_name": "Monroe Avenue",
+      "lower": "osm-way-1103535901",
+      "lower_name": "Eastern Expressway",
+      "point": [
+        757.11,
+        -1215.7
+      ],
+      "deck": 6.59,
+      "ground_before": 6.54,
+      "estimated_under_deck": 0.5,
+      "evidence": "LiDAR approaches on both sides"
+    },
+    {
+      "upper": "osm-way-481149197",
+      "upper_name": "CSX Rochester Subdivision",
+      "lower": "osm-way-242538719",
+      "lower_name": "Ames Street",
+      "point": [
+        -3899.05,
+        123.26
+      ],
+      "deck": 10.79,
+      "ground_before": 10.3,
+      "estimated_under_deck": 4.75,
+      "evidence": "LiDAR approaches on both sides"
+    },
+    {
+      "upper": "osm-way-53785761",
+      "upper_name": "CSX Rochester Subdivision",
+      "lower": "osm-way-242538719",
+      "lower_name": "Ames Street",
+      "point": [
+        -3898.92,
+        127.25
+      ],
+      "deck": 10.79,
+      "ground_before": 10.78,
+      "estimated_under_deck": 4.67,
+      "evidence": "LiDAR approaches on both sides"
+    },
+    {
+      "upper": "osm-way-53785763",
+      "upper_name": "Rochester Subdivision",
+      "lower": "osm-way-242538719",
+      "lower_name": "Ames Street",
+      "point": [
+        -3898.86,
+        129.37
+      ],
+      "deck": 10.77,
+      "ground_before": 10.75,
+      "estimated_under_deck": 5.29,
+      "evidence": "LiDAR approaches on both sides"
+    },
+    {
+      "upper": "osm-way-53785767",
+      "upper_name": "CSX Rochester Subdivision",
+      "lower": "osm-way-1336636755",
+      "lower_name": "Child Street",
+      "point": [
+        -3485.29,
+        208.96
+      ],
+      "deck": 9.93,
+      "ground_before": 9.49,
+      "estimated_under_deck": 4.72,
+      "evidence": "LiDAR approaches on both sides"
+    },
+    {
+      "upper": "osm-way-53785792",
+      "upper_name": "CSX Rochester Subdivision",
+      "lower": "osm-way-20126041",
+      "lower_name": "Saxton Street",
+      "point": [
+        -2947.01,
+        318.68
+      ],
+      "deck": 10.0,
+      "ground_before": 9.06,
+      "estimated_under_deck": 4.32,
+      "evidence": "LiDAR approaches on both sides"
+    },
+    {
+      "upper": "osm-way-53785796",
+      "upper_name": "CSX Rochester Subdivision",
+      "lower": "osm-way-20131387",
+      "lower_name": "Canal Street",
+      "point": [
+        -2289.86,
+        427.77
+      ],
+      "deck": 9.54,
+      "ground_before": 7.31,
+      "estimated_under_deck": 4.42,
+      "evidence": "LiDAR approaches on both sides"
+    },
+    {
+      "upper": "osm-way-79146406",
+      "upper_name": "East Main Street",
+      "lower": "osm-way-334473890",
+      "lower_name": "Inner Loop",
+      "point": [
+        43.43,
+        725.09
+      ],
+      "deck": 6.2,
+      "ground_before": 6.17,
+      "estimated_under_deck": -0.03,
+      "evidence": "LiDAR approaches on both sides"
+    },
+    {
+      "upper": "osm-way-79146406",
+      "upper_name": "East Main Street",
+      "lower": "osm-way-605942556",
+      "lower_name": "Inner Loop",
+      "point": [
+        31.46,
+        721.87
+      ],
+      "deck": 6.27,
+      "ground_before": 6.31,
+      "estimated_under_deck": 0.25,
+      "evidence": "LiDAR approaches on both sides"
+    },
+    {
+      "upper": "osm-way-89427571",
+      "upper_name": "CSX Rochester Subdivision",
+      "lower": "osm-way-1218296041",
+      "lower_name": "North Union Street",
+      "point": [
+        422.49,
+        1329.87
+      ],
+      "deck": 4.45,
+      "ground_before": 0.71,
+      "estimated_under_deck": -1.36,
+      "evidence": "LiDAR approaches on both sides"
+    }
+  ],
+  "width_corrections": [
+    {
+      "id": "osm-way-110350434",
+      "from": 10.2,
+      "to": 7.2
+    },
+    {
+      "id": "osm-way-1162443469+osm-way-38656180",
+      "from": 6.9,
+      "to": 3.9
+    },
+    {
+      "id": "osm-way-118714261",
+      "from": 10.2,
+      "to": 7.2
+    },
+    {
+      "id": "osm-way-1211707651+osm-way-53541938",
+      "from": 16.8,
+      "to": 13.8
+    },
+    {
+      "id": "osm-way-123617756",
+      "from": 6.9,
+      "to": 3.9
+    },
+    {
+      "id": "osm-way-123617758",
+      "from": 6.9,
+      "to": 3.9
+    },
+    {
+      "id": "osm-way-123617761",
+      "from": 6.9,
+      "to": 3.9
+    },
+    {
+      "id": "osm-way-139750544",
+      "from": 17.0,
+      "to": 10.6
+    },
+    {
+      "id": "osm-way-139750726",
+      "from": 10.2,
+      "to": 7.2
+    },
+    {
+      "id": "osm-way-1421372390",
+      "from": 23.7,
+      "to": 7.2
+    },
+    {
+      "id": "osm-way-1421372391",
+      "from": 23.7,
+      "to": 7.2
+    },
+    {
+      "id": "osm-way-1546025405",
+      "from": 25.9,
+      "to": 7.2
+    },
+    {
+      "id": "osm-way-1546025406",
+      "from": 25.9,
+      "to": 7.2
+    },
+    {
+      "id": "osm-way-1553974368+osm-way-838638418",
+      "from": 16.8,
+      "to": 13.8
+    },
+    {
+      "id": "osm-way-1561475207+osm-way-1561475208",
+      "from": 25.9,
+      "to": 7.2
+    },
+    {
+      "id": "osm-way-163783482",
+      "from": 10.2,
+      "to": 7.2
+    },
+    {
+      "id": "osm-way-163783484",
+      "from": 13.8,
+      "to": 10.5
+    },
+    {
+      "id": "osm-way-183385269",
+      "from": 16.8,
+      "to": 13.8
+    },
+    {
+      "id": "osm-way-183385271",
+      "from": 10.2,
+      "to": 7.2
+    },
+    {
+      "id": "osm-way-183385283",
+      "from": 6.9,
+      "to": 3.9
+    },
+    {
+      "id": "osm-way-183385287",
+      "from": 17.4,
+      "to": 7.2
+    },
+    {
+      "id": "osm-way-183385296",
+      "from": 6.9,
+      "to": 3.9
+    },
+    {
+      "id": "osm-way-20120749",
+      "from": 11.8,
+      "to": 7.2
+    },
+    {
+      "id": "osm-way-20123583",
+      "from": 25.9,
+      "to": 10.6
+    },
+    {
+      "id": "osm-way-20141727",
+      "from": 11.4,
+      "to": 7.2
+    },
+    {
+      "id": "osm-way-23704254",
+      "from": 19.8,
+      "to": 13.8
+    },
+    {
+      "id": "osm-way-24917023",
+      "from": 10.2,
+      "to": 7.2
+    },
+    {
+      "id": "osm-way-277905560",
+      "from": 10.2,
+      "to": 7.2
+    },
+    {
+      "id": "osm-way-278905482",
+      "from": 6.9,
+      "to": 3.9
+    },
+    {
+      "id": "osm-way-290619866+osm-way-290619867",
+      "from": 16.8,
+      "to": 13.8
+    },
+    {
+      "id": "osm-way-290619870+osm-way-53541927",
+      "from": 16.8,
+      "to": 13.8
+    },
+    {
+      "id": "osm-way-290619871+osm-way-593184566",
+      "from": 13.5,
+      "to": 10.5
+    },
+    {
+      "id": "osm-way-38655374",
+      "from": 6.9,
+      "to": 3.9
+    },
+    {
+      "id": "osm-way-38655379+osm-way-38655383",
+      "from": 10.2,
+      "to": 7.2
+    },
+    {
+      "id": "osm-way-38655381",
+      "from": 13.5,
+      "to": 10.5
+    },
+    {
+      "id": "osm-way-38655386",
+      "from": 10.2,
+      "to": 7.2
+    },
+    {
+      "id": "osm-way-38655388",
+      "from": 10.2,
+      "to": 7.2
+    },
+    {
+      "id": "osm-way-38655390",
+      "from": 10.2,
+      "to": 7.2
+    },
+    {
+      "id": "osm-way-38656172",
+      "from": 16.8,
+      "to": 13.8
+    },
+    {
+      "id": "osm-way-38656174",
+      "from": 10.2,
+      "to": 7.2
+    },
+    {
+      "id": "osm-way-38656176",
+      "from": 16.8,
+      "to": 13.8
+    },
+    {
+      "id": "osm-way-38656178",
+      "from": 10.2,
+      "to": 7.2
+    },
+    {
+      "id": "osm-way-38656181",
+      "from": 17.4,
+      "to": 7.2
+    },
+    {
+      "id": "osm-way-38656183",
+      "from": 13.5,
+      "to": 10.5
+    },
+    {
+      "id": "osm-way-38656185+osm-way-68312338",
+      "from": 10.2,
+      "to": 7.2
+    },
+    {
+      "id": "osm-way-38740782",
+      "from": 20.1,
+      "to": 17.1
+    },
+    {
+      "id": "osm-way-38740793",
+      "from": 10.2,
+      "to": 7.2
+    },
+    {
+      "id": "osm-way-38742431",
+      "from": 13.5,
+      "to": 10.5
+    },
+    {
+      "id": "osm-way-38742433",
+      "from": 16.8,
+      "to": 13.8
+    },
+    {
+      "id": "osm-way-405725223",
+      "from": 10.2,
+      "to": 7.2
+    },
+    {
+      "id": "osm-way-44075300",
+      "from": 10.2,
+      "to": 7.2
+    },
+    {
+      "id": "osm-way-44075302",
+      "from": 16.8,
+      "to": 13.8
+    },
+    {
+      "id": "osm-way-44075304+osm-way-593185100",
+      "from": 13.5,
+      "to": 10.5
+    },
+    {
+      "id": "osm-way-44075312",
+      "from": 10.2,
+      "to": 7.2
+    },
+    {
+      "id": "osm-way-44075318",
+      "from": 20.6,
+      "to": 10.5
+    },
+    {
+      "id": "osm-way-44075321",
+      "from": 20.6,
+      "to": 10.5
+    },
+    {
+      "id": "osm-way-44075322",
+      "from": 18.5,
+      "to": 10.5
+    },
+    {
+      "id": "osm-way-44075325",
+      "from": 18.5,
+      "to": 10.5
+    },
+    {
+      "id": "osm-way-48732028",
+      "from": 20.1,
+      "to": 17.1
+    },
+    {
+      "id": "osm-way-592396612",
+      "from": 10.2,
+      "to": 7.2
+    },
+    {
+      "id": "osm-way-593180153",
+      "from": 13.5,
+      "to": 10.5
+    },
+    {
+      "id": "osm-way-593180155",
+      "from": 6.9,
+      "to": 3.9
+    },
+    {
+      "id": "osm-way-595285303",
+      "from": 23.7,
+      "to": 3.9
+    },
+    {
+      "id": "osm-way-605147031",
+      "from": 13.8,
+      "to": 10.5
+    },
+    {
+      "id": "osm-way-605507433",
+      "from": 6.9,
+      "to": 3.9
+    },
+    {
+      "id": "osm-way-672572018",
+      "from": 23.7,
+      "to": 10.5
+    },
+    {
+      "id": "osm-way-68312312",
+      "from": 23.7,
+      "to": 10.5
+    },
+    {
+      "id": "osm-way-68312330",
+      "from": 6.9,
+      "to": 3.9
+    },
+    {
+      "id": "osm-way-68312332",
+      "from": 6.9,
+      "to": 3.9
+    },
+    {
+      "id": "osm-way-68312335",
+      "from": 10.2,
+      "to": 7.2
+    },
+    {
+      "id": "osm-way-68312341",
+      "from": 10.2,
+      "to": 7.2
+    },
+    {
+      "id": "osm-way-68312343",
+      "from": 10.2,
+      "to": 7.2
+    },
+    {
+      "id": "osm-way-68312345",
+      "from": 10.2,
+      "to": 7.2
+    },
+    {
+      "id": "osm-way-68312348",
+      "from": 10.2,
+      "to": 7.2
+    },
+    {
+      "id": "osm-way-68312349",
+      "from": 23.7,
+      "to": 7.2
+    },
+    {
+      "id": "osm-way-68312354",
+      "from": 11.9,
+      "to": 7.2
+    },
+    {
+      "id": "osm-way-79146406",
+      "from": 23.4,
+      "to": 20.4
+    },
+    {
+      "id": "osm-way-79156823",
+      "from": 10.2,
+      "to": 7.2
+    },
+    {
+      "id": "osm-way-86568049",
+      "from": 10.2,
+      "to": 7.2
+    },
+    {
+      "id": "osm-way-86681982",
+      "from": 10.2,
+      "to": 7.2
+    },
+    {
+      "id": "osm-way-86681987",
+      "from": 6.9,
+      "to": 3.9
+    },
+    {
+      "id": "osm-way-86682013",
+      "from": 6.9,
+      "to": 3.9
+    }
+  ],
+  "skyways": [
+    {
+      "id": "osm-way-109160706",
+      "name": "Skyway",
+      "floor": 19.047891892532277
+    },
+    {
+      "id": "osm-way-109160709",
+      "name": null,
+      "floor": 16.592330952261754
+    },
+    {
+      "id": "osm-way-109160710",
+      "name": null,
+      "floor": 14.937617618911986
+    },
+    {
+      "id": "osm-way-109160714",
+      "name": "Skyway",
+      "floor": 17.174505096142767
+    },
+    {
+      "id": "osm-way-109160715",
+      "name": "Skyway",
+      "floor": 18.247075056642657
+    },
+    {
+      "id": "osm-way-109160719",
+      "name": null,
+      "floor": 18.67
+    },
+    {
+      "id": "osm-way-1179666895",
+      "name": "Skyway",
+      "floor": 19.352066359533858
+    },
+    {
+      "id": "osm-way-239209534",
+      "name": "Eastman School of Music Annex Bridge",
+      "floor": 16.740920138060726
+    },
+    {
+      "id": "osm-way-309665622",
+      "name": null,
+      "floor": 14.458654670164226
+    },
+    {
+      "id": "osm-way-608126057",
+      "name": null,
+      "floor": 11.018744139754313
+    },
+    {
+      "id": "osm-way-608186907",
+      "name": "Skyway",
+      "floor": 19.352066359533858
+    },
+    {
+      "id": "osm-way-69906477",
+      "name": null,
+      "floor": 21.691821980824642
+    }
+  ],
+  "pedestrian_overpasses": [
+    {
+      "id": "osm-way-1236660559",
+      "crossings": 2,
+      "maximum_lift": 1.64
+    },
+    {
+      "id": "osm-way-1544563206",
+      "crossings": 1,
+      "maximum_lift": 0.57
+    },
+    {
+      "id": "osm-way-156126807",
+      "crossings": 3,
+      "maximum_lift": 3.36
+    },
+    {
+      "id": "osm-way-593470730",
+      "crossings": 5,
+      "maximum_lift": 4.41
+    }
+  ],
+  "ground_surface_chunks": [
+    "256:-10:-13",
+    "256:-10:-14",
+    "256:-14:-2",
+    "256:-2:-1",
+    "256:-2:4",
+    "256:-4:1",
+    "256:-4:4",
+    "256:-5:1",
+    "256:-5:2",
+    "256:-5:6",
+    "256:-5:7",
+    "256:-6:-5",
+    "256:-7:-5",
+    "256:-7:3",
+    "256:-8:-5",
+    "256:-8:-6",
+    "256:0:-14",
+    "256:0:0",
+    "256:0:1",
+    "256:10:-4",
+    "256:25:-17",
+    "256:26:-17",
+    "256:27:-17",
+    "256:34:-23",
+    "256:35:-24",
+    "256:46:-21",
+    "256:46:-26",
+    "256:47:-21",
+    "256:47:-24",
+    "256:47:-26",
+    "256:4:-13",
+    "256:51:-25",
+    "256:51:-26",
+    "256:8:-1",
+    "256:8:0"
+  ],
+  "unresolved": [
+    {
+      "id": "osm-way-38656185+osm-way-68312338",
+      "lower": "osm-way-1307404609",
+      "clearance": 4.21
+    },
+    {
+      "id": "osm-way-48732037",
+      "lower": "osm-way-1336637880",
+      "clearance": 3.65
+    },
+    {
+      "id": "osm-way-53785765",
+      "lower": "osm-way-1336636755",
+      "clearance": -0.0
+    },
+    {
+      "id": "osm-way-53785766",
+      "lower": "osm-way-1336636755",
+      "clearance": 1.56
+    },
+    {
+      "id": "osm-way-89427556",
+      "lower": "osm-way-1336637880",
+      "clearance": 3.73
+    }
+  ]
+}

@@ -1,0 +1,80 @@
+{
+  "schema": "roc-region-placeholder/1",
+  "base_map_commit": "fd2f36e",
+  "base_map_built_at": "2026-12-29T07:24:12.701014+00:00",
+  "boundary_area_km2": 871.99,
+  "region_tiles": 13630,
+  "prior_tiles": 910,
+  "new_tiles": 12720,
+  "unique_buildings": 247876,
+  "new_buildings": 233089,
+  "source_counts": {
+    "existing_buildings": 14787,
+    "existing_roads": 19328,
+    "osm_road_added": 66315,
+    "osm_building_candidates": 31748,
+    "osm_added": 31748,
+    "osm_tagged_height_or_levels": 3799,
+    "global_rows_read": 368019,
+    "global_inside": 240437,
+    "global_low_confidence_withheld": 9,
+    "nys_rows_read": 311824,
+    "nys_non_ms_excluded": 123783,
+    "nys_ms_inside": 153042,
+    "global_overlap_or_known": 43056,
+    "global_road_conflict": 37,
+    "global_added": 197319,
+    "global_with_height": 195770,
+    "global_duplicate": 16,
+    "nys_overlap_or_known": 149014,
+    "nys_road_conflict": 6,
+    "nys_added": 4022,
+    "nys_with_height": 0,
+    "osm_visible_pole_count": 7410
+  },
+  "roads": 85643,
+  "max_changed_tile_json_bytes": 364267,
+  "max_changed_tile_gzip_bytes": 74394,
+  "footprint_index_tiles": 242,
+  "sources": [
+    {
+      "name": "OSM Finger Lakes",
+      "url": "https://download.openstreetmap.fr/extracts/north-america/us-northeast/new-york/finger_lakes.osm.pbf",
+      "sha256": "a10413d5ed945cece02f077a1a8c74ba8b1c448612006d268c14d57ae94b483a",
+      "license": "https://opendatacommons.org/licenses/odbl/1-0/"
+    },
+    {
+      "name": "Microsoft GlobalMLBuildingFootprints",
+      "release": "2026-11-12",
+      "license": "https://cdla.dev/permissive-2-0/",
+      "files": [
+        {
+          "url": "https://bfppub.z5.web.core.windows.net/2026-11-12/global-buildings.geojsonl/RegionName=UnitedStates/quadkey=030232023/part-00005-4b4e6876-7466-49a9-940f-834dab87ccde.c000.csv.gz",
+          "sha256": "80a1d60aee6dacb15bbbeca91af0620bd223eafb49cd41f25ee1c1c491c0498c"
+        },
+        {
+          "url": "https://bfppub.z5.web.core.windows.net/2026-11-12/global-buildings.geojsonl/RegionName=UnitedStates/quadkey=030232201/part-00016-4b4e6876-7466-49a9-940f-834dab87ccde.c000.csv.gz",
+          "sha256": "4d5e8e9bbc6fa0e59a51efb6ef703179124412a71d733a27cd03824d145d7593"
+        }
+      ]
+    },
+    {
+      "name": "NYS Microsoft footprint rows",
+      "url": "https://gisdata.ny.gov/GISData/State/Building_Footprints/Monroe_Building_Footprints.zip",
+      "sha256": "520d6773182b02fdbafafbdd07218a7b6c7f383ca233c48b622441680eb13643",
+      "license": "https://opendatacommons.org/licenses/odbl/1-0/"
+    },
+    {
+      "name": "USGS 3DEP DEM",
+      "url": "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage?bbox=270229.3201323707%2C4765965.059462476%2C307365.3201323707%2C4801821.059462476&bboxSR=32618&imageSR=32618&size=2321%2C2241&format=tiff&pixelType=F32&interpolation=RSP_BilinearInterpolation&f=image",
+      "sha256": "5a23ac24af7355762cf1fed04457a8b8fab547841fab427970e6e19ba289b327",
+      "license": "US public domain"
+    }
+  ],
+  "caveats": [
+    "Not a survey of every existing building. Gaps and false positives in OSM/aerial imagery remain possible.",
+    "ML heights/fallback placeholders are not measured; excludes non-MS NYS rows.",
+    "Outer region is coarse terrain with estimated road details; original measured corridor retained.",
+    "Preview only: never published automatically."
+  ]
+}

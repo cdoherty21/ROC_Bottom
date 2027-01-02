@@ -1,0 +1,80 @@
+{
+  "schema": "roc-medium-detail/1",
+  "description": "Photo-derived, normalized grayscale surface grain; no individual building facade photos",
+  "resolution": [
+    1024,
+    512
+  ],
+  "tile": 256,
+  "padding": 4,
+  "sources": [
+    {
+      "role": "clapboard",
+      "asset": "brown_planks_07",
+      "source": "https://polyhaven.com/a/brown_planks_07",
+      "license": "CC0 1.0",
+      "sha256": "8c2f97544ade7ccd2495e7443a6cf67d2061ffbf23c88b7ec319ce57f7e34c05",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/brown_planks_07/brown_planks_07_diff_1k.jpg"
+    },
+    {
+      "role": "vinyl",
+      "asset": "white_planks_clean",
+      "source": "https://polyhaven.com/a/white_planks_clean",
+      "license": "CC0 1.0",
+      "sha256": "1be65e3940b59a4e7eb902f47da5d00ddb2b427b5ef18e7959fd82f17a3afb2c",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/white_planks_clean/white_planks_clean_diff_1k.jpg"
+    },
+    {
+      "role": "weathered",
+      "asset": "weathered_plank_siding",
+      "source": "https://polyhaven.com/a/weathered_plank_siding",
+      "license": "CC0 1.0",
+      "sha256": "dad0442114f1efd9a25195f2e2ac480693c2a6199f3987f4cfac4002b2820fbd",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/weathered_plank_siding/weathered_plank_siding_diff_1k.jpg"
+    },
+    {
+      "role": "brick",
+      "asset": "red_brick",
+      "source": "https://polyhaven.com/a/red_brick",
+      "license": "CC0 1.0",
+      "sha256": "6dea3a2b5a3185ff48d299d182c405a9f787129d79677792db6de4afd81c47f6",
+      "url": "existing verified ROC Bottom map material"
+    },
+    {
+      "role": "stone",
+      "asset": "concrete_brick_wall_001",
+      "source": "https://polyhaven.com/a/concrete_brick_wall_001",
+      "license": "CC0 1.0",
+      "sha256": "088c6d45b9a485f850639578299b15e2e0060f21cfa19c18161f2931f220157b",
+      "url": "existing verified ROC Bottom map material"
+    },
+    {
+      "role": "concrete",
+      "asset": "concrete_wall_009",
+      "source": "https://polyhaven.com/a/concrete_wall_009",
+      "license": "CC0 1.0",
+      "sha256": "59811fad71658323462287b072eef22ebb857c13bba63eeff34842a4d4dba8fe",
+      "url": "existing verified ROC Bottom map material"
+    },
+    {
+      "role": "metal",
+      "asset": "factory_wall",
+      "source": "https://polyhaven.com/a/factory_wall",
+      "license": "CC0 1.0",
+      "sha256": "6a8d2d4decc7754e56b5c4a3371d98ac5c521ebc732f255ddaa3b1bdd2f1a564",
+      "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/factory_wall/factory_wall_diff_1k.jpg"
+    },
+    {
+      "role": "aggregate",
+      "asset": "asphalt_02",
+      "source": "https://polyhaven.com/a/asphalt_02",
+      "license": "CC0 1.0",
+      "sha256": "1aa5ce99f58a625c71d48cfc3e68b65ca85ccb00f39e045c0a928608a0ea25ed",
+      "url": "existing verified ROC Bottom map material"
+    }
+  ],
+  "atlas_sha256": "652b6c2e78f998a698f40f7773271cb67669a4f5b9c6ed4342f56276f7e4bda7",
+  "bytes": 216502,
+  "license": "CC0 1.0",
+  "license_url": "https://creativecommons.org/publicdomain/zero/1.0/"
+}

@@ -1,0 +1,5127 @@
+{
+  "schema": "roc-regional-bridge-readiness/1",
+  "retained_tiles": 9441,
+  "mapped_road_bridge_ways": 495,
+  "road_bridge_ways_with_existing_record": 122,
+  "previously_missing_road_bridge_ways": 373,
+  "estimated_decks_added": 323,
+  "tiles_enriched": 302,
+  "estimated_length_m": 18351.91,
+  "unresolved_reasons": {
+    "unresolved_underpass_clearance": 18,
+    "connected_span_withheld": 6,
+    "terrain_obscures_deck": 21,
+    "steep_approach_profile": 5
+  },
+  "unresolved": [
+    {
+      "id": "osm-way-108528905",
+      "name": "Airport Road - Departures Level",
+      "reason": "unresolved_underpass_clearance"
+    },
+    {
+      "id": "osm-way-1387925149",
+      "name": "Portland Avenue",
+      "reason": "connected_span_withheld"
+    },
+    {
+      "id": "osm-way-1387929077",
+      "name": "Portland Avenue",
+      "reason": "connected_span_withheld"
+    },
+    {
+      "id": "osm-way-46673807",
+      "name": "Portland Avenue",
+      "reason": "unresolved_underpass_clearance"
+    },
+    {
+      "id": "osm-way-1430927747",
+      "name": "Kendrick Road",
+      "reason": "connected_span_withheld"
+    },
+    {
+      "id": "osm-way-242196009",
+      "name": null,
+      "reason": "terrain_obscures_deck"
+    },
+    {
+      "id": "osm-way-24016043",
+      "name": "Kendrick Road",
+      "reason": "connected_span_withheld"
+    },
+    {
+      "id": "osm-way-156126799",
+      "name": "Korean War Memorial Highway",
+      "reason": "unresolved_underpass_clearance"
+    },
+    {
+      "id": "osm-way-156126800",
+      "name": "Korean War Memorial Highway",
+      "reason": "unresolved_underpass_clearance"
+    },
+    {
+      "id": "osm-way-20110632",
+      "name": null,
+      "reason": "terrain_obscures_deck"
+    },
+    {
+      "id": "osm-way-38678417",
+      "name": "Outer Loop",
+      "reason": "terrain_obscures_deck"
+    },
+    {
+      "id": "osm-way-20111079",
+      "name": null,
+      "reason": "terrain_obscures_deck"
+    },
+    {
+      "id": "osm-way-745166783",
+      "name": "West Henrietta Road",
+      "reason": "connected_span_withheld"
+    },
+    {
+      "id": "osm-way-303877903",
+      "name": "West Henrietta Road",
+      "reason": "connected_span_withheld"
+    },
+    {
+      "id": "osm-way-20111319",
+      "name": null,
+      "reason": "terrain_obscures_deck"
+    },
+    {
+      "id": "osm-way-24915091",
+      "name": "Outer Loop",
+      "reason": "terrain_obscures_deck"
+    },
+    {
+      "id": "osm-way-20111484",
+      "name": null,
+      "reason": "steep_approach_profile"
+    },
+    {
+      "id": "osm-way-20114910",
+      "name": null,
+      "reason": "unresolved_underpass_clearance"
+    },
+    {
+      "id": "osm-way-207079112",
+      "name": "West Henrietta Road",
+      "reason": "terrain_obscures_deck"
+    },
+    {
+      "id": "osm-way-327921558",
+      "name": "Dewey Avenue",
+      "reason": "unresolved_underpass_clearance"
+    },
+    {
+      "id": "osm-way-38655345",
+      "name": null,
+      "reason": "terrain_obscures_deck"
+    },
+    {
+      "id": "osm-way-38655372",
+      "name": "Highland Avenue",
+      "reason": "unresolved_underpass_clearance"
+    },
+    {
+      "id": "osm-way-38655664",
+      "name": "Tryon Park",
+      "reason": "unresolved_underpass_clearance"
+    },
+    {
+      "id": "osm-way-38655687",
+      "name": "Outer Loop",
+      "reason": "unresolved_underpass_clearance"
+    },
+    {
+      "id": "osm-way-38655808",
+      "name": "Dewitt Road",
+      "reason": "terrain_obscures_deck"
+    },
+    {
+      "id": "osm-way-38678433",
+      "name": "Buffalo Road",
+      "reason": "unresolved_underpass_clearance"
+    },
+    {
+      "id": "osm-way-38716496",
+      "name": null,
+      "reason": "unresolved_underpass_clearance"
+    },
+    {
+      "id": "osm-way-38716502",
+      "name": "Outer Loop",
+      "reason": "steep_approach_profile"
+    },
+    {
+      "id": "osm-way-38716504",
+      "name": "Outer Loop",
+      "reason": "steep_approach_profile"
+    },
+    {
+      "id": "osm-way-38725219",
+      "name": "Greenleaf Road",
+      "reason": "unresolved_underpass_clearance"
+    },
+    {
+      "id": "osm-way-38725221",
+      "name": "Latta Road",
+      "reason": "unresolved_underpass_clearance"
+    },
+    {
+      "id": "osm-way-41223250",
+      "name": "Howard Road",
+      "reason": "terrain_obscures_deck"
+    },
+    {
+      "id": "osm-way-441198612",
+      "name": null,
+      "reason": "terrain_obscures_deck"
+    },
+    {
+      "id": "osm-way-46673645",
+      "name": "Hollenbeck Street",
+      "reason": "unresolved_underpass_clearance"
+    },
+    {
+      "id": "osm-way-46676112",
+      "name": "Five Mile Line Road",
+      "reason": "unresolved_underpass_clearance"
+    },
+    {
+      "id": "osm-way-554203203",
+      "name": "Ridgeway Avenue",
+      "reason": "unresolved_underpass_clearance"
+    },
+    {
+      "id": "osm-way-602710113",
+      "name": "Outer Loop",
+      "reason": "unresolved_underpass_clearance"
+    },
+    {
+      "id": "osm-way-611680422",
+      "name": "Outer Loop",
+      "reason": "terrain_obscures_deck"
+    },
+    {
+      "id": "osm-way-613231512",
+      "name": "Calkins Road",
+      "reason": "terrain_obscures_deck"
+    },
+    {
+      "id": "osm-way-615438165",
+      "name": "Glen Road",
+      "reason": "terrain_obscures_deck"
+    },
+    {
+      "id": "osm-way-615442519",
+      "name": null,
+      "reason": "terrain_obscures_deck"
+    },
+    {
+      "id": "osm-way-622847605",
+      "name": "Airport Road - Departures Level",
+      "reason": "terrain_obscures_deck"
+    },
+    {
+      "id": "osm-way-67287236",
+      "name": "Old Browncroft Boulevard",
+      "reason": "steep_approach_profile"
+    },
+    {
+      "id": "osm-way-697058779",
+      "name": null,
+      "reason": "terrain_obscures_deck"
+    },
+    {
+      "id": "osm-way-697666529",
+      "name": "Salt Road",
+      "reason": "steep_approach_profile"
+    },
+    {
+      "id": "osm-way-747969865",
+      "name": null,
+      "reason": "terrain_obscures_deck"
+    },
+    {
+      "id": "osm-way-86568052",
+      "name": "West Ridge Road",
+      "reason": "unresolved_underpass_clearance"
+    },
+    {
+      "id": "osm-way-972914421",
+      "name": "Densmore Road",
+      "reason": "terrain_obscures_deck"
+    },
+    {
+      "id": "osm-way-993329202",
+      "name": "Outer Loop",
+      "reason": "terrain_obscures_deck"
+    },
+    {
+      "id": "osm-way-993329205",
+      "name": "Outer Loop",
+      "reason": "terrain_obscures_deck"
+    }
+  ],
+  "new_decks": [
+    {
+      "id": "osm-way-100183818",
+      "name": "Edgemere Drive",
+      "start": [
+        -6127.28,
+        15744.718,
+        -72.2131
+      ],
+      "end": [
+        -6178.48,
+        15795.177,
+        -72.4859
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-100183820",
+      "name": "Beach Avenue",
+      "start": [
+        -2073.202,
+        12995.007,
+        -74.0279
+      ],
+      "end": [
+        -2080.037,
+        13001.914,
+        -74.3746
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-100183821",
+      "name": "Edgemere Drive",
+      "start": [
+        -4391.557,
+        14206.202,
+        -73.2511
+      ],
+      "end": [
+        -4449.044,
+        14247.208,
+        -73.2778
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-100183823",
+      "name": "Edgemere Drive",
+      "start": [
+        -3516.193,
+        13822.385,
+        -72.7798
+      ],
+      "end": [
+        -3546.906,
+        13840.322,
+        -72.811
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-1026226750",
+      "name": "Alfie Drive",
+      "start": [
+        -4363.36,
+        -8180.77,
+        9.8467
+      ],
+      "end": [
+        -4360.83,
+        -8178.07,
+        9.8874
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-1026226756",
+      "name": "Bailey Road",
+      "start": [
+        -5265.944,
+        -8786.16,
+        10.4308
+      ],
+      "end": [
+        -5275.314,
+        -8786.085,
+        10.4035
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-1028525258",
+      "name": "Lake Ontario State Parkway",
+      "start": [
+        -4607.678,
+        12612.547,
+        -74.1347
+      ],
+      "end": [
+        -4592.795,
+        12598.722,
+        -72.032
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-1028525260",
+      "name": "Lake Ontario State Parkway",
+      "start": [
+        -4579.999,
+        12616.603,
+        -73.1538
+      ],
+      "end": [
+        -4593.284,
+        12628.787,
+        -74.2115
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-1028525294",
+      "name": "Lake Ontario State Parkway",
+      "start": [
+        -7501.732,
+        14149.629,
+        -72.278
+      ],
+      "end": [
+        -7499.616,
+        14140.711,
+        -72.249
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-1038086112",
+      "name": null,
+      "start": [
+        13058.859,
+        6014.839,
+        -16.0374
+      ],
+      "end": [
+        13059.601,
+        6009.604,
+        -15.9034
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-1041417289",
+      "name": "Hofstra Road",
+      "start": [
+        717.043,
+        -7104.283,
+        3.5139
+      ],
+      "end": [
+        706.129,
+        -7104.18,
+        3.4446
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-1052885569",
+      "name": "Old Pine Lane",
+      "start": [
+        -5976.312,
+        8058.256,
+        -35.875
+      ],
+      "end": [
+        -5976.127,
+        8066.333,
+        -35.873
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-106865123",
+      "name": "Clay Road",
+      "start": [
+        -1692.285,
+        -6646.941,
+        24.1506
+      ],
+      "end": [
+        -1706.807,
+        -6681.016,
+        23.4298
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-1069785192",
+      "name": "Latta Road",
+      "start": [
+        -6945.856,
+        11332.413,
+        -58.8501
+      ],
+      "end": [
+        -6997.418,
+        11334.404,
+        -58.0107
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-1082778946",
+      "name": "Larkins Crossing",
+      "start": [
+        -8209.382,
+        12447.306,
+        -66.0775
+      ],
+      "end": [
+        -8232.061,
+        12457.568,
+        -66.0959
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-1082781718",
+      "name": "Kirk Road",
+      "start": [
+        -6261.751,
+        11953.616,
+        -66.2561
+      ],
+      "end": [
+        -6260.673,
+        11987.745,
+        -66.2053
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-1085819489",
+      "name": null,
+      "start": [
+        -7888.891,
+        8616.892,
+        -35.5663
+      ],
+      "end": [
+        -7880.739,
+        8616.818,
+        -35.3407
+      ],
+      "width": 3.6
+    },
+    {
+      "id": "osm-way-1086545016",
+      "name": "North Main Street",
+      "start": [
+        6426.205,
+        -6891.744,
+        -6.402
+      ],
+      "end": [
+        6415.287,
+        -6937.136,
+        -9.8562
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-1087496479",
+      "name": null,
+      "start": [
+        12377.05,
+        7992.892,
+        -42.252
+      ],
+      "end": [
+        12373.562,
+        7993.139,
+        -42.3858
+      ],
+      "width": 3.6
+    },
+    {
+      "id": "osm-way-109197316",
+      "name": null,
+      "start": [
+        -448.361,
+        -4771.426,
+        11.0549
+      ],
+      "end": [
+        -530.827,
+        -4669.674,
+        10.5722
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-1104825929",
+      "name": "Beahan Road",
+      "start": [
+        -7195.104,
+        -3828.853,
+        11.7679
+      ],
+      "end": [
+        -7201.203,
+        -3842.065,
+        11.6694
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-1106785567",
+      "name": "Outer Loop",
+      "start": [
+        -1381.318,
+        -4884.405,
+        13.9938
+      ],
+      "end": [
+        -1420.683,
+        -4904.533,
+        14.0091
+      ],
+      "width": 13.8
+    },
+    {
+      "id": "osm-way-613536555",
+      "name": null,
+      "start": [
+        -1381.318,
+        -4884.405,
+        13.9938
+      ],
+      "end": [
+        -1422.729,
+        -4900.656,
+        13.8405
+      ],
+      "width": 3.9
+    },
+    {
+      "id": "osm-way-38655350",
+      "name": "Outer Loop",
+      "start": [
+        -1293.389,
+        -4836.653,
+        14.3041
+      ],
+      "end": [
+        -1381.318,
+        -4884.405,
+        13.9938
+      ],
+      "width": 13.8
+    },
+    {
+      "id": "osm-way-1111936024",
+      "name": "Willowood Drive",
+      "start": [
+        -7239.479,
+        11188.113,
+        -57.1958
+      ],
+      "end": [
+        -7234.24,
+        11173.38,
+        -56.9273
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-112748931",
+      "name": "Mount Read Boulevard",
+      "start": [
+        -5014.491,
+        5191.623,
+        -8.3501
+      ],
+      "end": [
+        -5015.697,
+        5162.401,
+        -8.7085
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-112748933",
+      "name": "Mount Read Boulevard",
+      "start": [
+        -4985.793,
+        5161.561,
+        -7.8608
+      ],
+      "end": [
+        -4984.636,
+        5190.774,
+        -8.6769
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-112748935",
+      "name": "Mount Read Boulevard",
+      "start": [
+        -5000.861,
+        5191.09,
+        -8.6065
+      ],
+      "end": [
+        -5001.962,
+        5162.064,
+        -8.3034
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-1131037854",
+      "name": null,
+      "start": [
+        16398.067,
+        10355.714,
+        -49.3506
+      ],
+      "end": [
+        16398.293,
+        10361.899,
+        -49.2869
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-1145213461",
+      "name": "Shady Rock Road",
+      "start": [
+        9034.424,
+        189.654,
+        -6.3701
+      ],
+      "end": [
+        9025.375,
+        189.922,
+        -6.4957
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-1164321812",
+      "name": "Long Pond Road",
+      "start": [
+        -7693.243,
+        14138.465,
+        -73.6158
+      ],
+      "end": [
+        -7694.074,
+        14117.257,
+        -73.5304
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-1193832011",
+      "name": null,
+      "start": [
+        -8376.697,
+        8502.367,
+        -34.0984
+      ],
+      "end": [
+        -8361.842,
+        8502.676,
+        -34.2421
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-1202603184",
+      "name": null,
+      "start": [
+        2876.795,
+        -3999.461,
+        -7.6387
+      ],
+      "end": [
+        2879.823,
+        -4012.048,
+        -8.3075
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-1233343542",
+      "name": null,
+      "start": [
+        3873.431,
+        -9774.873,
+        31.6392
+      ],
+      "end": [
+        3883.898,
+        -9788.497,
+        31.9119
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-1233343544",
+      "name": null,
+      "start": [
+        3865.697,
+        -9861.877,
+        33.7503
+      ],
+      "end": [
+        3850.839,
+        -9860.803,
+        33.3952
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-123617855",
+      "name": null,
+      "start": [
+        -5248.66,
+        12821.075,
+        -63.7859
+      ],
+      "end": [
+        -5227.477,
+        12863.168,
+        -63.8856
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-20110304",
+      "name": null,
+      "start": [
+        -5248.66,
+        12821.075,
+        -63.7859
+      ],
+      "end": [
+        -5221.547,
+        12861.378,
+        -64.012
+      ],
+      "width": 3.9
+    },
+    {
+      "id": "osm-way-38716498",
+      "name": null,
+      "start": [
+        -5255.995,
+        12806.323,
+        -63.6743
+      ],
+      "end": [
+        -5248.66,
+        12821.075,
+        -63.7859
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-1238450792",
+      "name": "Fleury Trail",
+      "start": [
+        15375.679,
+        10528.337,
+        -56.2845
+      ],
+      "end": [
+        15379.652,
+        10517.341,
+        -56.2296
+      ],
+      "width": 3.9
+    },
+    {
+      "id": "osm-way-1239264257",
+      "name": "Bellora Way",
+      "start": [
+        15900.204,
+        9189.872,
+        -40.8297
+      ],
+      "end": [
+        15909.223,
+        9189.58,
+        -40.6116
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-1239264341",
+      "name": "Sistene Way",
+      "start": [
+        15946.508,
+        9055.382,
+        -39.8174
+      ],
+      "end": [
+        15955.524,
+        9055.234,
+        -39.9125
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-124086105",
+      "name": "Scottsville Road",
+      "start": [
+        -7055.196,
+        -6239.223,
+        11.2208
+      ],
+      "end": [
+        -7085.938,
+        -6288.7,
+        11.4674
+      ],
+      "width": 13.8
+    },
+    {
+      "id": "osm-way-1265571854",
+      "name": "Blossom Road",
+      "start": [
+        6719.78,
+        -819.711,
+        -70.5366
+      ],
+      "end": [
+        6767.54,
+        -830.326,
+        -70.214
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-1272586910",
+      "name": "Island Cottage Road",
+      "start": [
+        -5250.389,
+        12297.568,
+        -72.0719
+      ],
+      "end": [
+        -5248.038,
+        12360.306,
+        -71.1961
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-1289225537",
+      "name": "Lyell Avenue",
+      "start": [
+        -6457.643,
+        1505.132,
+        13.2867
+      ],
+      "end": [
+        -6469.253,
+        1505.47,
+        13.2897
+      ],
+      "width": 10.5
+    },
+    {
+      "id": "osm-way-87324414",
+      "name": "Lyell Avenue",
+      "start": [
+        -6469.253,
+        1505.47,
+        13.2897
+      ],
+      "end": [
+        -6513.002,
+        1506.758,
+        13.3009
+      ],
+      "width": 10.5
+    },
+    {
+      "id": "osm-way-1293562563",
+      "name": "Ship Builders Creek Road",
+      "start": [
+        8087.667,
+        10442.917,
+        -73.4733
+      ],
+      "end": [
+        8087.572,
+        10436.75,
+        -73.2201
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-1388468414",
+      "name": "Lyell Avenue",
+      "start": [
+        -6979.763,
+        1519.923,
+        18.969
+      ],
+      "end": [
+        -7016.295,
+        1521.183,
+        19.6364
+      ],
+      "width": 20.4
+    },
+    {
+      "id": "osm-way-38716446",
+      "name": "Lyell Avenue",
+      "start": [
+        -7016.295,
+        1521.183,
+        19.6364
+      ],
+      "end": [
+        -7063.727,
+        1522.837,
+        20.5028
+      ],
+      "width": 20.4
+    },
+    {
+      "id": "osm-way-1389713740",
+      "name": "Driving Park Avenue",
+      "start": [
+        -2409.173,
+        3198.905,
+        -11.2726
+      ],
+      "end": [
+        -2432.405,
+        3198.189,
+        -11.4614
+      ],
+      "width": 10.5
+    },
+    {
+      "id": "osm-way-139750596",
+      "name": "Driving Park Avenue",
+      "start": [
+        -2432.405,
+        3198.189,
+        -11.4614
+      ],
+      "end": [
+        -2628.162,
+        3192.166,
+        -13.0522
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-949763208",
+      "name": "Driving Park Avenue",
+      "start": [
+        -2628.162,
+        3192.166,
+        -13.0522
+      ],
+      "end": [
+        -2637.755,
+        3191.878,
+        -13.1302
+      ],
+      "width": 10.5
+    },
+    {
+      "id": "osm-way-1395669098",
+      "name": "Palmyra Road",
+      "start": [
+        8764.065,
+        -8514.582,
+        -23.6139
+      ],
+      "end": [
+        8789.793,
+        -8518.568,
+        -23.5599
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-38742443",
+      "name": "Palmyra Road",
+      "start": [
+        8717.355,
+        -8507.35,
+        -23.7119
+      ],
+      "end": [
+        8764.065,
+        -8514.582,
+        -23.6139
+      ],
+      "width": 13.8
+    },
+    {
+      "id": "osm-way-1418998669",
+      "name": null,
+      "start": [
+        -2488.572,
+        -9469.076,
+        13.067
+      ],
+      "end": [
+        -2486.852,
+        -9477.923,
+        12.8453
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-1422983109",
+      "name": "Jefferson Road",
+      "start": [
+        -7092.386,
+        -6484.957,
+        11.3097
+      ],
+      "end": [
+        -7119.777,
+        -6477.277,
+        11.3926
+      ],
+      "width": 27.0
+    },
+    {
+      "id": "osm-way-1422983110",
+      "name": "Jefferson Road",
+      "start": [
+        -7061.288,
+        -6493.378,
+        11.2158
+      ],
+      "end": [
+        -7092.386,
+        -6484.957,
+        11.3097
+      ],
+      "width": 27.0
+    },
+    {
+      "id": "osm-way-1422983111",
+      "name": "Jefferson Road",
+      "start": [
+        -7032.879,
+        -6501.591,
+        11.1296
+      ],
+      "end": [
+        -7061.288,
+        -6493.378,
+        11.2158
+      ],
+      "width": 27.0
+    },
+    {
+      "id": "osm-way-1422983112",
+      "name": "Jefferson Road",
+      "start": [
+        -7026.623,
+        -6503.403,
+        11.1106
+      ],
+      "end": [
+        -7032.879,
+        -6501.591,
+        11.1296
+      ],
+      "width": 27.0
+    },
+    {
+      "id": "osm-way-606996259",
+      "name": null,
+      "start": [
+        -7026.623,
+        -6503.403,
+        11.1106
+      ],
+      "end": [
+        -7000.554,
+        -6524.392,
+        10.9417
+      ],
+      "width": 3.9
+    },
+    {
+      "id": "osm-way-23704218",
+      "name": "Jefferson Road",
+      "start": [
+        -7000.653,
+        -6510.692,
+        11.1682
+      ],
+      "end": [
+        -7026.623,
+        -6503.403,
+        11.1106
+      ],
+      "width": 23.7
+    },
+    {
+      "id": "osm-way-1430927744",
+      "name": "Chili Avenue",
+      "start": [
+        -5753.434,
+        -1246.762,
+        14.1683
+      ],
+      "end": [
+        -5732.564,
+        -1237.677,
+        13.9366
+      ],
+      "width": 13.8
+    },
+    {
+      "id": "osm-way-52910473",
+      "name": "Chili Avenue",
+      "start": [
+        -5732.564,
+        -1237.677,
+        13.9366
+      ],
+      "end": [
+        -5704.189,
+        -1225.317,
+        13.6215
+      ],
+      "width": 13.8
+    },
+    {
+      "id": "osm-way-1445746873",
+      "name": "Vintage Lane",
+      "start": [
+        -5967.564,
+        8870.169,
+        -33.4069
+      ],
+      "end": [
+        -5927.14,
+        8869.076,
+        -33.5999
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-38716479",
+      "name": "Vintage Lane",
+      "start": [
+        -5927.14,
+        8869.076,
+        -33.5999
+      ],
+      "end": [
+        -5883.078,
+        8867.89,
+        -33.8101
+      ],
+      "width": 17.1
+    },
+    {
+      "id": "osm-way-1447224639",
+      "name": null,
+      "start": [
+        -8617.566,
+        -10754.971,
+        21.2407
+      ],
+      "end": [
+        -8617.943,
+        -10766.71,
+        21.556
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-145023518",
+      "name": null,
+      "start": [
+        9793.99,
+        -5215.243,
+        -36.4277
+      ],
+      "end": [
+        9812.647,
+        -5208.669,
+        -36.9315
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-1547082367",
+      "name": null,
+      "start": [
+        12921.555,
+        -2835.604,
+        -5.2854
+      ],
+      "end": [
+        12925.943,
+        -2831.963,
+        -5.2245
+      ],
+      "width": 3.6
+    },
+    {
+      "id": "osm-way-1554526426",
+      "name": "Brooks Avenue",
+      "start": [
+        -5189.052,
+        -2296.142,
+        19.4205
+      ],
+      "end": [
+        -5152.687,
+        -2296.874,
+        18.9104
+      ],
+      "width": 13.8
+    },
+    {
+      "id": "osm-way-52910458",
+      "name": "Brooks Avenue",
+      "start": [
+        -5152.687,
+        -2296.874,
+        18.9104
+      ],
+      "end": [
+        -5086.557,
+        -2298.195,
+        17.9827
+      ],
+      "width": 13.8
+    },
+    {
+      "id": "osm-way-1565495890",
+      "name": "Pattonwood Drive",
+      "start": [
+        -905.794,
+        10625.352,
+        -63.1087
+      ],
+      "end": [
+        -964.096,
+        10659.069,
+        -61.8135
+      ],
+      "width": 13.8
+    },
+    {
+      "id": "osm-way-1565495891",
+      "name": "Pattonwood Drive",
+      "start": [
+        -964.096,
+        10659.069,
+        -61.8135
+      ],
+      "end": [
+        -1011.381,
+        10686.405,
+        -60.7631
+      ],
+      "width": 13.8
+    },
+    {
+      "id": "osm-way-39183004",
+      "name": "Pattonwood Drive",
+      "start": [
+        -740.738,
+        10570.727,
+        -66.5075
+      ],
+      "end": [
+        -905.794,
+        10625.352,
+        -63.1087
+      ],
+      "width": 13.8
+    },
+    {
+      "id": "osm-way-173112783",
+      "name": null,
+      "start": [
+        3992.088,
+        -6973.539,
+        -2.309
+      ],
+      "end": [
+        3986.189,
+        -6982.164,
+        -2.0111
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-198530798",
+      "name": null,
+      "start": [
+        3515.525,
+        -3947.367,
+        -10.7538
+      ],
+      "end": [
+        3512.863,
+        -3932.091,
+        -9.5129
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-20110202",
+      "name": null,
+      "start": [
+        3439.191,
+        -4364.886,
+        -2.7898
+      ],
+      "end": [
+        3432.976,
+        -4386.284,
+        -2.7525
+      ],
+      "width": 3.9
+    },
+    {
+      "id": "osm-way-674279230",
+      "name": "Outer Loop",
+      "start": [
+        3439.191,
+        -4364.886,
+        -2.7898
+      ],
+      "end": [
+        3436.07,
+        -4391.147,
+        -2.9751
+      ],
+      "width": 10.5
+    },
+    {
+      "id": "osm-way-38655362",
+      "name": "Outer Loop",
+      "start": [
+        3444.941,
+        -4307.925,
+        -2.4843
+      ],
+      "end": [
+        3439.191,
+        -4364.886,
+        -2.7898
+      ],
+      "width": 13.8
+    },
+    {
+      "id": "osm-way-20110874",
+      "name": "Irondequoit Bay Outlet Bridge",
+      "start": [
+        5270.114,
+        8925.106,
+        -73.7457
+      ],
+      "end": [
+        5328.576,
+        8934.739,
+        -72.6335
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-20111785",
+      "name": null,
+      "start": [
+        -3716.683,
+        -3637.536,
+        8.1962
+      ],
+      "end": [
+        -3683.696,
+        -3652.105,
+        9.0687
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-20139089",
+      "name": "Norton Street",
+      "start": [
+        4294.215,
+        3778.227,
+        -23.9792
+      ],
+      "end": [
+        4370.482,
+        3767.103,
+        -26.4868
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-219725439",
+      "name": "Holt Road",
+      "start": [
+        12475.726,
+        11272.309,
+        -68.6613
+      ],
+      "end": [
+        12475.14,
+        11255.619,
+        -67.9147
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-219725441",
+      "name": "Lake Road",
+      "start": [
+        12155.229,
+        11492.207,
+        -70.5653
+      ],
+      "end": [
+        12134.979,
+        11488.999,
+        -70.6975
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-231271845",
+      "name": null,
+      "start": [
+        5431.192,
+        -4370.199,
+        -29.0773
+      ],
+      "end": [
+        5438.735,
+        -4379.853,
+        -29.4072
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-23703847",
+      "name": "Brighton-Henrietta Town Line Road",
+      "start": [
+        -1501.914,
+        -6420.062,
+        17.0996
+      ],
+      "end": [
+        -1474.188,
+        -6419.481,
+        16.3169
+      ],
+      "width": 17.1
+    },
+    {
+      "id": "osm-way-23703851",
+      "name": "Jefferson Road",
+      "start": [
+        -3461.449,
+        -7113.98,
+        15.464
+      ],
+      "end": [
+        -3541.335,
+        -7085.11,
+        15.8515
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-23703852",
+      "name": "Jefferson Road",
+      "start": [
+        -3546.37,
+        -7096.246,
+        15.6418
+      ],
+      "end": [
+        -3466.123,
+        -7125.306,
+        15.5929
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-23746964",
+      "name": "Hylan Drive",
+      "start": [
+        -2787.299,
+        -8431.766,
+        20.1018
+      ],
+      "end": [
+        -2741.984,
+        -8506.267,
+        20.3885
+      ],
+      "width": 17.1
+    },
+    {
+      "id": "osm-way-23795922",
+      "name": "East Henrietta Road",
+      "start": [
+        -1777.538,
+        -4999.453,
+        15.5908
+      ],
+      "end": [
+        -1777.196,
+        -4917.278,
+        15.2213
+      ],
+      "width": 20.4
+    },
+    {
+      "id": "osm-way-24016042",
+      "name": null,
+      "start": [
+        -3363.244,
+        -3707.053,
+        15.0958
+      ],
+      "end": [
+        -3449.846,
+        -3824.823,
+        15.1669
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-24016045",
+      "name": "Outer Loop",
+      "start": [
+        -3639.319,
+        -3623.866,
+        11.7876
+      ],
+      "end": [
+        -4218.532,
+        -3331.781,
+        21.4829
+      ],
+      "width": 10.5
+    },
+    {
+      "id": "osm-way-24016048",
+      "name": "Outer Loop",
+      "start": [
+        -4340.668,
+        -3267.422,
+        18.7978
+      ],
+      "end": [
+        -4293.348,
+        -3303.77,
+        20.3423
+      ],
+      "width": 13.8
+    },
+    {
+      "id": "osm-way-24036242",
+      "name": null,
+      "start": [
+        -3925.517,
+        -4161.449,
+        8.6729
+      ],
+      "end": [
+        -3957.396,
+        -4159.966,
+        7.9267
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-24036244",
+      "name": "East River Road",
+      "start": [
+        -3951.516,
+        -4237.658,
+        9.2353
+      ],
+      "end": [
+        -3900.653,
+        -4236.628,
+        9.3736
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-242203139",
+      "name": null,
+      "start": [
+        -2029.602,
+        -4707.803,
+        17.1075
+      ],
+      "end": [
+        -2048.393,
+        -4678.134,
+        19.2453
+      ],
+      "width": 3.9
+    },
+    {
+      "id": "osm-way-24917034",
+      "name": "Korean War Memorial Highway",
+      "start": [
+        6674.52,
+        -3506.32,
+        -8.3417
+      ],
+      "end": [
+        6779.337,
+        -3510.353,
+        -12.4985
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-262377919",
+      "name": "West Ridge Road",
+      "start": [
+        -6279.623,
+        6165.584,
+        -18.2994
+      ],
+      "end": [
+        -6353.893,
+        6183.981,
+        -17.9773
+      ],
+      "width": 10.5
+    },
+    {
+      "id": "osm-way-262377923",
+      "name": "West Ridge Road",
+      "start": [
+        -4926.23,
+        5850.113,
+        -14.7299
+      ],
+      "end": [
+        -4991.418,
+        5874.498,
+        -15.7206
+      ],
+      "width": 10.5
+    },
+    {
+      "id": "osm-way-262898540",
+      "name": "Jefferson Road",
+      "start": [
+        -4742.275,
+        -6591.995,
+        10.7652
+      ],
+      "end": [
+        -4763.546,
+        -6582.651,
+        10.4149
+      ],
+      "width": 17.1
+    },
+    {
+      "id": "osm-way-269125404",
+      "name": null,
+      "start": [
+        -5052.933,
+        12394.318,
+        -72.1954
+      ],
+      "end": [
+        -5024.883,
+        12393.424,
+        -72.2607
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-295873623",
+      "name": "Brighton-Henrietta Town Line Road",
+      "start": [
+        -4677.663,
+        -6453.043,
+        10.7373
+      ],
+      "end": [
+        -4641.645,
+        -6459.252,
+        10.55
+      ],
+      "width": 10.5
+    },
+    {
+      "id": "osm-way-312153291",
+      "name": null,
+      "start": [
+        -2240.239,
+        -4411.503,
+        16.3957
+      ],
+      "end": [
+        -2327.503,
+        -4467.812,
+        12.6411
+      ],
+      "width": 3.9
+    },
+    {
+      "id": "osm-way-314554993",
+      "name": null,
+      "start": [
+        -6791.549,
+        921.095,
+        19.338
+      ],
+      "end": [
+        -6804.92,
+        992.029,
+        20.0347
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-317687853",
+      "name": "Red Creek Drive",
+      "start": [
+        -3027.709,
+        -9518.289,
+        12.1135
+      ],
+      "end": [
+        -3027.384,
+        -9493.898,
+        12.0748
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-35539293",
+      "name": "Monroe Avenue",
+      "start": [
+        5860.3,
+        -6831.469,
+        -2.3107
+      ],
+      "end": [
+        5776.839,
+        -6777.647,
+        -7.2406
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-357249455",
+      "name": "East Linden Avenue",
+      "start": [
+        9598.188,
+        -3838.991,
+        -31.8474
+      ],
+      "end": [
+        9655.22,
+        -3823.481,
+        -33.1335
+      ],
+      "width": 10.5
+    },
+    {
+      "id": "osm-way-38654515",
+      "name": "Genesee Expressway",
+      "start": [
+        -4029.108,
+        -10366.849,
+        28.6959
+      ],
+      "end": [
+        -3995.186,
+        -10305.697,
+        28.2869
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-38654517",
+      "name": "Genesee Expressway",
+      "start": [
+        -4030.732,
+        -10297.574,
+        28.666
+      ],
+      "end": [
+        -4075.002,
+        -10373.563,
+        29.6416
+      ],
+      "width": 10.5
+    },
+    {
+      "id": "osm-way-38654519",
+      "name": "Genesee Expressway",
+      "start": [
+        -3585.119,
+        -9357.891,
+        27.6851
+      ],
+      "end": [
+        -3554.125,
+        -9284.35,
+        26.731
+      ],
+      "width": 10.5
+    },
+    {
+      "id": "osm-way-38654521",
+      "name": "Genesee Expressway",
+      "start": [
+        -3588.2,
+        -9287.669,
+        27.1644
+      ],
+      "end": [
+        -3618.153,
+        -9357.63,
+        28.0661
+      ],
+      "width": 10.5
+    },
+    {
+      "id": "osm-way-38654523",
+      "name": "Genesee Expressway",
+      "start": [
+        -3176.698,
+        -8777.266,
+        19.3317
+      ],
+      "end": [
+        -3263.661,
+        -8854.788,
+        20.7502
+      ],
+      "width": 10.5
+    },
+    {
+      "id": "osm-way-38654525",
+      "name": "Genesee Expressway",
+      "start": [
+        -3257.88,
+        -8890.232,
+        20.6512
+      ],
+      "end": [
+        -3172.965,
+        -8813.869,
+        19.2789
+      ],
+      "width": 10.5
+    },
+    {
+      "id": "osm-way-38654527",
+      "name": "East Henrietta Road",
+      "start": [
+        -1224.096,
+        -7566.026,
+        16.5277
+      ],
+      "end": [
+        -1201.823,
+        -7651.805,
+        18.8107
+      ],
+      "width": 17.1
+    },
+    {
+      "id": "osm-way-38654529",
+      "name": "Genesee Expressway",
+      "start": [
+        -946.507,
+        -7266.342,
+        10.255
+      ],
+      "end": [
+        -964.4,
+        -7303.07,
+        11.6032
+      ],
+      "width": 10.5
+    },
+    {
+      "id": "osm-way-38654531",
+      "name": null,
+      "start": [
+        -959.885,
+        -7264.236,
+        10.2001
+      ],
+      "end": [
+        -979.749,
+        -7303.538,
+        12.0486
+      ],
+      "width": 3.9
+    },
+    {
+      "id": "osm-way-38654533",
+      "name": "Genesee Expressway",
+      "start": [
+        -930.107,
+        -7304.414,
+        11.5701
+      ],
+      "end": [
+        -913.144,
+        -7266.422,
+        9.9484
+      ],
+      "width": 10.5
+    },
+    {
+      "id": "osm-way-38654535",
+      "name": null,
+      "start": [
+        -913.042,
+        -7305.867,
+        11.8409
+      ],
+      "end": [
+        -897.509,
+        -7267.197,
+        9.8683
+      ],
+      "width": 3.9
+    },
+    {
+      "id": "osm-way-38654537",
+      "name": "Brighton-Henrietta Town Line Road",
+      "start": [
+        -724.844,
+        -6406.352,
+        9.1589
+      ],
+      "end": [
+        -623.989,
+        -6403.747,
+        9.5605
+      ],
+      "width": 17.1
+    },
+    {
+      "id": "osm-way-38654539",
+      "name": "Genesee Expressway",
+      "start": [
+        -583.181,
+        -5170.748,
+        14.0681
+      ],
+      "end": [
+        -573.55,
+        -5287.671,
+        14.0522
+      ],
+      "width": 13.8
+    },
+    {
+      "id": "osm-way-38654541",
+      "name": "Genesee Expressway",
+      "start": [
+        -500.892,
+        -5322.508,
+        13.9681
+      ],
+      "end": [
+        -496.531,
+        -5199.295,
+        14.4524
+      ],
+      "width": 13.8
+    },
+    {
+      "id": "osm-way-38655343",
+      "name": "South Clinton Avenue",
+      "start": [
+        -302.024,
+        -4717.025,
+        8.6386
+      ],
+      "end": [
+        -323.4,
+        -4805.139,
+        9.2809
+      ],
+      "width": 10.5
+    },
+    {
+      "id": "osm-way-38655348",
+      "name": null,
+      "start": [
+        -370.918,
+        -4925.724,
+        11.8476
+      ],
+      "end": [
+        -315.78,
+        -4888.793,
+        11.3676
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-38655352",
+      "name": "Outer Loop",
+      "start": [
+        -1381.241,
+        -4921.904,
+        14.3198
+      ],
+      "end": [
+        -1253.945,
+        -4854.479,
+        14.0116
+      ],
+      "width": 13.8
+    },
+    {
+      "id": "osm-way-38655354",
+      "name": "Outer Loop",
+      "start": [
+        1433.926,
+        -5105.334,
+        3.8185
+      ],
+      "end": [
+        1506.293,
+        -5105.08,
+        3.6716
+      ],
+      "width": 10.5
+    },
+    {
+      "id": "osm-way-38655356",
+      "name": "Outer Loop",
+      "start": [
+        1528.959,
+        -5055.575,
+        3.1751
+      ],
+      "end": [
+        1457.2,
+        -5055.948,
+        3.2213
+      ],
+      "width": 10.5
+    },
+    {
+      "id": "osm-way-38655358",
+      "name": "Edgewood Avenue",
+      "start": [
+        2656.59,
+        -4992.108,
+        3.7883
+      ],
+      "end": [
+        2625.071,
+        -5062.688,
+        3.844
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-38655360",
+      "name": "Outer Loop",
+      "start": [
+        3454.305,
+        -4418.104,
+        -2.9109
+      ],
+      "end": [
+        3465.362,
+        -4338.516,
+        -3.0285
+      ],
+      "width": 10.5
+    },
+    {
+      "id": "osm-way-38655365",
+      "name": "Outer Loop",
+      "start": [
+        3453.626,
+        -4130.821,
+        -2.0444
+      ],
+      "end": [
+        3454.458,
+        -4178.89,
+        -1.4943
+      ],
+      "width": 10.5
+    },
+    {
+      "id": "osm-way-38655367",
+      "name": "Outer Loop",
+      "start": [
+        3478.838,
+        -4179.999,
+        -1.5494
+      ],
+      "end": [
+        3476.886,
+        -4126.716,
+        -2.0586
+      ],
+      "width": 10.5
+    },
+    {
+      "id": "osm-way-38655369",
+      "name": "Elmwood Avenue",
+      "start": [
+        3344.245,
+        -3014.775,
+        -3.4924
+      ],
+      "end": [
+        3403.372,
+        -3013.72,
+        -5.5234
+      ],
+      "width": 10.5
+    },
+    {
+      "id": "osm-way-38655656",
+      "name": "Outer Loop",
+      "start": [
+        4539.487,
+        -522.703,
+        -15.1652
+      ],
+      "end": [
+        4515.864,
+        -580.479,
+        -15.0798
+      ],
+      "width": 10.5
+    },
+    {
+      "id": "osm-way-38655658",
+      "name": "Outer Loop",
+      "start": [
+        4543.961,
+        -581.799,
+        -15.1418
+      ],
+      "end": [
+        4567.11,
+        -524.331,
+        -15.2086
+      ],
+      "width": 10.5
+    },
+    {
+      "id": "osm-way-38655660",
+      "name": "Outer Loop",
+      "start": [
+        4645.417,
+        380.065,
+        -21.8719
+      ],
+      "end": [
+        4657.931,
+        322.582,
+        -22.0432
+      ],
+      "width": 10.5
+    },
+    {
+      "id": "osm-way-38655662",
+      "name": "Outer Loop",
+      "start": [
+        4674.445,
+        322.626,
+        -21.9952
+      ],
+      "end": [
+        4662.209,
+        379.089,
+        -21.8951
+      ],
+      "width": 10.5
+    },
+    {
+      "id": "osm-way-38655666",
+      "name": "North Winton Road",
+      "start": [
+        4562.345,
+        2031.225,
+        -20.3741
+      ],
+      "end": [
+        4591.545,
+        2098.502,
+        -22.6646
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-38655669",
+      "name": "Outer Loop",
+      "start": [
+        4429.325,
+        2480.421,
+        -23.8185
+      ],
+      "end": [
+        4421.742,
+        2551.094,
+        -24.8131
+      ],
+      "width": 13.8
+    },
+    {
+      "id": "osm-way-38655671",
+      "name": "Outer Loop",
+      "start": [
+        4406.212,
+        2551.099,
+        -24.724
+      ],
+      "end": [
+        4413.705,
+        2480.44,
+        -23.7143
+      ],
+      "width": 10.5
+    },
+    {
+      "id": "osm-way-38655675",
+      "name": "Outer Loop",
+      "start": [
+        4016.699,
+        5646.607,
+        -22.5488
+      ],
+      "end": [
+        4015.967,
+        5590.292,
+        -21.7644
+      ],
+      "width": 3.9
+    },
+    {
+      "id": "osm-way-38655677",
+      "name": "Outer Loop",
+      "start": [
+        4030.661,
+        5590.022,
+        -21.7735
+      ],
+      "end": [
+        4031.372,
+        5646.716,
+        -22.5969
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-38655683",
+      "name": "East Ridge Road",
+      "start": [
+        4086.585,
+        5620.767,
+        -27.4239
+      ],
+      "end": [
+        4126.799,
+        5621.632,
+        -28.0224
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-38655689",
+      "name": null,
+      "start": [
+        4040.429,
+        4873.395,
+        -22.6804
+      ],
+      "end": [
+        4100.339,
+        4968.092,
+        -23.9568
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-38655804",
+      "name": "IIrondequoit\u2013Wayne County Expressway",
+      "start": [
+        5575.355,
+        6454.425,
+        -46.2703
+      ],
+      "end": [
+        4877.839,
+        6280.474,
+        -51.3837
+      ],
+      "width": 10.5
+    },
+    {
+      "id": "osm-way-38655806",
+      "name": "Irondequoit\u2013Wayne County Expressway",
+      "start": [
+        4880.984,
+        6267.84,
+        -51.647
+      ],
+      "end": [
+        5578.589,
+        6441.444,
+        -46.0363
+      ],
+      "width": 10.5
+    },
+    {
+      "id": "osm-way-38678389",
+      "name": "Western Expressway",
+      "start": [
+        -4263.006,
+        601.649,
+        8.5877
+      ],
+      "end": [
+        -4338.813,
+        603.092,
+        10.3864
+      ],
+      "width": 13.8
+    },
+    {
+      "id": "osm-way-38678392",
+      "name": "Western Expressway",
+      "start": [
+        -4339.448,
+        588.927,
+        9.2811
+      ],
+      "end": [
+        -4253.511,
+        587.386,
+        8.4559
+      ],
+      "width": 13.8
+    },
+    {
+      "id": "osm-way-38678396",
+      "name": "Western Expressway",
+      "start": [
+        -4739.398,
+        593.505,
+        14.1199
+      ],
+      "end": [
+        -4684.12,
+        592.72,
+        13.8435
+      ],
+      "width": 13.8
+    },
+    {
+      "id": "osm-way-38678399",
+      "name": "Western Expressway",
+      "start": [
+        -4681.218,
+        607.236,
+        13.8364
+      ],
+      "end": [
+        -4744.698,
+        607.814,
+        14.1356
+      ],
+      "width": 13.8
+    },
+    {
+      "id": "osm-way-38678406",
+      "name": "Western Expressway",
+      "start": [
+        -6348.941,
+        653.02,
+        14.1509
+      ],
+      "end": [
+        -6271.568,
+        664.868,
+        13.6775
+      ],
+      "width": 17.1
+    },
+    {
+      "id": "osm-way-38678409",
+      "name": "Western Expressway",
+      "start": [
+        -6284.417,
+        724.322,
+        13.7126
+      ],
+      "end": [
+        -6363.847,
+        727.782,
+        13.8361
+      ],
+      "width": 13.8
+    },
+    {
+      "id": "osm-way-38678412",
+      "name": "Western Expressway",
+      "start": [
+        -6782.854,
+        586.608,
+        16.9979
+      ],
+      "end": [
+        -6685.446,
+        602.134,
+        16.8257
+      ],
+      "width": 10.5
+    },
+    {
+      "id": "osm-way-599939823",
+      "name": null,
+      "start": [
+        -6782.03,
+        595.331,
+        16.6566
+      ],
+      "end": [
+        -6685.446,
+        602.134,
+        16.8257
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-38678419",
+      "name": "Outer Loop",
+      "start": [
+        -6754.822,
+        764.132,
+        21.3527
+      ],
+      "end": [
+        -6772.762,
+        825.34,
+        20.2606
+      ],
+      "width": 10.5
+    },
+    {
+      "id": "osm-way-38678420",
+      "name": "Western Expressway",
+      "start": [
+        -6983.181,
+        587.887,
+        17.0735
+      ],
+      "end": [
+        -6940.955,
+        583.822,
+        17.8531
+      ],
+      "width": 10.5
+    },
+    {
+      "id": "osm-way-38678423",
+      "name": "Western Expressway",
+      "start": [
+        -6976.931,
+        820.273,
+        16.8245
+      ],
+      "end": [
+        -7029.699,
+        818.884,
+        16.8074
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-599945477",
+      "name": null,
+      "start": [
+        -6975.068,
+        815.166,
+        16.7896
+      ],
+      "end": [
+        -7029.699,
+        818.884,
+        16.8074
+      ],
+      "width": 3.9
+    },
+    {
+      "id": "osm-way-38678429",
+      "name": null,
+      "start": [
+        -7042.253,
+        790.07,
+        23.0599
+      ],
+      "end": [
+        -6971.134,
+        854.651,
+        22.3553
+      ],
+      "width": 3.9
+    },
+    {
+      "id": "osm-way-38678439",
+      "name": "Howard Road",
+      "start": [
+        -7714.118,
+        758.163,
+        19.5116
+      ],
+      "end": [
+        -7715.472,
+        688.189,
+        20.3996
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-38716452",
+      "name": "Outer Loop",
+      "start": [
+        -7016.254,
+        3066.719,
+        19.9196
+      ],
+      "end": [
+        -7017.208,
+        3102.914,
+        20.6288
+      ],
+      "width": 10.5
+    },
+    {
+      "id": "osm-way-38716454",
+      "name": "Outer Loop",
+      "start": [
+        -7044.049,
+        3093.28,
+        20.856
+      ],
+      "end": [
+        -7042.573,
+        3057.613,
+        20.217
+      ],
+      "width": 13.8
+    },
+    {
+      "id": "osm-way-38716456",
+      "name": "Ridgeway Avenue",
+      "start": [
+        -6898.034,
+        4493.826,
+        8.2481
+      ],
+      "end": [
+        -6980.293,
+        4462.011,
+        8.8824
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-38716459",
+      "name": "Outer Loop",
+      "start": [
+        -6846.518,
+        4958.616,
+        -8.2794
+      ],
+      "end": [
+        -6827.252,
+        5000.633,
+        -8.8152
+      ],
+      "width": 13.8
+    },
+    {
+      "id": "osm-way-38716461",
+      "name": "Outer Loop",
+      "start": [
+        -6852.441,
+        4999.929,
+        -8.4432
+      ],
+      "end": [
+        -6871.362,
+        4957.011,
+        -8.0789
+      ],
+      "width": 10.5
+    },
+    {
+      "id": "osm-way-38716463",
+      "name": "Outer Loop",
+      "start": [
+        -6668.415,
+        5270.231,
+        -12.5058
+      ],
+      "end": [
+        -6712.944,
+        5213.181,
+        -10.6288
+      ],
+      "width": 10.5
+    },
+    {
+      "id": "osm-way-38716465",
+      "name": null,
+      "start": [
+        -6714.493,
+        5176.02,
+        -11.482
+      ],
+      "end": [
+        -6670.432,
+        5232.941,
+        -12.8938
+      ],
+      "width": 10.5
+    },
+    {
+      "id": "osm-way-38716469",
+      "name": null,
+      "start": [
+        -6264.259,
+        6186.505,
+        -13.0218
+      ],
+      "end": [
+        -6368.276,
+        6136.536,
+        -12.4109
+      ],
+      "width": 3.9
+    },
+    {
+      "id": "osm-way-38716471",
+      "name": "West Ridge Road",
+      "start": [
+        -6357.86,
+        6168.277,
+        -17.9961
+      ],
+      "end": [
+        -6283.579,
+        6151.736,
+        -18.3704
+      ],
+      "width": 10.5
+    },
+    {
+      "id": "osm-way-38716473",
+      "name": null,
+      "start": [
+        -6148.014,
+        6180.686,
+        -15.5335
+      ],
+      "end": [
+        -6217.081,
+        6193.189,
+        -13.3877
+      ],
+      "width": 3.9
+    },
+    {
+      "id": "osm-way-38716475",
+      "name": "Outer Loop",
+      "start": [
+        -6159.156,
+        8087.762,
+        -27.6474
+      ],
+      "end": [
+        -6169.228,
+        8018.178,
+        -27.8783
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-38716477",
+      "name": "Outer Loop",
+      "start": [
+        -6147.181,
+        8018.873,
+        -28.1794
+      ],
+      "end": [
+        -6137.2,
+        8087.404,
+        -28.0013
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-38716490",
+      "name": "English Road",
+      "start": [
+        -5743.903,
+        9670.32,
+        -42.5841
+      ],
+      "end": [
+        -5866.65,
+        9673.743,
+        -41.9751
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-38716493",
+      "name": "Latta Road",
+      "start": [
+        -5449.804,
+        11276.407,
+        -56.1582
+      ],
+      "end": [
+        -5520.217,
+        11279.967,
+        -56.3119
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-38716500",
+      "name": "Outer Loop",
+      "start": [
+        -5239.418,
+        12865.517,
+        -63.9146
+      ],
+      "end": [
+        -5267.236,
+        12811.017,
+        -63.6166
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-38725202",
+      "name": "Long Pond Road",
+      "start": [
+        -7606.683,
+        14480.064,
+        -65.6056
+      ],
+      "end": [
+        -7642.387,
+        14412.187,
+        -66.357
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-38725204",
+      "name": "Lowden Point Road",
+      "start": [
+        -8827.741,
+        15529.427,
+        -67.1847
+      ],
+      "end": [
+        -8911.685,
+        15486.147,
+        -67.1067
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-38725210",
+      "name": "Island Cottage Road",
+      "start": [
+        -4936.406,
+        12904.115,
+        -65.1001
+      ],
+      "end": [
+        -4884.301,
+        12950.938,
+        -65.784
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-38725214",
+      "name": "Lake Ontario State Parkway",
+      "start": [
+        -3758.969,
+        12198.732,
+        -65.2051
+      ],
+      "end": [
+        -3716.833,
+        12186.947,
+        -64.7218
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-38725216",
+      "name": "Lake Ontario State Parkway",
+      "start": [
+        -3720.544,
+        12204.708,
+        -64.7094
+      ],
+      "end": [
+        -3754.685,
+        12214.694,
+        -65.2419
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-38726297",
+      "name": "Outer Loop",
+      "start": [
+        -5941.65,
+        -1305.813,
+        21.8169
+      ],
+      "end": [
+        -5908.08,
+        -1348.872,
+        24.361
+      ],
+      "width": 13.8
+    },
+    {
+      "id": "osm-way-38726299",
+      "name": "Outer Loop",
+      "start": [
+        -5884.57,
+        -1337.437,
+        24.2141
+      ],
+      "end": [
+        -5918.613,
+        -1295.663,
+        22.1656
+      ],
+      "width": 13.8
+    },
+    {
+      "id": "osm-way-38726302",
+      "name": "Outer Loop",
+      "start": [
+        -5771.216,
+        -1528.827,
+        26.251
+      ],
+      "end": [
+        -5717.356,
+        -1606.695,
+        24.5703
+      ],
+      "width": 13.8
+    },
+    {
+      "id": "osm-way-38726307",
+      "name": "Outer Loop",
+      "start": [
+        -5716.514,
+        -1559.507,
+        25.5618
+      ],
+      "end": [
+        -5767.756,
+        -1488.682,
+        26.3976
+      ],
+      "width": 13.8
+    },
+    {
+      "id": "osm-way-38726310",
+      "name": "Brooks Avenue",
+      "start": [
+        -5412.587,
+        -2292.699,
+        21.3722
+      ],
+      "end": [
+        -5313.339,
+        -2293.918,
+        21.5528
+      ],
+      "width": 10.5
+    },
+    {
+      "id": "osm-way-621293887",
+      "name": null,
+      "start": [
+        -5408.595,
+        -2301.063,
+        21.7266
+      ],
+      "end": [
+        -5313.339,
+        -2293.918,
+        21.5528
+      ],
+      "width": 3.9
+    },
+    {
+      "id": "osm-way-621290619",
+      "name": null,
+      "start": [
+        -5317.791,
+        -2284.649,
+        21.1992
+      ],
+      "end": [
+        -5412.587,
+        -2292.699,
+        21.3722
+      ],
+      "width": 3.9
+    },
+    {
+      "id": "osm-way-38742437",
+      "name": "Golf Avenue",
+      "start": [
+        7469.646,
+        -6462.282,
+        -10.4899
+      ],
+      "end": [
+        7538.443,
+        -6454.999,
+        -12.4128
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-38742439",
+      "name": "Eastern Expressway",
+      "start": [
+        8217.941,
+        -7870.899,
+        -14.1034
+      ],
+      "end": [
+        8248.39,
+        -7893.313,
+        -14.0158
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-38742441",
+      "name": "Eastern Expressway",
+      "start": [
+        8253.262,
+        -7880.986,
+        -14.4229
+      ],
+      "end": [
+        8225.457,
+        -7859.273,
+        -14.3038
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-38742445",
+      "name": "Eastern Expressway",
+      "start": [
+        9843.398,
+        -10410.666,
+        -5.4267
+      ],
+      "end": [
+        9837.262,
+        -10362.2,
+        -6.7482
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-38742447",
+      "name": "Eastern Expressway",
+      "start": [
+        9824.143,
+        -10364.592,
+        -5.3357
+      ],
+      "end": [
+        9830.962,
+        -10414.212,
+        -6.1029
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-38742449",
+      "name": null,
+      "start": [
+        9865.929,
+        -10784.248,
+        -0.941
+      ],
+      "end": [
+        9797.402,
+        -10782.184,
+        -0.207
+      ],
+      "width": 3.9
+    },
+    {
+      "id": "osm-way-38742451",
+      "name": null,
+      "start": [
+        9798.068,
+        -10787.806,
+        -0.0521
+      ],
+      "end": [
+        9866.052,
+        -10790.321,
+        -0.9414
+      ],
+      "width": 3.9
+    },
+    {
+      "id": "osm-way-393093336",
+      "name": null,
+      "start": [
+        5632.921,
+        1969.249,
+        -73.0467
+      ],
+      "end": [
+        5603.397,
+        1960.937,
+        -73.9188
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-39323791",
+      "name": "Irondequoit\u2013Wayne County Expressway",
+      "start": [
+        8708.947,
+        6556.153,
+        -25.6573
+      ],
+      "end": [
+        8748.866,
+        6554.53,
+        -26.2717
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-39323794",
+      "name": "Irondequoit\u2013Wayne County Expressway",
+      "start": [
+        8758.632,
+        6579.705,
+        -26.7003
+      ],
+      "end": [
+        8720.786,
+        6581.589,
+        -26.0929
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-39324578",
+      "name": "Irondequoit\u2013Wayne County Expressway",
+      "start": [
+        11132.904,
+        6451.878,
+        -22.4227
+      ],
+      "end": [
+        11180.371,
+        6458.084,
+        -21.6269
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-39324583",
+      "name": "Irondequoit\u2013Wayne County Expressway",
+      "start": [
+        11180.414,
+        6476.413,
+        -21.9999
+      ],
+      "end": [
+        11131.801,
+        6469.918,
+        -22.0553
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-39325464",
+      "name": "Irondequoit\u2013Wayne County Expressway",
+      "start": [
+        12384.506,
+        6589.986,
+        -20.0818
+      ],
+      "end": [
+        12326.496,
+        6593.418,
+        -22.4879
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-39325480",
+      "name": "Irondequoit\u2013Wayne County Expressway",
+      "start": [
+        12322.226,
+        6567.255,
+        -20.9338
+      ],
+      "end": [
+        12382.681,
+        6563.708,
+        -20.1712
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-39352197",
+      "name": "Irondequoit\u2013Wayne County Expressway",
+      "start": [
+        13655.295,
+        6558.867,
+        -18.497
+      ],
+      "end": [
+        13707.694,
+        6561.235,
+        -20.0439
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-39352200",
+      "name": "Irondequoit\u2013Wayne County Expressway",
+      "start": [
+        13708.797,
+        6588.869,
+        -19.9038
+      ],
+      "end": [
+        13656.766,
+        6586.279,
+        -18.7393
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-39355117",
+      "name": "Irondequoit\u2013Wayne County Expressway",
+      "start": [
+        7694.595,
+        6570.42,
+        -24.8615
+      ],
+      "end": [
+        7728.278,
+        6570.39,
+        -23.6871
+      ],
+      "width": 10.5
+    },
+    {
+      "id": "osm-way-39355120",
+      "name": "Irondequoit\u2013Wayne County Expressway",
+      "start": [
+        7738.178,
+        6594.493,
+        -23.2143
+      ],
+      "end": [
+        7704.163,
+        6594.288,
+        -25.28
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-409563980",
+      "name": "Ling Road",
+      "start": [
+        -2950.495,
+        12402.579,
+        -73.1593
+      ],
+      "end": [
+        -2973.73,
+        12403.901,
+        -73.0289
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-40995249",
+      "name": null,
+      "start": [
+        -6305.728,
+        -2248.157,
+        22.7015
+      ],
+      "end": [
+        -6344.773,
+        -2304.12,
+        22.2921
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-433777408",
+      "name": "Ontario Street",
+      "start": [
+        9912.692,
+        -4782.711,
+        -36.367
+      ],
+      "end": [
+        9933.438,
+        -4784.213,
+        -37.538
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-44075326",
+      "name": null,
+      "start": [
+        -5179.989,
+        618.998,
+        16.9737
+      ],
+      "end": [
+        -5121.371,
+        610.876,
+        17.003
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-44075328",
+      "name": "Western Expressway",
+      "start": [
+        -5179.311,
+        635.708,
+        16.953
+      ],
+      "end": [
+        -5120.838,
+        627.635,
+        17.0016
+      ],
+      "width": 10.5
+    },
+    {
+      "id": "osm-way-44075331",
+      "name": "Western Expressway",
+      "start": [
+        -5120.26,
+        645.849,
+        17.0425
+      ],
+      "end": [
+        -5178.583,
+        653.772,
+        16.9602
+      ],
+      "width": 10.5
+    },
+    {
+      "id": "osm-way-45790897",
+      "name": "South Clinton Avenue",
+      "start": [
+        -403.497,
+        -5256.03,
+        13.5229
+      ],
+      "end": [
+        -419.386,
+        -5343.924,
+        13.0154
+      ],
+      "width": 10.5
+    },
+    {
+      "id": "osm-way-45791140",
+      "name": "Outer Loop",
+      "start": [
+        -5780.591,
+        -1473.477,
+        26.5693
+      ],
+      "end": [
+        -5823.783,
+        -1417.049,
+        25.8475
+      ],
+      "width": 13.8
+    },
+    {
+      "id": "osm-way-45791142",
+      "name": "Outer Loop",
+      "start": [
+        -5840.386,
+        -1437.843,
+        25.4186
+      ],
+      "end": [
+        -5795.199,
+        -1493.245,
+        26.6216
+      ],
+      "width": 13.8
+    },
+    {
+      "id": "osm-way-45791719",
+      "name": "Outer Loop",
+      "start": [
+        -7013.445,
+        2479.92,
+        18.0114
+      ],
+      "end": [
+        -7013.37,
+        2557.606,
+        16.4246
+      ],
+      "width": 13.8
+    },
+    {
+      "id": "osm-way-45791721",
+      "name": "Outer Loop",
+      "start": [
+        -7034.439,
+        2572.734,
+        15.7843
+      ],
+      "end": [
+        -7034.513,
+        2495.57,
+        17.7117
+      ],
+      "width": 13.8
+    },
+    {
+      "id": "osm-way-46673638",
+      "name": "North Clinton Avenue",
+      "start": [
+        -1241.259,
+        4286.755,
+        -21.5081
+      ],
+      "end": [
+        -1234.022,
+        4330.163,
+        -21.7586
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-46673642",
+      "name": null,
+      "start": [
+        -1723.248,
+        4388.594,
+        -21.7158
+      ],
+      "end": [
+        -1773.103,
+        4409.854,
+        -21.7925
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-941540975",
+      "name": "Keeler Street Expressway",
+      "start": [
+        -1727.805,
+        4379.976,
+        -21.5962
+      ],
+      "end": [
+        -1773.103,
+        4409.854,
+        -21.7925
+      ],
+      "width": 13.8
+    },
+    {
+      "id": "osm-way-46673649",
+      "name": "Keeler Street Expressway",
+      "start": [
+        -1773.103,
+        4409.854,
+        -21.7925
+      ],
+      "end": [
+        -1989.458,
+        4552.536,
+        -23.0954
+      ],
+      "width": 13.8
+    },
+    {
+      "id": "osm-way-46673643",
+      "name": "Saint Paul Street",
+      "start": [
+        -1665.267,
+        4302.925,
+        -15.7228
+      ],
+      "end": [
+        -1650.334,
+        4375.651,
+        -16.3
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-46673646",
+      "name": "Keeler Street Expressway",
+      "start": [
+        -1995.903,
+        4543.344,
+        -23.1411
+      ],
+      "end": [
+        -1733.845,
+        4370.727,
+        -21.4844
+      ],
+      "width": 13.8
+    },
+    {
+      "id": "osm-way-46673709",
+      "name": "Keeler Street Expressway",
+      "start": [
+        -209.246,
+        4331.382,
+        -9.2945
+      ],
+      "end": [
+        -154.957,
+        4334.664,
+        -9.7439
+      ],
+      "width": 13.8
+    },
+    {
+      "id": "osm-way-46673711",
+      "name": "Keeler Street Expressway",
+      "start": [
+        -155.302,
+        4350.527,
+        -9.8797
+      ],
+      "end": [
+        -209.272,
+        4347.024,
+        -9.2866
+      ],
+      "width": 13.8
+    },
+    {
+      "id": "osm-way-46673802",
+      "name": "Keeler Street Expressway",
+      "start": [
+        419.656,
+        4459.691,
+        -7.8334
+      ],
+      "end": [
+        473.038,
+        4475.735,
+        -7.6972
+      ],
+      "width": 10.5
+    },
+    {
+      "id": "osm-way-46673804",
+      "name": "Keeler Street Expressway",
+      "start": [
+        473.609,
+        4498.617,
+        -7.722
+      ],
+      "end": [
+        416.862,
+        4481.6,
+        -7.7919
+      ],
+      "width": 10.5
+    },
+    {
+      "id": "osm-way-46673983",
+      "name": "Keeler Street Expressway",
+      "start": [
+        1680.535,
+        4756.304,
+        -17.2649
+      ],
+      "end": [
+        1737.245,
+        4755.447,
+        -17.0695
+      ],
+      "width": 10.5
+    },
+    {
+      "id": "osm-way-46673985",
+      "name": "Keeler Street Expressway",
+      "start": [
+        1736.58,
+        4777.178,
+        -16.7791
+      ],
+      "end": [
+        1678.853,
+        4778.011,
+        -16.9269
+      ],
+      "width": 10.5
+    },
+    {
+      "id": "osm-way-46674151",
+      "name": "Keeler Street Expressway",
+      "start": [
+        2934.596,
+        4672.64,
+        -20.855
+      ],
+      "end": [
+        2983.036,
+        4670.756,
+        -21.3112
+      ],
+      "width": 10.5
+    },
+    {
+      "id": "osm-way-46674160",
+      "name": "Keeler Street Expressway",
+      "start": [
+        2982.769,
+        4693.375,
+        -21.6744
+      ],
+      "end": [
+        2932.564,
+        4694.99,
+        -21.1137
+      ],
+      "width": 10.5
+    },
+    {
+      "id": "osm-way-46675526",
+      "name": "Irondequoit\u2013Wayne County Expressway",
+      "start": [
+        4347.486,
+        6113.053,
+        -46.5554
+      ],
+      "end": [
+        4397.468,
+        6138.979,
+        -47.7844
+      ],
+      "width": 10.5
+    },
+    {
+      "id": "osm-way-46675528",
+      "name": "Irondequoit\u2013Wayne County Expressway",
+      "start": [
+        4370.242,
+        6143.687,
+        -46.4111
+      ],
+      "end": [
+        4317.215,
+        6119.255,
+        -44.7608
+      ],
+      "width": 10.5
+    },
+    {
+      "id": "osm-way-46675587",
+      "name": "Bay Road",
+      "start": [
+        6748.889,
+        6578.56,
+        -32.4713
+      ],
+      "end": [
+        6748.321,
+        6529.156,
+        -31.0333
+      ],
+      "width": 13.8
+    },
+    {
+      "id": "osm-way-46676236",
+      "name": "Irondequoit\u2013Wayne County Expressway",
+      "start": [
+        14565.124,
+        6793.591,
+        -19.1962
+      ],
+      "end": [
+        14613.681,
+        6810.481,
+        -19.3147
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-46676238",
+      "name": "Irondequoit\u2013Wayne County Expressway",
+      "start": [
+        14613.816,
+        6839.61,
+        -19.3985
+      ],
+      "end": [
+        14565.334,
+        6822.751,
+        -19.4198
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-46676288",
+      "name": "Irondequoit\u2013Wayne County Expressway",
+      "start": [
+        16104.418,
+        6957.335,
+        -14.8136
+      ],
+      "end": [
+        16174.299,
+        6954.14,
+        -14.803
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-46676290",
+      "name": "Irondequoit\u2013Wayne County Expressway",
+      "start": [
+        16174.949,
+        6979.041,
+        -14.8515
+      ],
+      "end": [
+        16104.704,
+        6982.58,
+        -14.8448
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-48732013",
+      "name": "Mount Read Boulevard",
+      "start": [
+        -5115.949,
+        1715.637,
+        14.6944
+      ],
+      "end": [
+        -5117.234,
+        1694.666,
+        16.69
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-48732014",
+      "name": "Mount Read Boulevard",
+      "start": [
+        -5100.66,
+        1687.169,
+        16.1624
+      ],
+      "end": [
+        -5099.517,
+        1708.533,
+        15.8442
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-48732064",
+      "name": "Lyndon Road",
+      "start": [
+        15648.356,
+        -7677.009,
+        0.4556
+      ],
+      "end": [
+        15559.114,
+        -7865.726,
+        1.6234
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-49948427",
+      "name": "South Winton Road",
+      "start": [
+        1114.678,
+        -5952.645,
+        12.3298
+      ],
+      "end": [
+        1082.764,
+        -6029.298,
+        12.3715
+      ],
+      "width": 13.8
+    },
+    {
+      "id": "osm-way-49953320",
+      "name": "West Ridge Road",
+      "start": [
+        -4992.235,
+        5859.038,
+        -15.6732
+      ],
+      "end": [
+        -4926.811,
+        5834.912,
+        -14.7177
+      ],
+      "width": 10.5
+    },
+    {
+      "id": "osm-way-51113321",
+      "name": "East Henrietta Road",
+      "start": [
+        -1775.989,
+        -4633.942,
+        17.0794
+      ],
+      "end": [
+        -1777.0,
+        -4710.671,
+        16.9668
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-997611458",
+      "name": "East Henrietta Road",
+      "start": [
+        -1777.0,
+        -4710.671,
+        16.9668
+      ],
+      "end": [
+        -1777.078,
+        -4736.114,
+        17.0228
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-997611457",
+      "name": null,
+      "start": [
+        -1777.0,
+        -4710.671,
+        16.9668
+      ],
+      "end": [
+        -1788.931,
+        -4731.253,
+        16.8795
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-51837535",
+      "name": "Mitchell Road",
+      "start": [
+        7102.968,
+        -7974.316,
+        -4.7124
+      ],
+      "end": [
+        7042.077,
+        -7996.761,
+        -4.807
+      ],
+      "width": 3.9
+    },
+    {
+      "id": "osm-way-525783696",
+      "name": "Paul Road",
+      "start": [
+        -6952.736,
+        -4946.978,
+        8.3635
+      ],
+      "end": [
+        -6966.408,
+        -4960.571,
+        8.3361
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-52910436",
+      "name": "Long Pond Road",
+      "start": [
+        -8481.795,
+        3593.946,
+        11.3474
+      ],
+      "end": [
+        -8484.064,
+        3525.19,
+        11.4361
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-52910477",
+      "name": "Buffalo Road",
+      "start": [
+        -6112.198,
+        -143.885,
+        15.7307
+      ],
+      "end": [
+        -6171.049,
+        -142.074,
+        15.3573
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-52910483",
+      "name": "Scottsville Road",
+      "start": [
+        -4117.786,
+        -3175.947,
+        13.3731
+      ],
+      "end": [
+        -4176.383,
+        -3207.836,
+        13.4422
+      ],
+      "width": 13.8
+    },
+    {
+      "id": "osm-way-53257266",
+      "name": "Lee Road",
+      "start": [
+        -6820.577,
+        2311.025,
+        13.8225
+      ],
+      "end": [
+        -6817.21,
+        2403.958,
+        13.8871
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-53487133",
+      "name": "Lake Avenue",
+      "start": [
+        -2234.775,
+        8267.15,
+        -39.7601
+      ],
+      "end": [
+        -2232.308,
+        8294.687,
+        -35.9149
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-53624793",
+      "name": "Ridgeway Avenue",
+      "start": [
+        -6296.064,
+        4626.934,
+        9.892
+      ],
+      "end": [
+        -6250.554,
+        4639.353,
+        9.5583
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-602727876",
+      "name": null,
+      "start": [
+        4035.733,
+        5869.586,
+        -24.9636
+      ],
+      "end": [
+        4030.341,
+        5912.514,
+        -24.7271
+      ],
+      "width": 3.9
+    },
+    {
+      "id": "osm-way-97602314",
+      "name": "Outer Loop",
+      "start": [
+        4032.894,
+        5864.226,
+        -24.4627
+      ],
+      "end": [
+        4030.341,
+        5912.514,
+        -24.7271
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-602747452",
+      "name": "East Ridge Road",
+      "start": [
+        3946.841,
+        5623.98,
+        -30.3975
+      ],
+      "end": [
+        3907.123,
+        5623.113,
+        -28.9833
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-602747453",
+      "name": "East Ridge Road",
+      "start": [
+        3906.696,
+        5609.653,
+        -28.8588
+      ],
+      "end": [
+        3946.444,
+        5610.964,
+        -30.3077
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-607019970",
+      "name": "Seneca Avenue",
+      "start": [
+        -898.954,
+        4275.639,
+        -22.0313
+      ],
+      "end": [
+        -899.628,
+        4335.935,
+        -22.3024
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-608436864",
+      "name": "Macedon Center Road",
+      "start": [
+        15746.679,
+        -7028.165,
+        -8.4927
+      ],
+      "end": [
+        15781.023,
+        -7028.37,
+        -8.4349
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-612329440",
+      "name": "Outer Loop",
+      "start": [
+        -4271.618,
+        -3292.606,
+        20.1147
+      ],
+      "end": [
+        -4318.754,
+        -3256.331,
+        18.8778
+      ],
+      "width": 13.8
+    },
+    {
+      "id": "osm-way-615435699",
+      "name": "Winding Creek Lane",
+      "start": [
+        7431.024,
+        -2597.331,
+        -63.5689
+      ],
+      "end": [
+        7426.007,
+        -2615.911,
+        -63.495
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-615442240",
+      "name": "Woodbury Place",
+      "start": [
+        4863.395,
+        -3839.598,
+        -27.7793
+      ],
+      "end": [
+        4857.668,
+        -3824.34,
+        -28.3409
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-615442518",
+      "name": "Allens Creek Road",
+      "start": [
+        4389.116,
+        -4020.761,
+        -18.9044
+      ],
+      "end": [
+        4397.385,
+        -4014.998,
+        -18.8093
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-616167976",
+      "name": "Long Pond Road",
+      "start": [
+        -7737.512,
+        13143.059,
+        -70.4927
+      ],
+      "end": [
+        -7737.934,
+        13131.244,
+        -70.5522
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-617310180",
+      "name": "Panorama Trail",
+      "start": [
+        8169.862,
+        -2761.458,
+        -65.7495
+      ],
+      "end": [
+        8154.588,
+        -2785.813,
+        -65.9251
+      ],
+      "width": 13.8
+    },
+    {
+      "id": "osm-way-617474079",
+      "name": "Crittenden Road",
+      "start": [
+        -4475.657,
+        -5351.34,
+        8.1631
+      ],
+      "end": [
+        -4451.684,
+        -5351.364,
+        8.1974
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-618696284",
+      "name": null,
+      "start": [
+        -2128.418,
+        6995.521,
+        -40.3798
+      ],
+      "end": [
+        -2148.339,
+        6986.186,
+        -40.1254
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-618696286",
+      "name": null,
+      "start": [
+        -2077.392,
+        6999.589,
+        -40.3103
+      ],
+      "end": [
+        -2096.529,
+        7003.569,
+        -40.2675
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-631365626",
+      "name": null,
+      "start": [
+        8500.499,
+        -1964.271,
+        -58.8535
+      ],
+      "end": [
+        8499.835,
+        -1973.433,
+        -58.0823
+      ],
+      "width": 3.6
+    },
+    {
+      "id": "osm-way-67287182",
+      "name": "Browncroft Boulevard",
+      "start": [
+        5621.722,
+        330.457,
+        -70.6135
+      ],
+      "end": [
+        5590.798,
+        341.785,
+        -69.4982
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-67287188",
+      "name": "Ellison Park Road",
+      "start": [
+        6597.15,
+        -615.566,
+        -71.2794
+      ],
+      "end": [
+        6605.731,
+        -634.176,
+        -71.4256
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-67287200",
+      "name": "Browncroft Boulevard",
+      "start": [
+        6150.235,
+        2.555,
+        -70.212
+      ],
+      "end": [
+        6124.669,
+        12.14,
+        -71.9198
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-67287211",
+      "name": "Ellison Park Road",
+      "start": [
+        6651.162,
+        -482.708,
+        -72.6793
+      ],
+      "end": [
+        6666.401,
+        -482.299,
+        -72.7652
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-67287213",
+      "name": "Empire Boulevard",
+      "start": [
+        5745.618,
+        2379.361,
+        -72.1006
+      ],
+      "end": [
+        5696.569,
+        2394.181,
+        -72.2633
+      ],
+      "width": 10.5
+    },
+    {
+      "id": "osm-way-67287214",
+      "name": null,
+      "start": [
+        6670.907,
+        -941.362,
+        -71.9773
+      ],
+      "end": [
+        6680.993,
+        -957.294,
+        -71.8838
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-67287219",
+      "name": "Browncroft Boulevard",
+      "start": [
+        6126.312,
+        -1.137,
+        -70.1667
+      ],
+      "end": [
+        6153.568,
+        -11.106,
+        -69.5191
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-67287224",
+      "name": null,
+      "start": [
+        6063.263,
+        -460.026,
+        -72.5258
+      ],
+      "end": [
+        6077.6,
+        -447.708,
+        -72.5026
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-67287228",
+      "name": "Browncroft Boulevard",
+      "start": [
+        5589.199,
+        328.182,
+        -69.9032
+      ],
+      "end": [
+        5620.408,
+        316.302,
+        -71.2854
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-684988677",
+      "name": null,
+      "start": [
+        3656.41,
+        -9570.953,
+        26.3879
+      ],
+      "end": [
+        3669.231,
+        -9574.944,
+        26.559
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-692118797",
+      "name": "Old Penfield Road",
+      "start": [
+        7849.775,
+        -2127.405,
+        -65.9712
+      ],
+      "end": [
+        7887.734,
+        -2147.612,
+        -66.4334
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-692118799",
+      "name": "Penfield Road",
+      "start": [
+        7840.19,
+        -2225.481,
+        -61.9448
+      ],
+      "end": [
+        7886.641,
+        -2224.366,
+        -65.235
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-697661901",
+      "name": null,
+      "start": [
+        8443.872,
+        -3065.078,
+        -61.9179
+      ],
+      "end": [
+        8487.699,
+        -3058.2,
+        -62.2945
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-697661903",
+      "name": "Korean War Memorial Highway",
+      "start": [
+        8442.983,
+        -3057.193,
+        -61.7387
+      ],
+      "end": [
+        8487.425,
+        -3053.457,
+        -62.1664
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-697661907",
+      "name": "Korean War Memorial Highway",
+      "start": [
+        8486.034,
+        -3041.377,
+        -62.3189
+      ],
+      "end": [
+        8441.72,
+        -3045.172,
+        -61.6481
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-697666535",
+      "name": "Lake Road",
+      "start": [
+        14798.113,
+        12083.541,
+        -64.4092
+      ],
+      "end": [
+        14813.791,
+        12089.757,
+        -63.8045
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-698810666",
+      "name": "Edgewood Avenue",
+      "start": [
+        3093.697,
+        -3981.462,
+        -6.6819
+      ],
+      "end": [
+        3089.375,
+        -3991.545,
+        -6.8101
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-698810669",
+      "name": "Monroe Avenue",
+      "start": [
+        3268.798,
+        -4088.982,
+        -6.5809
+      ],
+      "end": [
+        3254.959,
+        -4068.54,
+        -6.5494
+      ],
+      "width": 13.8
+    },
+    {
+      "id": "osm-way-698810694",
+      "name": "French Road",
+      "start": [
+        1462.596,
+        -5315.413,
+        -3.698
+      ],
+      "end": [
+        1453.231,
+        -5302.63,
+        -1.6468
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-698810696",
+      "name": "Cambridge Place",
+      "start": [
+        1651.994,
+        -4889.055,
+        -3.5025
+      ],
+      "end": [
+        1663.248,
+        -4896.559,
+        -3.5074
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-698810698",
+      "name": "Columbus Way",
+      "start": [
+        1746.03,
+        -4523.105,
+        -4.4471
+      ],
+      "end": [
+        1755.631,
+        -4527.379,
+        -4.6325
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-70366583",
+      "name": "Lake Avenue",
+      "start": [
+        -905.867,
+        11297.537,
+        -61.6363
+      ],
+      "end": [
+        -885.004,
+        11335.105,
+        -62.0326
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-71495985",
+      "name": "Clover Street",
+      "start": [
+        4052.874,
+        -7151.961,
+        2.8731
+      ],
+      "end": [
+        4064.813,
+        -7205.002,
+        3.5873
+      ],
+      "width": 10.5
+    },
+    {
+      "id": "osm-way-71495986",
+      "name": "Clover Street",
+      "start": [
+        4014.416,
+        -6980.053,
+        -2.1531
+      ],
+      "end": [
+        4027.153,
+        -7040.621,
+        0.5251
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-719941111",
+      "name": null,
+      "start": [
+        16314.763,
+        -9368.27,
+        -5.9728
+      ],
+      "end": [
+        16291.384,
+        -9368.348,
+        -5.9889
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-729385768",
+      "name": "Scottsville Road",
+      "start": [
+        -6735.172,
+        -5031.542,
+        10.444
+      ],
+      "end": [
+        -6740.487,
+        -5056.652,
+        10.2104
+      ],
+      "width": 10.5
+    },
+    {
+      "id": "osm-way-737276600",
+      "name": null,
+      "start": [
+        3503.163,
+        -2912.948,
+        -9.5241
+      ],
+      "end": [
+        3500.427,
+        -2898.791,
+        -9.6889
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-742101583",
+      "name": null,
+      "start": [
+        1514.025,
+        -5260.812,
+        -1.5491
+      ],
+      "end": [
+        1529.941,
+        -5283.056,
+        -0.8893
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-742130392",
+      "name": null,
+      "start": [
+        4127.442,
+        -3047.758,
+        -13.921
+      ],
+      "end": [
+        4126.193,
+        -3057.258,
+        -13.9909
+      ],
+      "width": 3.6
+    },
+    {
+      "id": "osm-way-743276434",
+      "name": null,
+      "start": [
+        1811.751,
+        7136.183,
+        -52.3623
+      ],
+      "end": [
+        1821.32,
+        7136.699,
+        -52.4341
+      ],
+      "width": 3.6
+    },
+    {
+      "id": "osm-way-743624639",
+      "name": "Castle Road",
+      "start": [
+        577.606,
+        -7840.697,
+        9.069
+      ],
+      "end": [
+        605.401,
+        -7840.909,
+        9.1288
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-744903906",
+      "name": null,
+      "start": [
+        7340.044,
+        -811.922,
+        -70.1523
+      ],
+      "end": [
+        7338.94,
+        -806.632,
+        -69.9564
+      ],
+      "width": 3.6
+    },
+    {
+      "id": "osm-way-746556422",
+      "name": null,
+      "start": [
+        13823.256,
+        10002.316,
+        -51.2675
+      ],
+      "end": [
+        13830.906,
+        10004.706,
+        -50.8916
+      ],
+      "width": 3.6
+    },
+    {
+      "id": "osm-way-746885864",
+      "name": null,
+      "start": [
+        10200.494,
+        -8500.213,
+        -21.8798
+      ],
+      "end": [
+        10200.269,
+        -8493.159,
+        -21.7923
+      ],
+      "width": 3.6
+    },
+    {
+      "id": "osm-way-748689062",
+      "name": null,
+      "start": [
+        12351.355,
+        6900.676,
+        -28.8993
+      ],
+      "end": [
+        12347.569,
+        6900.765,
+        -28.8618
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-759780648",
+      "name": null,
+      "start": [
+        10287.428,
+        -8504.783,
+        -20.9081
+      ],
+      "end": [
+        10288.714,
+        -8497.351,
+        -20.9273
+      ],
+      "width": 3.6
+    },
+    {
+      "id": "osm-way-761157118",
+      "name": null,
+      "start": [
+        14975.509,
+        3031.927,
+        0.8916
+      ],
+      "end": [
+        14967.999,
+        3031.266,
+        0.8003
+      ],
+      "width": 3.6
+    },
+    {
+      "id": "osm-way-761378102",
+      "name": null,
+      "start": [
+        3007.463,
+        -3997.093,
+        -8.3788
+      ],
+      "end": [
+        3006.795,
+        -3987.235,
+        -8.2181
+      ],
+      "width": 3.6
+    },
+    {
+      "id": "osm-way-762202145",
+      "name": null,
+      "start": [
+        14412.039,
+        -4626.892,
+        -5.4915
+      ],
+      "end": [
+        14411.477,
+        -4631.7,
+        -5.5633
+      ],
+      "width": 3.6
+    },
+    {
+      "id": "osm-way-785472414",
+      "name": "Hojack Park",
+      "start": [
+        -3199.247,
+        12190.605,
+        -71.5479
+      ],
+      "end": [
+        -3196.889,
+        12181.925,
+        -71.6504
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-86669788",
+      "name": "Marsh Road",
+      "start": [
+        9329.334,
+        -10298.472,
+        -8.9593
+      ],
+      "end": [
+        9331.733,
+        -10342.793,
+        -8.8367
+      ],
+      "width": 3.9
+    },
+    {
+      "id": "osm-way-879394979",
+      "name": "Outer Loop",
+      "start": [
+        -6154.576,
+        8109.95,
+        -27.7111
+      ],
+      "end": [
+        -6156.282,
+        8101.111,
+        -27.6945
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-89529166",
+      "name": "Lake Ontario State Parkway",
+      "start": [
+        -8425.211,
+        15083.7,
+        -73.4644
+      ],
+      "end": [
+        -8444.415,
+        15101.388,
+        -73.463
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-89529190",
+      "name": "Lake Ontario State Parkway",
+      "start": [
+        -8456.294,
+        15097.236,
+        -73.961
+      ],
+      "end": [
+        -8435.305,
+        15077.99,
+        -73.1783
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-903138307",
+      "name": "Memorial Drive",
+      "start": [
+        -2297.226,
+        -9424.056,
+        14.9684
+      ],
+      "end": [
+        -2298.204,
+        -9442.301,
+        14.8832
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-904859360",
+      "name": null,
+      "start": [
+        -7949.405,
+        7292.726,
+        -29.4606
+      ],
+      "end": [
+        -7957.37,
+        7294.372,
+        -29.055
+      ],
+      "width": 3.6
+    },
+    {
+      "id": "osm-way-905936785",
+      "name": null,
+      "start": [
+        16230.68,
+        3357.025,
+        3.5637
+      ],
+      "end": [
+        16239.693,
+        3356.222,
+        3.0841
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-910275984",
+      "name": "Salt Road",
+      "start": [
+        16142.618,
+        6717.821,
+        -15.9944
+      ],
+      "end": [
+        16140.983,
+        6693.415,
+        -16.7392
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-910676334",
+      "name": "Beckwith Road",
+      "start": [
+        -5652.568,
+        -9238.796,
+        10.9465
+      ],
+      "end": [
+        -5658.615,
+        -9262.906,
+        11.0731
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-959883170",
+      "name": "Baird Road",
+      "start": [
+        10599.997,
+        -5278.84,
+        -27.9501
+      ],
+      "end": [
+        10594.582,
+        -5318.418,
+        -27.3365
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-965952469",
+      "name": "O'Connor Road",
+      "start": [
+        11122.941,
+        -5622.054,
+        -20.8298
+      ],
+      "end": [
+        11113.984,
+        -5612.276,
+        -20.7954
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-98767749",
+      "name": "State Street",
+      "start": [
+        6635.845,
+        -7244.041,
+        -4.2313
+      ],
+      "end": [
+        6722.843,
+        -7289.776,
+        -3.7272
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-98767754",
+      "name": "Eastern Expressway",
+      "start": [
+        9771.211,
+        -10100.466,
+        -3.2314
+      ],
+      "end": [
+        9798.283,
+        -10220.265,
+        -2.1078
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-98767756",
+      "name": "Palmyra Road",
+      "start": [
+        10445.628,
+        -9028.919,
+        -6.8573
+      ],
+      "end": [
+        10512.634,
+        -9049.973,
+        -4.0534
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-98767763",
+      "name": "Ayrault Road",
+      "start": [
+        10719.691,
+        -8538.028,
+        -4.2866
+      ],
+      "end": [
+        10797.943,
+        -8541.947,
+        -3.4138
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-98767777",
+      "name": "Eastern Expressway",
+      "start": [
+        9809.444,
+        -10209.078,
+        -2.5025
+      ],
+      "end": [
+        9784.037,
+        -10090.851,
+        -3.784
+      ],
+      "width": 7.2
+    },
+    {
+      "id": "osm-way-98767783",
+      "name": "Edgewood Avenue",
+      "start": [
+        2046.162,
+        -6402.42,
+        4.7175
+      ],
+      "end": [
+        2020.053,
+        -6457.957,
+        5.0378
+      ],
+      "width": 7.2
+    }
+  ],
+  "fine_edge_tiles": 196,
+  "fine_edge_sides": 248,
+  "fine_edge_unmatched": [],
+  "terrain_changes": 0,
+  "routing_geometry_changes": 0,
+  "route_readiness_flags": {
+    "flagged_records": 49,
+    "unmatched_ids": [
+      "osm-way-611680422"
+    ]
+  },
+  "evidence": "Mapped OSM centreline, native elevation approaches; estimated deck, no measured deck LiDAR outside original corridor"
+}

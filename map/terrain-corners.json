@@ -1,0 +1,8 @@
+{
+  "schema": "roc-terrain-corners/1",
+  "matchedCoordinates": 56,
+  "correctedSamples": 56,
+  "correctedTiles": 56,
+  "maxCorrectionCm": 176,
+  "withheldCoordinates": 0
+}
