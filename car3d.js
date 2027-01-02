@@ -221,17 +221,60 @@ const lettering = (lines, fg) => once('letters' + lines.join('|'), () => { const
 const flat = (color, o = {}) => once('flat' + color, () => { const m = finish(new THREE.MeshStandardMaterial({color, roughness: .4, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2, ...o}), 'paint'); return m; });
 const box = (g, w, h, d, x, y, z, m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); g.add(o); return o; };
 
+// Source-inspired fictional paint artwork: no photographs, official seals, vehicle
+// numbers or real badges. The shaped surface follows the actual body shoulder;
+// separate UV directions retain readable type on the driver and passenger sides.
+function patrolGraphic(state,side){
+  return once('patrol-art:'+state+':'+side,()=>{
+    const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=256;
+    const c=canvas.getContext('2d'), W=1024;
+    c.save();if(side<0){c.translate(W,0);c.scale(-1,1);}
+    if(state){
+      c.fillStyle='#e9b72e';c.beginPath();c.moveTo(0,27);c.lineTo(995,27);c.quadraticCurveTo(1024,54,995,81);c.lineTo(0,81);c.closePath();c.fill();
+      // Original fictional mark: a plain gold circle and white flower.
+      c.beginPath();c.arc(330,144,64,0,Math.PI*2);c.fillStyle='#233957';c.fill();c.lineWidth=6;c.strokeStyle='#e9b72e';c.stroke();
+      c.fillStyle='#f0d36d';for(let i=0;i<5;i++){const a=i*Math.PI*2/5;c.beginPath();c.ellipse(330+Math.cos(a)*18,144+Math.sin(a)*18,17,11,a,0,Math.PI*2);c.fill();}
+    }else{
+      // Sweeping charcoal wing across the shoulder with a blue taper below.
+      c.fillStyle='#242c34';c.beginPath();c.moveTo(0,4);c.lineTo(1024,4);c.lineTo(1024,42);c.bezierCurveTo(680,20,350,31,0,90);c.closePath();c.fill();
+      c.fillStyle='#244b9d';c.beginPath();c.moveTo(505,48);c.bezierCurveTo(700,33,890,31,1024,51);c.lineTo(1024,66);c.bezierCurveTo(882,43,660,49,505,75);c.closePath();c.fill();
+      c.fillStyle='#1e3974';c.beginPath();c.moveTo(145,86);c.lineTo(199,86);c.lineTo(194,126);c.quadraticCurveTo(172,145,150,126);c.closePath();c.fill();
+      c.lineWidth=3;c.strokeStyle='#a7bfd6';c.stroke();c.fillStyle='#fff';c.beginPath();c.arc(172,106,9,0,Math.PI*2);c.fill();
+    }
+    c.restore();
+    const point=x=>side>0?x:W-x;
+    c.textAlign='center';c.textBaseline='middle';
+    if(state){c.font='italic 900 68px sans-serif';c.fillStyle='#e9b72e';c.fillText('STATE TROOPER',point(660),153,550);}
+    else {c.fillStyle='#202731';c.font='800 45px sans-serif';c.fillText('ROCHESTER',point(523),108,330);c.fillStyle='#173d96';c.font='italic 900 130px sans-serif';c.fillText('POLICE',point(523),187,580);}
+    const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=8;
+    const m=new THREE.MeshStandardMaterial({map,transparent:true,alphaTest:.10,depthWrite:false,roughness:.42,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-6});m.userData.clean=true;return m;
+  });
+}
+function patrolSide(car,state,side){
+  const n=30,rows=8,pos=[],uv=[];
+  // Sample the shoulder itself, not a plane suspended in front of the doors.
+  // The wide central graphic fits between arch openings; only thin stripes
+  // reach the wheel areas. Both sides keep the same front-to-rear shape.
+  const grid=Array.from({length:n+1},(_,i)=>{
+    const z=1.73-i/n*3.46,top=car.belt(z)-.034;
+    return car.panel(z,z,top-(state?.36:.49),top,1,rows,.012)[0];
+  });
+  for(let i=0;i<n;i++)for(let r=0;r<rows;r++)for(const [a,b] of side<0?[[0,0],[0,1],[1,1],[0,0],[1,1],[1,0]]:[[0,0],[1,1],[0,1],[0,0],[1,0],[1,1]]){
+    const p=grid[i+a][r+b],u=(i+a)/n;pos.push(p[0]*side,p[1],p[2]);uv.push(side>0?u:1-u,(r+b)/rows);
+  }
+  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.computeVertexNormals();return new THREE.Mesh(geo,patrolGraphic(state,side));
+}
 const LIVERY = {
-  police(g, car) { // generic patrol livery, not Rochester's own
-    const [a, b] = car.doorPanel;
-    g.add(panel(car, a, b, .46, 1.13, flat(0xe4e6e8))); g.add(panel(car, a - .06, b + .06, .70, .92, lettering(['POLICE'], '#16213a')));
-    const y = car.roof.y + .035, z = car.roof.z - .1, dark = flat(0x0b0c0e), bar = {red: [], blue: []};
-    box(g, 1.18, .035, .26, 0, y + .012, z, dark); for (const s of [-1, 1]) box(g, .06, .05, .2, s * .5, y - .012, z, dark);
-    for (let i = 0; i < 8; i++) { const red = i < 4, c = red ? 0xff1a1a : 0x1a4dff; // per car, so each bar flashes on its own
-      const m = bar[red ? 'red' : 'blue'][0] || new THREE.MeshStandardMaterial({color: c, emissive: c, emissiveIntensity: .2, roughness: .25}); bar[red ? 'red' : 'blue'][0] = m; box(g, .128, .06, .24, -.5 + i * .143, y + .056, z, m); }
-    const f = car.dims.len / 2; box(g, .72, .05, .05, 0, .86, f + .09, dark); box(g, .72, .05, .05, 0, .52, f + .09, dark); for (const s of [-1, 1]) box(g, .05, .52, .07, s * .3, .68, f + .07, dark); // push bar
-    g.userData.lightbar = bar;
+  police(g, car, id=0) {
+    const state=(id&2)!==0;
+    for(const side of [-1,1])g.add(patrolSide(car,state,side));
+    const y=car.roof.y+.035,z=car.roof.z-.1,dark=flat(0x0b0c0e),bar={red:[],blue:[]};
+    box(g,1.18,.035,.26,0,y+.012,z,dark);for(const s of [-1,1])box(g,.06,.05,.2,s*.5,y-.012,z,dark);
+    for(let i=0;i<8;i++){const red=i<4,c=red?0xff1a1a:0x1a4dff;const m=bar[red?'red':'blue'][0]||new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:.2,roughness:.25});bar[red?'red':'blue'][0]=m;box(g,.128,.06,.24,-.5+i*.143,y+.056,z,m);}
+    const f=car.dims.len/2;box(g,.72,.05,.05,0,.86,f+.09,dark);box(g,.72,.05,.05,0,.52,f+.09,dark);for(const s of [-1,1])box(g,.05,.52,.07,s*.3,.68,f+.07,dark);
+    g.userData.lightbar=bar;g.userData.patrolStyle=state?'state':'city';
   },
+  policeSedan(g,car,id){LIVERY.police(g,car,id);},
   taxi(g, car) {
     const y = car.roof.y, z = car.roof.z, t = sign(['TAXI'], '#15130c', '#ffd84a', 512, 128), lit = once('taxisign', () => new THREE.MeshStandardMaterial({map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .6, roughness: .4})), dark = flat(0x0b0c0e);
     const s = new THREE.Mesh(new THREE.BoxGeometry(.62, .17, .2), [dark, dark, dark, dark, lit, lit]); s.position.set(0, y + .13, z - .1); g.add(s); box(g, .5, .04, .14, 0, y + .035, z - .1, dark);
@@ -308,7 +351,7 @@ export function carModel(name, color, variant = 0, {low = QUALITY_LOW, parked = 
     g.add(h); wheels.push(h);
   }
   const liveryStart=g.children.length;
-  LIVERY[name]?.(g, car);
+  LIVERY[name]?.(g, car, id);
   if(driver==='player'&&car.doorProfile){
     for(const o of g.children.slice(liveryStart))if(o.isMesh&&!o.position.lengthSq()&&!o.rotation.x&&!o.rotation.y&&!o.rotation.z&&!o.geometry.index)shell.push(o);
     driverDoor(g,shell,car.doorProfile);

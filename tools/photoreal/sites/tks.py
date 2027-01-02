@@ -8,7 +8,7 @@ from downtown import K
 from midtown import local
 from towers import edge
 from civic import Q
-from village import frame_of, clap, framed, door, lights, wgable
+from village import frame_of, boards as clap, framed, door, lights, wgable
 import lofts as F
 
 P = [(12517.9, -6073.3), (12524.3, -6076.9), (12523.9, -6077.7), (12527.8, -6079.6), (12530.0, -6078.5), (12536.3, -6067.1), (12540.6, -6057.2), (12536.4, -6055.4), (12538.9, -6050.8), (12530.2, -6046.0), (12525.6, -6055.0), (12527.7, -6056.0)]; O = local(P, P[0], P[1]); BASE = -10.2

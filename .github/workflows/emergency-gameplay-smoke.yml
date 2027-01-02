@@ -18,7 +18,7 @@ jobs:
           path: work/live
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
-      - run: python -m pip install playwright
+      - run: python -m pip install playwright pillow
       - run: python qa/stage_published_runtime.py
       - run: node tests/test_emergency_core.mjs
       - run: python -u qa/check_emergency_browser.py

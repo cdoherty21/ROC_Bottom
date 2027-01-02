@@ -60,14 +60,42 @@ with sync_playwright() as pw:
   print('staged actual-map fire truck',staged,flush=True)
   p.keyboard.press('e')
   p.wait_for_function("roc3d.ow().driving&&roc3d.ow().car.service==='fire'&&!roc3d.ow().carAction",timeout=120000)
+  # One synthetic adult in a clear area of the actual game fixture. The
+  # production traffic person's normal temporary fall/recovery runs; never
+  # use a real named character, child, or service worker.
+  actor=p.evaluate("""()=>{const r=roc3d,o=r.ow(),c=o.car,dx=Math.cos(c.heading),dy=Math.sin(c.heading);let at=null;
+    for(const f of [5.3,6.1,7.0,8.0])for(const side of [0,.4,-.4,.8,-.8]){
+      if(at)continue;const x=c.x+dx*f-dy*side,y=c.y+dy*f+dx*side,z=r.walkGround(x,y,c.z+.6);
+      if(!Number.isFinite(z)||Math.abs(z-c.z)>1||r.characterSolid(x,y,z,{includeOccupied:true}))continue;
+      if([.25,.5,.75,1].some(t=>{const a=c.x+(x-c.x)*t,b=c.y+(y-c.y)*t;return r.colliderHit(a,b,r.walkGround(a,b)+.5);}))continue;
+      at={x,y,z};}
+    if(!at)throw Error('No clear synthetic adult staging point');
+    const e=o.graph().edges.reduce((a,b)=>Math.hypot(b.from.x-at.x,b.from.y-at.y)<Math.hypot(a.from.x-at.x,a.from.y-at.y)?b:a);
+    const actor=o.traffic.person({id:'ped99112',e,s:Math.min(10,e.len*.5),side:e.half+2.2,state:'walk',flee:0,look:12,heading:c.heading,...at});
+    Object.assign(actor,{persona:'commuter',act:'listen',actT:10,visit:null,cross:null,serviceRole:null});o.traffic.peds.unshift(actor);window.qaWaterActor=actor;
+    return {state:actor.state,persona:actor.persona,crew:!!actor.serviceRole,health:o.police.health};
+  }""")
+  assert actor['state']=='walk' and actor['persona']=='commuter' and not actor['crew']
   p.keyboard.down('y')
   try:
-   p.wait_for_function("roc3d.scene.getObjectByName('fictional-fire-water')?.visible===true",timeout=30000)
-   image=p.evaluate("()=>{const r=roc3d;r.renderer.render(r.scene,r.camera);return r.renderer.domElement.toDataURL('image/png')}")
+   p.wait_for_function("roc3d.scene.getObjectByName('fictional-fire-water')?.visible===true&&qaWaterActor.state==='down'",timeout=30000)
+   print('actual adult temporary water knockdown:',p.evaluate('({state:qaWaterActor.state,downT:qaWaterActor.downT})'),flush=True)
+   images=p.evaluate("""()=>{const r=roc3d,c=r.ow().car,w=r.scene.getObjectByName('fictional-fire-water'),dx=Math.cos(c.heading),dy=Math.sin(c.heading),cam=r.camera;
+      const pos=cam.position.clone(),q=cam.quaternion.clone(),fov=cam.fov;
+      cam.position.set(c.x-dx*3-dy*10,c.z+5,-(c.y-dy*3+dx*10));cam.lookAt(c.x+dx*2.1,c.z+1.3,-(c.y+dy*2.1));cam.fov=65;cam.updateProjectionMatrix();cam.updateMatrixWorld(true);
+      r.renderer.render(r.scene,cam);const on=r.renderer.domElement.toDataURL('image/png');
+      w.visible=false;r.renderer.render(r.scene,cam);const off=r.renderer.domElement.toDataURL('image/png');w.visible=true;
+      cam.position.copy(pos);cam.quaternion.copy(q);cam.fov=fov;cam.updateProjectionMatrix();return [on,off];}""")
    import base64
-   (out/'truck-spray.png').write_bytes(base64.b64decode(image.split(',',1)[1]))
+   from PIL import Image,ImageChops
+   for i,name in enumerate(['truck-spray.png','truck-spray-off.png']):(out/name).write_bytes(base64.b64decode(images[i].split(',',1)[1]))
+   delta=ImageChops.difference(Image.open(out/'truck-spray.png').convert('RGB'),Image.open(out/'truck-spray-off.png').convert('RGB'))
+   changed=sum(1 for rgb in delta.getdata() if max(rgb)>4);print('visible water pixels:',changed,flush=True);assert changed>=20,changed
   finally:p.keyboard.up('y')
   p.wait_for_function("!roc3d.scene.getObjectByName('fictional-fire-water')?.visible",timeout=30000)
+  p.wait_for_function("qaWaterActor.state==='getup'||qaWaterActor.state==='flee'||qaWaterActor.state==='walk'",timeout=120000)
+  recovery=p.evaluate("({state:qaWaterActor.state,health:roc3d.ow().police.health})");print('actual adult recovery:',recovery,flush=True)
+  assert recovery['health']==actor['health']
   saved=p.evaluate("""async v=>{const r=roc3d,o=r.ow(),S=await import('./world_sim.js?v='+v),s=o.save(r.clock()),back=S.readSave(JSON.stringify(s),null);return {service:s.car.service,kind:s.car.kind,driving:s.driving,reloadService:back.car.service,health:s.car.health};}""",v)
   print('fire-truck save round-trip',saved,flush=True)
   assert saved['service']==saved['reloadService']=='fire' and saved['kind']=='plow' and saved['driving']

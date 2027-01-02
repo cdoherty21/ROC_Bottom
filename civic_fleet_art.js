@@ -154,11 +154,11 @@ function wheels(g,W,R,axles,role){
       const v=box(w,tyre*.83,.004,.015,0,(R-.007)*Math.cos(a),(R-.007)*Math.sin(a),0x292c2c,'rubber');v.rotation.x=a;
     }
     const rim=cached('rim:'+R,()=>new THREE.CylinderGeometry(R*.61,R*.61,.047,40).rotateZ(Math.PI/2));
-    mesh(w,rim,mat(role==='school'?0x31363a:COLORS.alloy,'metal'),edge,0,0);
+    mesh(w,rim,mat(role==='school'?0x31363a:role==='fire'?0xc9d2d7:COLORS.alloy,'metal'),edge,0,0);
     const recess=cached('rim-recess:'+R,()=>new THREE.CylinderGeometry(R*.49,R*.54,.028,36).rotateZ(Math.PI/2));
     mesh(w,recess,mat(COLORS.black,'trim'),edge+side*.027,0,0);
     const hub=cached('hub:'+R,()=>new THREE.CylinderGeometry(R*.29,R*.31,.06,24).rotateZ(Math.PI/2));
-    mesh(w,hub,mat(COLORS.steel,'metal'),edge+side*.031,0,0);
+    mesh(w,hub,mat(role==='fire'?0xb6c2ca:COLORS.steel,'metal'),edge+side*.031,0,0);
     for(let i=0;i<(heavy?8:6);i++){
       const a=i*2*Math.PI/(heavy?8:6),y=Math.cos(a)*R*.345,z=Math.sin(a)*R*.345;
       mesh(w,cached('lug:'+R,()=>new THREE.CylinderGeometry(R*.055,R*.055,.025,6).rotateZ(Math.PI/2)),mat(COLORS.alloy,'metal'),edge+side*.06,y,z);
@@ -462,10 +462,16 @@ function fireBody(g,dynamic,lamps,W,L,R,axles,low=false){
   const red=PAINT.fire, ivory=0xf4f0e7,silver=0xb6bfc4,gold=0xdcae51;
   const front=L/2,back=-front,top=1.11,roof=2.46,join=.12,bodyRear=back+.10;
   lowerChassis(g,W,L,R,axles,red,top);
-  const x=W*.47,stop=front-.12,glassFront=front-.045;
+  const x=W*.47,stop=front-.12,glassFront=front-.045,glassTop=front-.27;
   // Wide, square-front crew cab rather than a pickup bonnet.
-  section(g,join,stop,W*.476,top,1.79,red,.09);
-  section(g,join+.035,stop-.065,W*.46,2.34,roof,ivory,.10);
+  loft(g,[[join,W*.438,top,1.75,.10],[join+.12,W*.476,top,1.79,.12],[stop-.19,W*.476,top,1.79,.12],[stop+.03,W*.455,top,1.77,.11],[front-.018,W*.415,top+.025,1.74,.09]],red);
+  loft(g,[[join+.035,W*.427,2.32,roof-.035,.09],[join+.17,W*.46,2.31,roof,.12],[stop-.30,W*.46,2.31,roof,.12],[glassTop+.015,W*.428,2.32,roof-.035,.10]],ivory);
+  // Front and rear corner pillars, door frames, deep sill step and trim.
+  for(const side of [-1,1]){
+    quad(g,[[side*W*.453,1.76,stop-.02],[side*W*.413,1.76,glassFront],[side*W*.396,2.32,glassTop],[side*W*.442,2.32,glassTop-.12]],ivory,'paint');
+    box(g,.11,.085,1.15,side*W*.473,1.105,front-.76,silver,'metal',low?0:.012);
+    if(!low){box(g,.12,.077,.84,side*W*.468,.98,front-.82,COLORS.steel,'metal',.012);box(g,.025,.135,.027,side*(x+.02),1.56,join+.04,COLORS.steel,'metal');}
+  }
   for(const side of [-1,1]){
     const split=join+(stop-join)*.51;
     panel(g,side,x,1.78,2.36,join,stop,ivory,'paint',.018);
@@ -484,20 +490,59 @@ function fireBody(g,dynamic,lamps,W,L,R,axles,low=false){
     // An original simple geometric rescue marker, not an actual insignia.
     box(g,.025,.18,.22,side*(x+.045),1.61,split+.3,0x29445b,'paint',.01);
   }
-  // A split panoramic windshield, understated grille bars, low chrome bumper.
-  box(g,W*.89,.70,.065,0,2.08,glassFront-.028,COLORS.black,'trim');
-  if(low){
-    for(const a of [-1,1])box(g,W*.408,.62,.029,a*W*.218,2.08,glassFront+.015,COLORS.glass,'glass');
-  }else frontGlass(g,W*.419,1.77,2.31,glassFront+.012,glassFront-.065);
-  box(g,W*.89,.14,.05,0,2.39,glassFront-.075,ivory,'paint');
-  box(g,W*.50,.48,.065,0,1.34,front-.017,COLORS.black,'trim',low?0:.02);
-  for(let i=0;i<(low?3:8);i++)box(g,W*.48,.023,.025,0,1.15+i*(low?.18:.059),front+.012,silver,'metal');
+  // A double-pane sloped windshield. Front-face glass lets the camera see
+  // out from the fictional cab; colored panes have a subdued sky reflection.
+  const y0=1.78,y1=2.315,zw0=glassFront+.01,zw1=glassTop+.012,w0=W*.405,w1=W*.389;
+  const glassMaterial=mat(0x728e9d,'glass');
+  let faceGlass=materialCache.get('fire-forward-pane');
+  if(!faceGlass){faceGlass=glassMaterial.clone();delete faceGlass.userData.civicType;faceGlass.side=THREE.FrontSide;faceGlass.roughness=.25;faceGlass.metalness=.20;materialCache.set('fire-forward-pane',faceGlass);}
+  const pane=(pts,m)=>mesh(g,cached('fire-pane:'+pts.flat().join(','),()=>geom(pts.flat(),[0,1,2,0,2,3],[0,0,1,0,1,1,0,1])),m);
   for(const side of [-1,1]){
-    box(g,.34,.23,.055,side*W*.34,1.36,front+.009,silver,'metal',low?0:.012);
-    box(g,.29,.16,.029,side*W*.34,1.38,front+.04,ivory,'glass');
-    box(g,.23,.10,.035,side*W*.34,1.15,front+.025,COLORS.amber,'glass');
+    const pts=side===-1?[[-w0,y0,zw0],[-.022,y0,zw0],[-.022,y1,zw1],[-w1,y1,zw1]]:[[.022,y0,zw0],[w0,y0,zw0],[w1,y1,zw1],[.022,y1,zw1]];
+    pane(pts,faceGlass);
   }
-  box(g,W*.92,.18,.15,0,.83,front-.04,silver,'metal',low?0:.02);
+  // The broad frame follows the rake instead of covering the window.
+  tube(g,.027,[0,y0,zw0+.006],[0,y1,zw1+.006],COLORS.black,'trim',low?6:12);
+  tube(g,.022,[-w0,y0,zw0],[w0,y0,zw0],COLORS.black,'trim',8);
+  tube(g,.020,[-w1,y1,zw1],[w1,y1,zw1],COLORS.black,'trim',8);
+  for(const side of [-1,1]){
+    tube(g,.018,[side*w0,y0,zw0],[side*w1,y1,zw1],COLORS.trim,'trim',8);
+    if(!low){
+      tube(g,.010,[side*.19,y0+.025,zw0+.015],[side*.55,y0+.24,zw0-.08],COLORS.black,'trim',8);
+      tube(g,.012,[side*.36,y0+.17,zw0-.048],[side*.75,y0+.26,zw0-.09],COLORS.black,'trim',8);
+      const yy=y1-.075,zz=zw1+.033;
+      // Diffuse sky tint strip, no texture or per-frame update.
+      pane(side===-1?[[-w1+.035,yy,zz],[-.045,yy,zz],[-.045,y1-.02,zw1+.014],[-w1+.035,y1-.02,zw1+.014]]:[[.045,yy,zz],[w1-.035,yy,zz],[w1-.035,y1-.02,zw1+.014],[.045,y1-.02,zw1+.014]],mat(0x9aadb6,'glass'));
+    }
+  }
+  box(g,W*.82,.10,.054,0,2.345,glassTop-.027,ivory,'paint',low?0:.014);
+  // Rounded inset grille, layered black/silver fins, white glass inserts and
+  // silver rim instead of a single flat panel.
+  box(g,W*.61,.51,.083,0,1.34,front-.026,silver,'metal',low?0:.038);
+  box(g,W*.55,.45,.053,0,1.34,front+.020,0x252b30,'trim',low?0:.027);
+  for(let i=0;i<(low?3:9);i++)box(g,W*.52,.020,.022,0,1.16+i*(low?.18:.046),front+.053,silver,'metal',0);
+  for(const side of [-1,1]){
+    const hx=side*W*.365;
+    box(g,.40,.30,.087,hx,1.36,front-.012,0x262d30,'trim',low?0:.024);
+    box(g,.35,.25,.047,hx,1.36,front+.038,silver,'metal',low?0:.014);
+    for(const yy of [1.306,1.415]){
+      box(g,.30,.089,.031,hx,yy,front+.067,0xebf1ec,'glass',low?0:.008);
+      if(!low)for(let i=0;i<3;i++)box(g,.012,.075,.008,hx+(i-1)*.07,yy,front+.086,0xc0cbd0,'glass');
+    }
+    box(g,.28,.091,.042,hx,1.10,front+.035,0xd39d39,'glass',low?0:.01);
+  }
+  loft(g,[[front-.16,W*.44,.74,.92,.04],[front-.06,W*.46,.74,.92,.05],[front+.01,W*.43,.77,.90,.035]],silver,'metal');
+  if(!low)box(g,W*.59,.049,.025,0,.84,front+.02,COLORS.steel,'metal');
+  // Low interior dashboard and seats remain below the raised driver's eye;
+  // the forward-facing windshield is invisible from behind.
+  if(!low){
+    box(g,W*.82,.12,.34,0,1.73,front-.38,COLORS.trim,'trim',.024);
+    for(const side of [-1,1]){
+      box(g,.53,.16,.48,side*W*.205,1.63,front-.92,COLORS.seat,'trim',.03);
+      box(g,.49,.53,.14,side*W*.205,1.91,front-1.16,COLORS.seat,'trim',.03);
+      box(g,.25,.17,.15,side*W*.205,2.20,front-1.16,COLORS.seat,'trim',.025);
+    }
+  }
   const bodyEnd=join-.08;
   section(g,bodyRear,bodyEnd,W*.472,1.12,2.46,red,.07);
   for(const side of [-1,1]){
@@ -520,8 +565,10 @@ function fireBody(g,dynamic,lamps,W,L,R,axles,low=false){
   }
   box(g,W*.86,.11,.23,0,.93,bodyRear,silver,'metal');
   for(const side of [-1,1]){
-    box(g,.19,.28,.05,side*W*.387,1.17,bodyRear-.074,COLORS.red,'glass');
-    box(g,.14,.07,.05,side*W*.387,.99,bodyRear-.079,ivory,'glass');
+    box(g,.24,.40,.055,side*W*.387,1.20,bodyRear-.070,COLORS.black,'trim',low?0:.012);
+    box(g,.19,.19,.047,side*W*.387,1.29,bodyRear-.101,0xc13739,'glass',low?0:.012);
+    box(g,.19,.085,.046,side*W*.387,1.13,bodyRear-.101,ivory,'glass',low?0:.008);
+    box(g,.19,.055,.046,side*W*.387,1.05,bodyRear-.101,COLORS.amber,'glass',low?0:.006);
   }
   // Stowed lightweight lattice is an original decorative silhouette. Geometry
   // is batched, with fewer braces on the distant proxy.
@@ -542,7 +589,15 @@ function fireBody(g,dynamic,lamps,W,L,R,axles,low=false){
   box(g,W*.65,.18,.45,0,ladderY+.09,b-.10,silver,'metal',low?0:.02);
   for(const side of [-1,1]){box(g,.049,.17,1.56,side*(half+.040),ladderY+h*.5,(a+b)*.5,red,'paint');sign(g,'fire','LADDER RESCUE',1.53,.15,side*(half+.069),ladderY+h*.5,(a+b)*.5,side*Math.PI/2);}
   // Separate lightbar materials are updated by the existing servicePose.
-  hazardBar(g,lamps,dynamic,W,roof+.015,front-.56,'fire');
+  const lightY=roof+.042,lightZ=front-.32;
+  box(g,W*.85,.055,.22,0,lightY-.025,lightZ,silver,'metal',low?0:.01);
+  for(const side of [-1,1]){
+    const lamp=new THREE.MeshStandardMaterial({color:0xc62d35,emissive:0xe22d35,emissiveIntensity:0,roughness:.22,metalness:.2});
+    const housing=low?cached('fire-low-light',()=>new THREE.BoxGeometry(W*.215,.12,.205)):rounded(W*.215,.12,.205,.017);
+    mesh(dynamic,housing,lamp,side*W*.31,lightY+.02,lightZ);
+    lamps.push({material:lamp,channel:'work',side:side>0?2:1});
+    box(g,W*.055,.115,.19,side*W*.172,lightY+.02,lightZ,ivory,'glass');
+  }
 }
 function truck(g,dynamic,doors,lamps,brushes,W,L,R,axles,role){
   const paint=PAINT[role],back=-L/2,front=L/2,top=1.11,roof=2.54,hood=front-1.45,cabRear=.25,bed0=back+.13,bed1=cabRear-.08,mid=(bed0+bed1)/2;
@@ -638,6 +693,7 @@ export function handcraftedCivicVehicle(role,kind,variant,dims){
       for(const b of brushes)b.rotation.y+=Math.min(4,Math.abs(state.speed||0)*.9)*dt;
       g.userData.serviceVisual=pose;
     },disposeService:()=>{for(const l of lamps)l.material.dispose();for(const m of dynamic.children)if(m.isMesh)m.geometry.dispose();for(const d of doors)for(const m of d.pivot.children)if(m.isMesh)m.geometry.dispose();}};
+  if(role==='fire'&&kind==='plow')g.userData.eye=[W*.205,2.08,L/2-.81];
   return g;
 }
 

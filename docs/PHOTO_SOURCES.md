@@ -389,4 +389,9 @@ Links to the reference photos, so any building can be checked again. **No photo 
 | `mulconry` | [Front](https://www.dreamstime.com/photos-images/fairport-ny.html) | Dreamstime preview (looked at only) |
 | `greystone` | [Front and tower](https://www.mapquest.com/us/new-york/fairport-community-baptist-church-1823442) | Visitor photograph (looked at only) |
 | `tks` | [Shop front](https://www.tripadvisor.com/Restaurant_Review-g47698-d415666-Reviews-TK_s_Pizzeria-Fairport_Finger_Lakes_New_York.html) | Visitor photograph (looked at only) |
+| `villageinn` | [Street front](https://thefvi.com/About-Us/History) | The inn's own site (looked at only) |
+| `mercantile` | [Street front](https://www.mapquest.com/us/new-york/main-street-mercantile-25890335) | Visitor photographs (looked at only) |
+| `main80` | [Street front](https://www.loopnet.com/Listing/80-N-Main-St-Fairport-NY/18819897/) | Leasing photograph (looked at only) |
+| `congregational` | [Tower corner](https://www.ebay.com/itm/327040237062) | The church's own site (looked at only) |
+| `assumption` | [Entrance](https://ps.dor.org/directory/church-of-the-assumption/) | Diocese of Rochester (looked at only) |
 | night lights (`CROWNS` in photoreal3d.js) | four dusk photographs sent by the owner, December 31, 2026 | looked at only, not stored |

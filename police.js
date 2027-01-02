@@ -19,6 +19,12 @@ export const CRIMES = { // stars added (to at least `min`) and message
 };
 export const UNITS = [0, 1, 2, 3, 4, 5]; // police cars per star level
 export const FOOT = [0, 0, 1, 2, 3, 4]; // officers on foot near the player
+// Fictional fleet appearance only. No change to units, geography, behavior or physics.
+// Stable cosmetic cycle: city SUV, city sedan, state SUV, state sedan.
+export function patrolAppearance(serial = 0) {
+  const variant = Math.floor(Math.max(0, Number.isFinite(serial) ? serial : 0)) % 4;
+  return {variant, agency: variant < 2 ? 'city' : 'state'};
+}
 
 // Presentation only: light earned stars, and warn when heat or a visible chase
 // approaches the existing next-level threshold. Never change police behavior.

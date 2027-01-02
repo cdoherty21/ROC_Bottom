@@ -141,3 +141,13 @@ assert.ok(!buildCar('sedanC',{detail:0}).groups.photoOptic);
 // Legacy standalone Sibley WebGL does not have UV-mapped car materials.
 const fallback=buildCar('sedanM',{detail:1,photoAppearance:false});
 assert.ok(!fallback.groups.photoOptic&&fallback.groups.head&&fallback.groups.tail);
+
+// Explicit visual patrol variants preserve the established single physics class.
+for(const [variant,body] of [[0,'police'],[1,'policeSedan'],[2,'police'],[3,'policeSedan']]){
+  assert.equal(bodyFor('police',variant),body);
+  const a=buildCar(body,{detail:0}),b=buildCar('police',{detail:0});
+  for(const k of ['len','width','wheelR'])assert.equal(a.dims[k],b.dims[k]);
+  assert.deepEqual(a.wheels,b.wheels);
+  assert.deepEqual(a.axles,b.axles);
+  assert.equal(a.dims.height,variant&1?1.53:1.78);
+}

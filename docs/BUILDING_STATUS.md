@@ -4,7 +4,7 @@ Made by `python3 tools/photoreal/status.py`; do not edit by hand. The same mark 
 
 | Mark | Meaning | Count |
 |---|---|---|
-| Built from real pictures | At least the main front follows photographs or video of that building | 156 buildings, 0 homes |
+| Built from real pictures | At least the main front follows photographs or video of that building | 161 buildings, 0 homes |
 | Estimate | Real outline, style, year and size from public records; no picture was used for its looks | 9541 homes |
 | Invented | Made for the story | 1 |
 | Plain map shape | Not built yet | everything else |
@@ -924,7 +924,9 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | 400 Packett's Landing (`porterhouse`) | West and east walls are estimates. |
 | 41 Chestnut Street (Yawman and Erbe) (`chestnut41`) | Sides and back are estimates. |
 | 47 to 55 State Street (`lovehate`) | the 47 awning lettering is replaced by the shop name, and the nonprofit has a plain sign in an estimated place. Backs and sides are estimates. |
+| 62 North Main Street, Fairport (`mercantile`) | Sides and back are estimates. |
 | 740 Hudson Avenue (`stjacob`) | North and east sides are estimates. |
+| 80 North Main Street, Fairport (`main80`) | Sides and back are estimates. |
 | Academy Building (`academy`) | Carving is simplified. The sides, the rear tower and the roof of the back wing are estimates. |
 | Alliance Building (`alliance`) | nothing noted |
 | Andrews Terrace (`andrews`) | Which floors have balconies where is an estimate in the same pattern. |
@@ -944,6 +946,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Charlotte Square, 50 Charlotte Street (`charlottesq`) | The alley side is simplified and the west end is an estimate. |
 | Chick'n Out, 37 Charlotte Street (`chicknout`) | sides and back are estimates. |
 | Christ Church (`christchurch`) | The height of the tower roof, the foot of the tower, the side away from East Avenue and the parish house are estimates. |
+| Church of the Assumption (`assumption`) | The rest, with the hall and parish house, is an estimate. |
 | City Place (Duffy-Powers Building) (`cityplace`) | The number of bays was read at an angle: 7 on Main and 10 on Fitzhugh are close estimates. The west and north sides and the roof are estimates. |
 | Clinton Square (`clintonsq`) | north and east repeat them. |
 | Columbus Building (`columbus`) | The south and east sides repeat the pattern and are estimates, as is the back of the auditorium wing. |
@@ -962,9 +965,11 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Executive Building (`executive`) | The back, the court and the doors on Fitzhugh Street are estimates. |
 | Fairport Lift Bridge (`liftbridge`) | Member sizes, the number of panels, the tower's plan and the gates are estimates. |
 | Fairport Village Hall (`villagehall`) | Back, annex walls, north window spacing and fire hall sides are estimates. |
+| Fairport Village Inn (`villageinn`) | North side and back are estimates. |
 | Fairport Village Landing (`landing`) | The west block, south wall and canal-side wall are estimates, as is where some shops sit. |
 | Farash Place (`farash`) | Its south side and the south side of the brick building are estimates. |
 | First Baptist Church of Fairport (`firstbaptist`) | The south side, transept ends and back repeat the same pattern and are estimates. |
+| First Congregational United Church of Christ (`congregational`) | Side bays repeat the one that shows; the hall behind is an estimate. |
 | First Federal Plaza (`firstfed`) | The lobby, the back and the wall with the name are estimates. |
 | First National Bank Building (`firstnational`) | The parts behind the hall are estimates. The gable eagle is simplified and the tablet over the door is blank because its words cannot be read. |
 | Fitch Building (Murphy's Law) (`murphys`) | The northern half of the Alexander Street side repeats the pattern and is an estimate, as is the back. |

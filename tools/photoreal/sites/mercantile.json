@@ -1,0 +1,82 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2027-01-02",
+  "use": "Shops",
+  "address": "62 North Main Street, Fairport",
+  "built": "not checked",
+  "about": "Two gift shops behind a wide wooden stair.",
+  "tenants": [
+   {
+    "name": "Main Street Mercantile",
+    "kind": "Gift shop",
+    "where": "south side",
+    "status": "open"
+   },
+   {
+    "name": "Erie Canal Shop",
+    "kind": "Gift shop",
+    "where": "north side",
+    "status": "open"
+   }
+  ],
+  "evidence": "The street front follows two visitor photographs; heights are read off them. Sides and back are estimates.",
+  "sources": [
+   "https://www.mapquest.com/us/new-york/main-street-mercantile-25890335"
+  ],
+  "signs": {
+   "merc": {
+    "text": "MAIN STREET MERCANTILE",
+    "style": "letters",
+    "fg": "#e4dcc0",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
+   },
+   "canal": {
+    "text": "ERIE CANAL SHOP",
+    "style": "letters",
+    "fg": "#e4dcc0",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
+   },
+   "no": {
+    "text": "62 NORTH MAIN",
+    "style": "letters",
+    "fg": "#22252b",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   }
+  }
+ },
+ "photos": [
+  {
+   "url": "https://www.mapquest.com/us/new-york/main-street-mercantile-25890335",
+   "credit": "Visitor photographs (looked at only)",
+   "shows": "Street front and south bay"
+  }
+ ],
+ "evidence": "Two photographs, OSM outline, aerial photograph.",
+ "views": {
+  "mercantile-front": {
+   "note": "From across North Main Street",
+   "x": 12370,
+   "y": -5862,
+   "h": 1.7,
+   "yaw": 276,
+   "pitch": 10,
+   "fov": 75,
+   "hour": 15,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

@@ -1,0 +1,46 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2027-01-02",
+  "use": "Store and tavern space",
+  "address": "80 North Main Street, Fairport",
+  "built": "not checked",
+  "about": "Low store joined to a gabled hall.",
+  "tenants": [],
+  "vacant": "Market moved out; a tavern had a licence but was not open yet in late 2026",
+  "evidence": "The street front follows one leasing photograph; heights are read off it. Sides and back are estimates. No lettering, because nobody was found open there.",
+  "sources": [
+   "https://www.loopnet.com/Listing/80-N-Main-St-Fairport-NY/18819897/",
+   "https://app.fundz.net/local/new-businesses/fairport-ny/it-providers"
+  ],
+  "signs": {}
+ },
+ "photos": [
+  {
+   "url": "https://www.loopnet.com/Listing/80-N-Main-St-Fairport-NY/18819897/",
+   "credit": "Leasing photograph (looked at only)",
+   "shows": "Street front"
+  }
+ ],
+ "evidence": "One photograph, OSM outline.",
+ "views": {
+  "main80-front": {
+   "note": "From across North Main Street",
+   "x": 12372,
+   "y": -5812,
+   "h": 1.7,
+   "yaw": 262,
+   "pitch": 5,
+   "fov": 80,
+   "hour": 15,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

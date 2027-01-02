@@ -101,12 +101,30 @@ function pedGesture(g,p,d,dt) {
   if(working&&u.serviceTool){u.serviceTool.position.copy(g.worldToLocal(hand.getWorldPosition(new THREE.Vector3())));u.serviceTool.position.z-=.09;u.serviceTool.rotation.z=sweep&&p.serviceTask.phase==='wait'?.24*Math.sin(p.serviceTask.left*4):0;}
   u.phone.position.copy(g.worldToLocal(hand.getWorldPosition(new THREE.Vector3())));u.phone.position.z-=.056;u.phone.position.y+=.018;u.phone.rotation.x=-.88;
 }
-// Police officers: the same rig in a navy uniform (generic, no real department's insignia).
-function officerModel(i) {
-  const look = {...CIVILIANS[i % CIVILIANS.length], hoodie: 0x1b2a4a, jeans: 0x172238, shoe: 0x0d0d0f, sole: 0x111111,
-    outfit: {top: 'uniform', bottom: 'slacks', feet: 'boots', hat: 'police'}};
-  if (humanoidReady()) { const rig = makeSkinned(look, {height: 1.8, shadows: false}), g = new THREE.Group(); g.add(rig.root); g.userData.anim = new ClipAnimator(rig, {seed: i * 2.3}); return g; }
-  const rig = makeHuman(look, {shadows: false, detail: false}); rig.root.userData.anim = new Animator(rig, {seed: i * 2.3, walk: 1.4, run: 5}); return rig.root;
+// Fictional local patrol visual families; agency is appearance only.
+export function officerModel(i, agency='city') {
+  const state=agency==='state', base=CIVILIANS[i % CIVILIANS.length];
+  const look={...base,name:undefined,hoodie:state?0x74777a:0x202c40,jeans:state?0x74777a:0x1b2535,shoe:0x101113,sole:0x141518,
+    beard:!state&&!!base.beard,hairStyle:base.female?'Hair_Buns':'Hair_Buzzed',glasses:undefined,
+    outfit:{top:state?'statePatrol':'cityPatrol',bottom:'patrolSlacks',feet:'boots',hat:state?'campaign':i%4===0?'police':null}};
+  if(humanoidReady()){
+    const rig=makeSkinned(look,{height:base.height,shadows:false}),g=new THREE.Group();
+    g.add(rig.root);g.userData.anim=new ClipAnimator(rig,{seed:i*2.3});rig.mixer.update(0);g.userData.pedRig=rig;g.userData.actorHeight=base.height;g.userData.patrolAgency=state?'state':'city';return g;
+  }
+  const rig=makeHuman(look,{shadows:false,detail:false});rig.root.userData.anim=new Animator(rig,{seed:i*2.3,walk:1.4,run:5});rig.root.userData.pedRig=rig;rig.root.userData.actorHeight=base.height;rig.root.userData.patrolAgency=state?'state':'city';return rig.root;
+}
+// Generic fictional firefighters; same actor skeleton and animation library.
+export function firefighterModel(i){
+  const base=CIVILIANS[i%CIVILIANS.length],look={...base,name:undefined,beard:false,glasses:undefined,
+    hoodie:0x33393d,jeans:0x2f353a,shoe:0x131719,sole:0x15191b,hat:i%3===0?0xdab447:0x1c252c,
+    outfit:{top:'turnoutCoat',bottom:'turnoutPants',feet:'boots',hat:'fireHelmet'}};
+  if(humanoidReady()){
+    const rig=makeSkinned(look,{height:base.height,shadows:false}),g=new THREE.Group();
+    g.add(rig.root);g.userData.anim=new ClipAnimator(rig,{seed:i*2.7});rig.mixer.update(0);
+    g.userData.pedRig=rig;g.userData.actorHeight=base.height;g.userData.serviceUniform='firefighter';return g;
+  }
+  const rig=makeHuman(look,{shadows:false,detail:false});rig.root.userData.anim=new Animator(rig,{seed:i*2.7,walk:1.4,run:5});
+  rig.root.userData.pedRig=rig;rig.root.userData.actorHeight=base.height;rig.root.userData.serviceUniform='firefighter';return rig.root;
 }
 function billboard(ad) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 256; const g = c.getContext('2d');
@@ -1374,6 +1392,53 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
   // Personal services share the existing parked vehicle, physics and persistent
   // wallet. No new vehicle holder, company ledger, shop business claim or fuel fees.
   function refreshVitals(){const vh=police.hud();if(vh!==vitals._html){vitals.innerHTML=vh;vitals._html=vh;}}
+  // Closed-world fictional dispatch. Reuse the existing service traffic and
+  // rendering pools; only one incident is active and no real numbers/routes exist.
+  const emergency=new EmergencyCalls(),flameGroup=new THREE.Group();root.add(flameGroup);
+  // Original procedural soft sprites, two bounded batches instead of
+  // opaque fire cones. This is game art, not a physical fire simulation.
+  function emergencyPuffs(count,size,stops,smoke=false){
+    const c=document.createElement('canvas');c.width=c.height=64;const ctx=c.getContext('2d'),g=ctx.createRadialGradient(32,32,0,32,32,32);
+    for(const [at,color] of stops)g.addColorStop(at,color);ctx.fillStyle=g;ctx.fillRect(0,0,64,64);
+    const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;
+    const pos=new Float32Array(count*3),geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(pos,3));
+    const mat=new THREE.PointsMaterial({map:tex,size,transparent:true,depthWrite:false,opacity:1,blending:smoke?THREE.NormalBlending:THREE.AdditiveBlending});
+    const mesh=new THREE.Points(geo,mat);mesh.frustumCulled=false;flameGroup.add(mesh);return {pos,geo,mat,count};
+  }
+  const flames=emergencyPuffs(LOW?22:38,.48,[[0,'rgba(255,248,191,1)'],[.29,'rgba(255,176,44,.98)'],[.62,'rgba(255,58,11,.58)'],[1,'rgba(197,17,4,0)']]);
+  const smoke=emergencyPuffs(LOW?15:26,.88,[[0,'rgba(85,82,83,.55)'],[.45,'rgba(77,76,79,.32)'],[1,'rgba(58,58,62,0)']],true);
+  const sprayGeo=new THREE.BufferGeometry(),sprayPositions=new Float32Array(42*3);
+  sprayGeo.setAttribute('position',new THREE.BufferAttribute(sprayPositions,3));
+  const dropletCanvas=document.createElement('canvas');dropletCanvas.width=dropletCanvas.height=32;const dropCtx=dropletCanvas.getContext('2d'),drop=dropCtx.createRadialGradient(16,16,0,16,16,16);drop.addColorStop(0,'rgba(245,253,255,1)');drop.addColorStop(.5,'rgba(190,229,255,.82)');drop.addColorStop(1,'rgba(149,203,255,0)');dropCtx.fillStyle=drop;dropCtx.fillRect(0,0,32,32);
+  const dropMap=new THREE.CanvasTexture(dropletCanvas);dropMap.colorSpace=THREE.SRGBColorSpace;
+  const sprayMesh=new THREE.Points(sprayGeo,new THREE.PointsMaterial({map:dropMap,color:0xc1e6ff,size:.14,transparent:true,opacity:.8,depthWrite:false}));root.add(sprayMesh);sprayMesh.name='fictional-fire-water';sprayMesh.frustumCulled=false;
+  flameGroup.visible=sprayMesh.visible=false;let splashT=0,touchSpray=false,keySpray=false;
+  addEventListener('keydown',e=>{if(e.key.toLowerCase()==='y'&&driving&&car.service==='fire'&&!storyLayer.phoneOpen&&!gps?.opened&&!api.busy?.()&&!e.target?.matches?.('input,textarea,select,[contenteditable=true]')){e.preventDefault();keySpray=true;}});
+  addEventListener('keyup',e=>{if(e.key.toLowerCase()==='y')keySpray=false;});addEventListener('blur',()=>{touchSpray=keySpray=false;});
+  const sprayButton=document.createElement('button');sprayButton.type='button';sprayButton.textContent='Spray water';sprayButton.setAttribute('aria-label','Spray water');sprayButton.hidden=true;sprayButton.style.cssText='position:fixed;right:20px;bottom:128px;z-index:8;padding:13px;border-radius:14px;border:1px solid #b1e3fc;background:#244354ee;color:white;font:600 14px system-ui;touch-action:none';document.body.appendChild(sprayButton);
+  sprayButton.addEventListener('pointerdown',e=>{sprayButton.setPointerCapture?.(e.pointerId);touchSpray=true;});for(const ev of ['pointerup','pointercancel','lostpointercapture'])sprayButton.addEventListener(ev,()=>touchSpray=false);
+  function callEmergency(role){if(!me.ready||api.review||api.storyPreview||api.demoCar||!loaded(me.x,me.y)){toast('Emergency services are available outdoors in free roam.');return false;}
+    const ok=emergency.call(role,driving?car:me);toast(ok?'In-game dispatch: request received.':'An in-game response is already pending.');return ok;}
+  function emergencyVisuals(dt,now){
+    const a=emergency.active,unit=a&&traffic.cars.find(c=>c.id===a.unit),onScene=a?.state==='on scene';flameGroup.visible=a?.role==='fire'&&loaded(a.x,a.y);
+    if(flameGroup.visible){flameGroup.position.copy(V3(a.x,a.y,walkGroundAt(a.x,a.y)));const k=Math.max(.05,a.remaining/9);
+      for(const [batch,isSmoke] of [[flames,false],[smoke,true]]){batch.mat.opacity=k;
+        for(let i=0;i<batch.count;i++){const t=(i/batch.count+now*(isSmoke?.18:.65))%1,j=i*3,ang=i*2.399;
+          batch.pos[j]=(Math.cos(ang)*(.28+t*(isSmoke?.55:.16))+(isSmoke?t*.5:0))*k;
+          batch.pos[j+1]=.12+t*(isSmoke?3.5:1.5)*k;
+          batch.pos[j+2]=Math.sin(ang)*(.28+t*(isSmoke?.55:.16))*k;
+        }batch.geo.attributes.position.needsUpdate=true;}}
+    const fireDrive=driving&&car.service==='fire'&&!boarding;const modal=storyLayer.phoneOpen||gps?.opened||shopOpen||api.busy?.()||!menu.hidden;
+    sprayButton.hidden=!(fireDrive&&!modal);if(!fireDrive||modal){touchSpray=keySpray=false;}
+    const playerSpray=fireDrive&&!modal&&(keySpray||touchSpray||!!rawPad()?.buttons[2]?.pressed);const aiSpray=unit&&onScene&&a.role==='fire';
+    sprayMesh.visible=!!(playerSpray||aiSpray);splashT=Math.max(0,splashT-dt);
+    if(!sprayMesh.visible)return;
+    const source=playerSpray?car:unit,angle=playerSpray?car.heading:Math.atan2(a.y-unit.y,a.x-unit.x),dx=Math.cos(angle),dy=Math.sin(angle),z=vehicleGroundAt(source.x,source.y)+2.85; // visual particle source above the fictional roof mesh
+    for(let i=0;i<42;i++){const t=((i/42+now*.6)%1),side=Math.sin(i*2.4)*t*.7,j=i*3;const r=1.6+t*7;sprayPositions[j]=source.x+dx*r-dy*side;sprayPositions[j+1]=z+.7*Math.sin(t*Math.PI)-t*1.5;sprayPositions[j+2]=-(source.y+dy*r+dx*side);}
+    sprayGeo.attributes.position.needsUpdate=true;
+    if(playerSpray&&splashT===0){splashT=.7;for(const p of sprayContacts(car,traffic.peds,(x,y)=>[.25,.5,.75,1].some(t=>{const a=car.x+(x-car.x)*t,b=car.y+(y-car.y)*t;return colliderHit(a,b,walkGroundAt(a,b)+.5);})))traffic.knock(p,car.x,car.y,1.5);
+      if(a?.role==='fire'&&Math.hypot(a.x-car.x,a.y-car.y)<9)a.remaining=Math.max(0,a.remaining-.6);}
+  }
   function garageCurrent(){return {...car,color:carColor};}
   // Preserve a purchased ride before a loaner or story vehicle replaces the
   // single live holder. An unregistered temporary ride never becomes a slot.
@@ -1525,7 +1590,7 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
     // Ordinary parked saves must not spawn a solid car into a nearby player.
     if(!resume&&capsuleHitsPrism(me.x,me.y,me.z,vehiclePrism({...pc,heading},dims,origin.z)))return false;
     pendingCar=null;
-    if(kind!==car.kind||variant!==car.variant||(pc.color??carColor)!==carColor||(pc.service||null)!==car.service){
+    if(kind!==car.kind||variant!==car.variant||(pc.color??carColor)!==carColor||(pc.service||null)!==(car.service||null)){
       carColor=pc.color??carColor;setCarBody(kind,carColor,variant,pc.service);
     }
     Object.assign(car,{x:pc.x,y:pc.y,z:origin.z,heading,garageId:pc.garageId??null,storyToken:pc.storyToken??null,health:pc.health??100,vx:0,vy:0,vz:0,r:0,speed:0,steer:0,pitch:0,roll:0,engine:false,placed:true,fuelLitres:normalizedFuel(kind,pc.fuelLitres,'saved:'+pc.x+':'+pc.y),fuelEmptyNotified:false});
@@ -1540,34 +1605,6 @@ body:not(.game) #hud{top:112px}body:has(#loading:not([hidden])) #ow-wanted,body:
       Object.assign(me,{x:car.x,y:car.y,z:car.z+.3,heading:car.heading,vx:0,vy:0,vz:0,speed:0,drawZ:null,grounded:true});
     }
     return true;
-  }
-  // Closed-world fictional dispatch. Reuse the existing service traffic and
-  // rendering pools; only one incident is active and no real numbers/routes exist.
-  const emergency=new EmergencyCalls(),flameGroup=new THREE.Group();root.add(flameGroup);
-  const flameGeo=new THREE.ConeGeometry(.27,.85,7),flameMat=new THREE.MeshBasicMaterial({color:0xff8130,transparent:true,opacity:.84});
-  for(let i=0;i<7;i++){const m=new THREE.Mesh(flameGeo,flameMat);m.position.set(Math.sin(i*2.4)*.45,.3,Math.cos(i*2.4)*.45);flameGroup.add(m);}
-  const sprayGeo=new THREE.BufferGeometry(),sprayPositions=new Float32Array(42*3);
-  sprayGeo.setAttribute('position',new THREE.BufferAttribute(sprayPositions,3));const sprayMesh=new THREE.Points(sprayGeo,new THREE.PointsMaterial({color:0xc1e6ff,size:.095,transparent:true,opacity:.7,depthWrite:false}));root.add(sprayMesh);sprayMesh.name='fictional-fire-water';sprayMesh.frustumCulled=false;
-  flameGroup.visible=sprayMesh.visible=false;let splashT=0,touchSpray=false,keySpray=false;
-  addEventListener('keydown',e=>{if(e.key.toLowerCase()==='y'&&driving&&car.service==='fire'&&!storyLayer.phoneOpen&&!gps?.opened&&!api.busy?.()&&!e.target?.matches?.('input,textarea,select,[contenteditable=true]')){e.preventDefault();keySpray=true;}});
-  addEventListener('keyup',e=>{if(e.key.toLowerCase()==='y')keySpray=false;});addEventListener('blur',()=>{touchSpray=keySpray=false;});
-  const sprayButton=document.createElement('button');sprayButton.type='button';sprayButton.textContent='Spray water';sprayButton.setAttribute('aria-label','Spray water');sprayButton.hidden=true;sprayButton.style.cssText='position:fixed;right:20px;bottom:128px;z-index:8;padding:13px;border-radius:14px;border:1px solid #b1e3fc;background:#244354ee;color:white;font:600 14px system-ui;touch-action:none';document.body.appendChild(sprayButton);
-  sprayButton.addEventListener('pointerdown',e=>{sprayButton.setPointerCapture?.(e.pointerId);touchSpray=true;});for(const ev of ['pointerup','pointercancel','lostpointercapture'])sprayButton.addEventListener(ev,()=>touchSpray=false);
-  function callEmergency(role){if(!me.ready||api.review||api.storyPreview||api.demoCar||!loaded(me.x,me.y)){toast('Emergency services are available outdoors in free roam.');return false;}
-    const ok=emergency.call(role,driving?car:me);toast(ok?'In-game dispatch: request received.':'An in-game response is already pending.');return ok;}
-  function emergencyVisuals(dt,now){
-    const a=emergency.active,unit=a&&traffic.cars.find(c=>c.id===a.unit),onScene=a?.state==='on scene';flameGroup.visible=a?.role==='fire'&&loaded(a.x,a.y);
-    if(flameGroup.visible){flameGroup.position.copy(V3(a.x,a.y,walkGroundAt(a.x,a.y)));const k=Math.max(.05,a.remaining/9);flameGroup.scale.setScalar(.5+.5*k);for(let i=0;i<flameGroup.children.length;i++)flameGroup.children[i].scale.y=k*(.75+.3*Math.sin(now*9+i));}
-    const fireDrive=driving&&car.service==='fire'&&!boarding;const modal=storyLayer.phoneOpen||gps?.opened||shopOpen||api.busy?.()||!menu.hidden;
-    sprayButton.hidden=!(fireDrive&&!modal);if(!fireDrive||modal){touchSpray=keySpray=false;}
-    const playerSpray=fireDrive&&!modal&&(keySpray||touchSpray||!!rawPad()?.buttons[2]?.pressed);const aiSpray=unit&&onScene&&a.role==='fire';
-    sprayMesh.visible=!!(playerSpray||aiSpray);splashT=Math.max(0,splashT-dt);
-    if(!sprayMesh.visible)return;
-    const source=playerSpray?car:unit,angle=playerSpray?car.heading:Math.atan2(a.y-unit.y,a.x-unit.x),dx=Math.cos(angle),dy=Math.sin(angle),z=vehicleGroundAt(source.x,source.y)+2.3;
-    for(let i=0;i<42;i++){const t=((i/42+now*.6)%1),side=Math.sin(i*2.4)*t*.7,j=i*3;const r=1.6+t*7;const p=V3(source.x+dx*r-dy*side,source.y+dy*r+dx*side,z+.7*Math.sin(t*Math.PI)-t*1.5);sprayPositions[j]=p.x;sprayPositions[j+1]=p.y;sprayPositions[j+2]=p.z;}
-    sprayGeo.attributes.position.needsUpdate=true;
-    if(playerSpray&&splashT===0){splashT=.7;for(const p of sprayContacts(car,traffic.peds,(x,y)=>[.25,.5,.75,1].some(t=>{const a=car.x+(x-car.x)*t,b=car.y+(y-car.y)*t;return colliderHit(a,b,walkGroundAt(a,b)+.5);})))traffic.knock(p,car.x,car.y,1.5);
-      if(a?.role==='fire'&&Math.hypot(a.x-car.x,a.y-car.y)<9)a.remaining=Math.max(0,a.remaining-.6);}
   }
   const storyLayer=createStory({root,store,gps,interior:api.storyInterior,personalProgression,explorer,say,toast,keys,loaded,sideMissions:sideLayer,emergencyCall:callEmergency,emergencyStatus:()=>emergency.status(),previewMission:api.storyPreview,groundAt:walkGroundAt,makeActor:pedModel,humanoidReady,assignVehicle:assignStoryVehicle,vehicleLocation:()=>car.placed?{x:car.x,y:car.y}:null,storyWeather:api.storyWeather,storyTime:api.storyTime,storyStart:api.storyStart,saveNow:api.saveNow,claimReward:(id,amount)=>police.claimReward(id,amount),fightWalkable:(x,y)=>nav.walkable(x,y)&&api.sidewalkAt?.(x,y)!=='vehicle',encounterHurt:amount=>police.hurt(amount,'story encounter'),encounterHit:()=>{api.shake?.(.12);thump.thud(.3);},phoneHour:()=>api.world?.().hour,phoneWorld:()=>api.world?.(),socialBlocked:()=>!!(api.review||api.demoCar||api.busy?.()||api.failureActive?.()||!!sideLayer.core.mission||!!job),faceWork:t=>{if(Math.hypot(me.x-t.x,me.y-t.y)>.1)me.heading=Math.atan2(t.y-me.y,t.x-me.x);me.speed=0;me.vx=me.vy=0;},
     resolveWalk:(x,y)=>{
