@@ -3,6 +3,8 @@
 'use strict';
 (() => {
   const source = new URL(document.currentScript.src), here = new URL('./',source).href, real = window.fetch.bind(window), memo = new Map();
+  // Build-time registry only; older releases and desktop retain ordinary files.
+  const packedProps=/* ROC_PACKED_PROPS_START */{}/* ROC_PACKED_PROPS_END */;
   const version=source.searchParams.get('v');
   const asset = rel => {const u=new URL(rel,here);if(version)u.searchParams.set('v',version);return u.href;};
   const mapAsset = rel => asset('map/'+rel);
@@ -185,8 +187,35 @@
     if (x.pathname.startsWith('/api/prop/')) return mapAsset('props/'+x.pathname.slice(10));
     return 'data:,'; // photos that are not published: the game falls back to its painted look
   }
+  // Three FileLoader uses Request objects and relative glTF buffer URIs.
+  // Match only exact local manifest entries; unrelated requests stay untouched.
+  const propPrefix=new URL('map/props/',here).pathname, hasPackedProps=Object.keys(packedProps).length>0;
+  async function packedProp(local, input, init) {
+    if(local.origin!==source.origin||!local.pathname.startsWith(propPrefix))return null;
+    const name=decodeURIComponent(local.pathname.slice(propPrefix.length)),entry=Object.hasOwn(packedProps,name)?packedProps[name]:null;
+    if(!entry)return null;
+    const method=(init?.method||input?.method||'GET').toUpperCase();
+    if(method!=='GET')return null;
+    const transport=mapAsset('props/'+name+'.gz');
+    const r=await real(transport,{signal:init?.signal||input?.signal,credentials:init?.credentials||input?.credentials||'same-origin',cache:init?.cache||input?.cache||'default'});
+    if(!r.ok)return r;
+    const b=new Uint8Array(await r.arrayBuffer());
+    // Native stream on current browsers; existing bundled fflate is the
+    // exact-byte fallback on older browser engines. Keep no decoded-asset
+    // cache: Three's existing loader already deduplicates requests and the
+    // browser caches compressed versioned transport, not a second RAM copy.
+    let body=b;
+    if(b[0]===31&&b[1]===139){
+      if(typeof DecompressionStream==='function')body=new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'));
+      else {const {gunzipSync}=await import(asset('vendor/fflate.module.js'));body=gunzipSync(b);}
+    }
+    const type=name.endsWith('.gltf')?'model/gltf+json':name.endsWith('.glb')?'model/gltf-binary':'application/octet-stream';
+    return new Response(body,{headers:{'Content-Type':type,'Content-Length':String(entry.bytes)}});
+  }
   window.ROC = {url, web: true};
   window.fetch = (input, init) => { const u = typeof input === 'string' ? input : input instanceof URL ? input.href : null; if (u?.startsWith('/api/')) { const x = new URL(u, 'http://x'); return Promise.resolve(api(x.pathname, x.searchParams, (init?.method || 'GET').toUpperCase())); } // Keep release.json uncached/version-independent so it always detects updates.
+    const requestUrl=u||(typeof Request!=='undefined'&&input instanceof Request?input.url:null);
+    if(requestUrl&&hasPackedProps){const local=new URL(requestUrl,here);if(local.origin===source.origin&&local.pathname.startsWith(propPrefix)&&Object.hasOwn(packedProps,decodeURIComponent(local.pathname.slice(propPrefix.length))))return packedProp(local,input,init).then(r=>r||real(input,init));}
     if(u){const local=new URL(u,here);if(local.href.startsWith(here)&&['gameplay.json','city_families.json'].includes(local.pathname.slice(new URL(here).pathname.length)))return real(asset(local.href),init);}
     return real(input, init); };
   addEventListener('DOMContentLoaded', () => { // without 3D graphics the game code cannot even start: say so
