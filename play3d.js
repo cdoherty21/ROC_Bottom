@@ -7,6 +7,7 @@ import {lens,grain} from '/lens.js';
 import {coat,air,coatScene,wear,setSunlight} from '/surface.js';
 import {ShaftPass} from '/shafts.js';
 import {SnowVolumePass} from '/weather_volume.js';
+import {mountRiverside} from './public_interior3d.js';
 import {mountSibley,mercantileDoor} from './sibley.js';
 import {interiors} from '/interiors.js';
 import {GREG_DEPOT,depotCleared,gregDoorNear,buildGregDepot} from '/greg_depot.mjs';
@@ -486,6 +487,7 @@ function prepareStreaming() {
   tickGrass(scene,camera,{low:LOW,dt:camDt,season:WEATHER?.season,enabled:QUALITY.trees});
   tickCrops(scene,camera,{low:LOW,season:WEATHER?.season,enabled:QUALITY.trees});
   sibleyHall.tick(camera,me);
+  riversideHall.tick(camera,me);
   tickPhotoreal(camera); tickProps(camera); tickSurveyObjects(camera,{low:LOW}); tickPlace(performance.now());
 }
 function present() {
@@ -2811,8 +2813,8 @@ function colliderHit(x, y, z, radius=RADIUS) {
       if(Number.isFinite(b.r)||b.group===COLLISION_GROUPS.VEHICLE||b.group===COLLISION_GROUPS.WORLD){if(pointHitsPrism(x,y,z,b,radius))return true;continue;}
       const [a, bb, cc, d] = b.box;
       if (x < a - radius || x > cc + radius || y < bb - radius || y > d + radius || z > b.top - (b.barrier ? .02 : .2) || Number.isFinite(b.base) && z < b.base - .2) continue;
-      if (b.civic==='osm-way-108356292' && z<36.73 && z>10 && !OW?.driving) {
-        const hit=sibleyHall.hit(x,y,z);
+      {
+        const hit=roomHit(b,x,y,z);
         if(hit===true) return true;
         if(hit===false) continue;
       }
@@ -2833,8 +2835,7 @@ function* collisionCandidates(x,y){
  if(SHARED?.colliders)yield* SHARED.colliders;
 }
 function interiorDecision(b,x,y,feet,height=CHARACTER.height){
- if(b.civic!=='osm-way-108356292'||feet>=36.73||feet<=10||OW?.driving)return null;
- const q=[feet+.35,feet+height*.5,feet+height-.35].map(z=>sibleyHall.hit(x,y,z));
+ const q=[feet+.35,feet+height*.5,feet+height-.35].map(z=>roomHit(b,x,y,z));
  return q.includes(true)?true:q.every(v=>v===false)?false:null;
 }
 function characterSolid(x,y,z,{ignoreVehicle=null,includeOccupied=false}={}){
@@ -2848,7 +2849,7 @@ function characterSolid(x,y,z,{ignoreVehicle=null,includeOccupied=false}={}){
 function characterPointSolid(x,y,z){
  for(const b of collisionCandidates(x,y)){
   if(physics.isBroken(b)||!pointHitsPrism(x,y,z,b))continue;
-  if(b.civic==='osm-way-108356292'&&z<36.73&&z>10&&!OW?.driving&&sibleyHall.hit(x,y,z)===false)continue;
+  if(roomHit(b,x,y,z)===false)continue;
   return true;
  }
  return !!OW?.vehicleCollisionShapes?.(x,y,z).some(b=>pointHitsPrism(x,y,z,b));
@@ -2873,7 +2874,7 @@ function vehicleHullHit(poly,base,top){
 function preparePhysics(actor,driving=false){
  const x=actor.x,y=actor.y,z=actor.z, radius=driving?42:30, seen=new Set();
  if(!Number.isFinite(z))return;
- const staticKey=[driving,Math.floor(x/8),Math.floor(y/8),physicsSceneRevision,SHARED?.colliders?.length??0,sibleyHall.height(x,y,z)!==null].join(':');
+ const staticKey=[driving,Math.floor(x/8),Math.floor(y/8),physicsSceneRevision,SHARED?.colliders?.length??0,interiorFloorAt(x,y,z)!==null].join(':');
  if(staticKey!==physicsStaticKey){
   physicsStaticKey=staticKey;
  for(const c of chunks.values()){
@@ -3085,7 +3086,7 @@ function supportFaces(support,i,j){
 }
 function renderedGroundFaces(i,j,z,mode){
  const x=i*8+4,y=j*8+4;
- if(!world||!loaded(x,y)||Water.nearDeck(x,y,7)!==null||FLIGHT?.near(x,y,7)||sibleyHall.height(x,y,z)!==null)return null;
+ if(!world||!loaded(x,y)||Water.nearDeck(x,y,7)!==null||FLIGHT?.near(x,y,7)||interiorFloorAt(x,y,z)!==null)return null;
  const size=world.size,ids=new Set();
  for(const dx of [-4,3.99999])for(const dy of [-4,3.99999])ids.add(size+':'+Math.floor((x+dx)/size)+':'+Math.floor((y+dy)/size));
  const faces=[];for(const id of ids){const r=renderedSupport(chunks.get(id));if(!r)return null;faces.push(...supportFaces(r,i,j));}
@@ -3141,6 +3142,7 @@ function groundSurfaceAt(x,y,kindOnly=false){
 Water.setRailGround((x,y)=>Water.waterAt(x,y)||!loaded(x,y)?null:groundSurfaceAt(x,y));
 function walkGroundAt(x,y,z){
   const ground=groundSurfaceAt(x,y), ref=Number.isFinite(z)?z:(Water.waterAt(x,y)?Infinity:ground+.65);
+  const riverside=riversideHall.height(x,y,Number.isFinite(z)?z:ground+.65);if(riverside!==null)return riverside;
   if(x>-855&&x<-716&&y>505&&y<615){
     const floor=sibleyHall.height(x,y,Number.isFinite(z)?z:ground+.65);
     if(floor!==null)return floor;
@@ -3190,7 +3192,7 @@ const steps = new Footsteps();let previousSwim=false,swimDistance=0,swimXY=null;
 // Solid for the mover: buildings, parked cars and walls (colliderHit), and bridge rails.
 const moveEnv = {exactGround:true,solid: characterPointSolid, capsuleSolid: characterSolid, physicsMove: (m,dx,dy,dz)=>{
  if(!loaded(m.x+dx,m.y+dy)||Water.railBlocks(m.x,m.y,m.x+dx,m.y+dy,m.z))return {x:m.x,y:m.y,z:m.z,dx:0,dy:0,dz:0,blocked:true,grounded:m.grounded};
- if(sibleyHall.height(m.x,m.y,m.z)!==null||sibleyHall.height(m.x+dx,m.y+dy,m.z)!==null)return null; // authored interior/elevator
+ if(interiorFloorAt(m.x,m.y,m.z)!==null||interiorFloorAt(m.x+dx,m.y+dy,m.z)!==null)return null; // authored interior/elevator
  return physics.moveCharacter(m,dx,dy,dz,m.grounded,true);
 }, rail: (x,y,nx,ny,z)=>Water.railBlocks(x,y,nx,ny,z), ground: (x, y, z) => walkGroundAt(x, y, z), loaded: (x, y) => loaded(x, y)};
 let lookTarget = null; // where Connor's head turns (play3d sets it from points of interest)
@@ -3198,7 +3200,7 @@ let lookTarget = null; // where Connor's head turns (play3d sets it from points 
 // coarse street-strip fallback, without changing collision or nav surfaces.
 function surfaceAt(x,y,z=me.z){
   const w=Water.waterAt(x,y),deck=Water.deckAt(x,y,z+.35);
-  if(sibleyHall.height(x,y,z)!==null)return 'concrete';
+  if(interiorFloorAt(x,y,z)!==null)return 'concrete';
   const damp=WEATHER&&WET.value>.4?'-wet':'',covered=base=>snowFootstepSurface(base+damp,SNOW.value);
   if(deck!==null&&Math.abs(z-deck)<.45){const rd=Water.roadDeckAt(x,y,z+.35);return (rd!==null&&Math.abs(z-rd)<.45?'asphalt':'concrete')+damp;}
   if(w&&z<w.level+.15)return 'water';
@@ -3508,7 +3510,7 @@ function safeWaypointSpawn(tx,ty) {
         if(best&&score>=best.score)continue;
         const z=walkGroundAt(x,y);
         if(!Number.isFinite(z)||(typeof characterSolid==='function'?characterSolid(x,y,z,{includeOccupied:true}):[.15,.9,1.65].some(h=>colliderHit(x,y,z+h,.45))))continue;
-        if(x>-855&&x<-716&&y>505&&y<615&&sibleyHall.height(x,y,z)!==null)continue;
+        if(x>-855&&x<-716&&y>505&&y<615&&interiorFloorAt(x,y,z)!==null)continue;
         best={x,y,z,score,heading:Math.atan2(dy,dx)};
       }
     }
@@ -3673,6 +3675,9 @@ function reviewFrame(now,dt){
   requestAnimationFrame(loop);
 }
 const sibleyHall = mountSibley(THREE,scene,LOW);
+const riversideHall=mountRiverside(THREE,scene,()=>{const e=photoreal('osm-way-108282591');return !!(e?.level>0&&e.publicDoor);});
+const interiorFloorAt=(x,y,z)=>riversideHall.height(x,y,z)??sibleyHall.height(x,y,z);
+function roomHit(b,x,y,z){if(OW?.driving)return null;if(b.civic==='osm-way-108282591')return riversideHall.hit(x,y,z);if(b.civic==='osm-way-108356292'&&z<36.73&&z>10)return sibleyHall.hit(x,y,z);return null;}
 const missionInteriorSites={home:'a1Home',depot:'a1Depot',freight:'a1Freight',pittsford:'a1Pittsford',estate:'a1Irondequoit',casino:'a1Casino'};
 const storyInterior=createStoryInteriorRuntime(THREE,{canvas,renderer,keys,hero:()=>hero,anim:()=>heroAnim,world:scene,story:()=>OW?.story,companion:()=>OW?.ringo,toast,
   saveNow:writeSave,input:()=>input,paused:()=>!SHELL?.playing||!!SHELL?.paused,wakeVisible:()=>!TRAVEL&&travelEl.style.opacity==='0'&&travelEl.style.pointerEvents==='none',
@@ -4493,6 +4498,6 @@ function setView(v) {
   if (v?.hero) { [me.x, me.y] = v.hero; me.z = groundAt(me.x, me.y); hero.root.visible = true; } // pictures with the player in them
 }
 let lowCeiling = 9;
-window.roc3d = {rail,storyInterior:()=>storyInterior,crops:cropStats,setCropsEnabled,get flight(){return FLIGHT;},audio:audioDiagnostics,audioSurfaceAt:surfaceAt,streetDetailStats:surveyDetailStats,utilityStreetscape:()=>utilityStreetscape.stats(),sewer:()=>sewers,physics:()=>physics.stats(),failure:()=>failure.sample(),failureAudio,buildings: photorealStats, place: placeAround, kit: () => KIT, pavement: () => PAVE, relief: () => STREET_RELIEF, travel: () => TRAVEL, respawnAt, ow: () => OW, gps: () => gps, weather: () => WEATHER, radio: () => RADIO, shell: () => SHELL, shared: () => SHARED, build: () => BUILD, quality: qualityMode, search: q => SHARED?.search(q) || [], markTarget, gotoTarget, frameStats, me, cam, keys, tapped, rig, anim: () => heroAnim, clock: () => CLOCK, writeSave, step: update, setView, renderReview:present, horizon:()=>streetHorizon, water: Water, hydroFx, camera, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, vehicleGroundAt, characterSolid, vehicleHullHit, effects: want => { if (want && 'shafts' in want && shafts) shafts.wanted = !!want.shafts; if(want&&'snowVolume' in want&&snowVolume)snowVolume.wanted=!!want.snowVolume; return {snowVolume:!!snowVolume?.enabled,snowVolumeSize:snowVolume?[snowVolume.volume.width,snowVolume.volume.height]:null,ao: !!ao?.enabled, shafts: !!shafts?.enabled, mirror: REFLECT_ON, pixelRatio: currentPixelRatio}; }, walkGround: walkGroundAt, colliderHit, QUALITY, pickBuilding, lookFor, placeProps, windowRects};
+window.roc3d = {riverside:()=>riversideHall,rail,storyInterior:()=>storyInterior,crops:cropStats,setCropsEnabled,get flight(){return FLIGHT;},audio:audioDiagnostics,audioSurfaceAt:surfaceAt,streetDetailStats:surveyDetailStats,utilityStreetscape:()=>utilityStreetscape.stats(),sewer:()=>sewers,physics:()=>physics.stats(),failure:()=>failure.sample(),failureAudio,buildings: photorealStats, place: placeAround, kit: () => KIT, pavement: () => PAVE, relief: () => STREET_RELIEF, travel: () => TRAVEL, respawnAt, ow: () => OW, gps: () => gps, weather: () => WEATHER, radio: () => RADIO, shell: () => SHELL, shared: () => SHARED, build: () => BUILD, quality: qualityMode, search: q => SHARED?.search(q) || [], markTarget, gotoTarget, frameStats, me, cam, keys, tapped, rig, anim: () => heroAnim, clock: () => CLOCK, writeSave, step: update, setView, renderReview:present, horizon:()=>streetHorizon, water: Water, hydroFx, camera, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, vehicleGroundAt, characterSolid, vehicleHullHit, effects: want => { if (want && 'shafts' in want && shafts) shafts.wanted = !!want.shafts; if(want&&'snowVolume' in want&&snowVolume)snowVolume.wanted=!!want.snowVolume; return {snowVolume:!!snowVolume?.enabled,snowVolumeSize:snowVolume?[snowVolume.volume.width,snowVolume.volume.height]:null,ao: !!ao?.enabled, shafts: !!shafts?.enabled, mirror: REFLECT_ON, pixelRatio: currentPixelRatio}; }, walkGround: walkGroundAt, colliderHit, QUALITY, pickBuilding, lookFor, placeProps, windowRects};
 start().catch(e => { if(SHELL)SHELL.bootFailed?.(String(e.message||e));else $('loading').textContent='3D view failed to start: '+String(e.message||e);console.error(e); });
 

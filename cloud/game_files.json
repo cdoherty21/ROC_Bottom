@@ -1,4 +1,6 @@
 {
+  "/public_interior.mjs": "public_interior.mjs",
+  "/public_interior3d.js": "public_interior3d.js",
   "/ambient_stops.mjs": "ambient_stops.mjs",
   "/failure_state.mjs": "failure_state.mjs",
   "/failure_body.mjs": "failure_body.mjs",

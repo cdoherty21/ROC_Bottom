@@ -1,0 +1,47 @@
+"""Actual same-world Riverside threshold and original Sibley entry. Only exterior
+fixture position is set before keyboard movement; never set indoor player coordinates."""
+import json, math, os, pathlib, shutil, sys, threading, http.server
+from playwright.sync_api import sync_playwright
+site=pathlib.Path(sys.argv[1]).resolve();out=pathlib.Path(sys.argv[2]);out.mkdir(exist_ok=True)
+class Handler(http.server.SimpleHTTPRequestHandler):
+ def log_message(self,*a):pass
+server=http.server.ThreadingHTTPServer(('127.0.0.1',0),lambda *a,**kw:Handler(*a,directory=str(site),**kw))
+threading.Thread(target=server.serve_forever,daemon=True).start()
+url=f'http://127.0.0.1:{server.server_address[1]}/?quality=low'
+report={};errors=[]
+def save(k,v):report[k]=v;(out/'report.json').write_text(json.dumps(report,indent=2));print(k,v,flush=True)
+try:
+ with sync_playwright() as pw:
+  browser=pw.chromium.launch(executable_path=shutil.which('google-chrome') or shutil.which('chromium'),headless=True,args=['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'])
+  page=browser.new_page(viewport={'width':1024,'height':700});page.on('pageerror',lambda e:errors.append(str(e)))
+  def wait(s,arg=None,timeout=180000):return page.wait_for_function(s,arg=arg,timeout=timeout,polling=100)
+  def ready():
+   page.wait_for_selector('#gs-start:not(.gs-hide)',timeout=240000);page.locator('#gs-free-roam').click()
+   wait('window.roc3d?.renderer')
+   page.evaluate('()=>{const r=roc3d.renderer;if(!r.__qaDraw){r.__qaDraw=r.render.bind(r);r.render=()=>{}}}')
+   wait('roc3d.me.ready&&!roc3d.travel()&&document.getElementById("gs-loading").classList.contains("gs-hide")')
+  page.goto(url,wait_until='domcontentloaded',timeout=120000);ready()
+  def shot(name):
+   page.evaluate('()=>{const r=roc3d;r.renderer.__qaDraw(r.scene,r.camera)}')
+   page.screenshot(path=str(out/(name+'.png')),timeout=60000)
+  def pose():return page.evaluate('()=>({x:roc3d.me.x,y:roc3d.me.y,z:roc3d.me.z,room:roc3d.storyInterior().active,travel:!!roc3d.travel()})')
+  def move(k,pred,arg):
+   page.keyboard.down(k)
+   try:wait(pred,arg,60000)
+   finally:page.keyboard.up(k)
+  a=math.radians(16.645)
+  def xy(u,v):return [-1061.3+u*math.cos(a)-v*math.sin(a),274+u*math.sin(a)+v*math.cos(a)]
+  x,y=xy(27.4,124)
+  page.evaluate('([x,y])=>roc3d.respawnAt({x,y,name:"Riverside exterior QA"},["Riverside exterior QA"])',[x,y]);wait('!roc3d.travel()&&roc3d.riverside().ready()')
+  page.evaluate('''([x,y,yaw])=>{const r=roc3d,m=r.me,z=r.walkGround(x,y);if(r.characterSolid(x,y,z))throw Error("exterior fixture blocked");Object.assign(m,{x,y,z,drawZ:z,vx:0,vy:0,vz:0,speed:0,grounded:true,heading:yaw+Math.PI/2});r.cam.yaw=yaw;r.rig.touched(performance.now());}''',[x,y,a+math.pi])
+  pred='''v=>{const r=roc3d,m=r.me,a=16.645*Math.PI/180,u=-(m.x+1061.3)*Math.sin(a)+(m.y-274)*Math.cos(a);return v[0]*(u-v[1])<0}'''
+  save('street',pose());shot('riverside-street')
+  move('w',pred,[1,112]);p=pose();assert not p['room'] and not p['travel'] and abs(p['z']-5.31)<.15,p
+  save('hall',p);shot('riverside-hall')
+  assert page.evaluate('roc3d.writeSave()')
+  page.reload(wait_until='domcontentloaded',timeout=120000);ready();wait('roc3d.riverside().ready()');p2=pose();save('reload',p2);assert math.hypot(p['x']-p2['x'],p['y']-p2['y'])<2,(p,p2)
+  page.evaluate('''a=>{roc3d.cam.yaw=a+Math.PI;roc3d.rig.touched(performance.now());}''',a)
+  move('s',pred,[-1,123.5]);save('streetExit',pose());shot('riverside-exit')
+  assert not errors,errors;save('result','PASS');browser.close()
+except BaseException as e:save('failure',str(e));save('errors',errors);raise
+finally:server.shutdown()
