@@ -106,5 +106,5 @@ export function turfNeedsConform(tri,heightAt,lift=.07){
   const [a,b,c]=tri,h=[heightAt(...a),heightAt(...b),heightAt(...c)];
   if(!h.every(Number.isFinite))return false;
   const threshold=Math.max(.015,lift*.5);
-  return turfWeights.some(([u,v,w])=>heightAt(a[0]*u+b[0]*v+c[0]*w,a[1]*u+b[1]*v+c[1]*w)-(h[0]*u+h[1]*v+h[2]*w)>threshold);
+  return turfWeights.some(([u,v,w])=>Math.abs(heightAt(a[0]*u+b[0]*v+c[0]*w,a[1]*u+b[1]*v+c[1]*w)-(h[0]*u+h[1]*v+h[2]*w))>threshold);
 }

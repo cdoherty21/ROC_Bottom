@@ -77,17 +77,25 @@ const GRASS = `
 // Ground steeper than about 48 degrees holds no lawn: along the Genesee it is bedrock. Beds of shale and limestone run level through the cliffs,
 // harder ones stand out paler, with ferns and grass on the ledges. Bed thickness and colour follow photographs of High Falls; where each bed lies is generated.
 const CLIFF = `
-  vec3 gcUp = normalize(cross(dFdx(vGc), dFdy(vGc))); float gcSteep = smoothstep(.69, .50, abs(gcUp.y));
+  // Interpolated world normal is continuous over native terrain vertices.
+  // The old derivative-normal threshold painted whole triangles concrete.
+  #ifdef FLAT_SHADED
+    vec3 gcUp = normalize(cross(dFdx(vGc),dFdy(vGc)));
+  #else
+    vec3 gcUp = inverseTransformDirection(normalize(vNormal),viewMatrix);
+  #endif
+  float gcSteep = 1. - smoothstep(.48,.76,abs(gcUp.y));
   if (gcSteep > .001) {
     float gcAlong = abs(gcUp.x) > abs(gcUp.z) ? vGc.z : vGc.x, gcPx = max(fwidth(vGc.y), .001), gcH = vGc.y + .5 * gcNoise(vec2(gcAlong * .045, 3.)) + .12 * gcNoise(vec2(gcAlong * .6, vGc.y * .4));
     float gcBed = floor(gcH / .85), gcIn = fract(gcH / .85), gcThin = gcNoise(vec2(gcAlong * .09, gcH * 5.5)), gcHard = step(.66, gcHash(vec2(gcBed, 7.)));
-    float gcJoint = smoothstep(.06, .0, abs(fract(gcAlong * .31 + gcHash(vec2(gcBed, 2.)) * 9.) - .5)) * gcHard * (1. - smoothstep(.1, .5, gcPx));
+    float gcJoint = (1.-smoothstep(.0,.06, abs(fract(gcAlong * .31 + gcHash(vec2(gcBed, 2.)) * 9.) - .5))) * gcHard * (1. - smoothstep(.1, .5, gcPx));
     vec3 gcRock = mix(vec3(.105, .098, .088), vec3(.205, .186, .158), gcHard * .8 + .2 * gcHash(vec2(gcBed, 1.))) * (.72 + .56 * mix(.5, gcThin, 1. - smoothstep(.15, .8, gcPx)));
-    gcRock *= 1. - .45 * smoothstep(.16, .0, gcIn) * (1. - smoothstep(.3, 1.2, gcPx)) - .35 * gcJoint; gcRock *= mix(.78, 1.12, gcNoise(vec2(gcAlong * .05, vGc.y * .07)));
+    gcRock *= 1. - .45 * (1.-smoothstep(.0,.16,gcIn)) * (1. - smoothstep(.3, 1.2, gcPx)) - .35 * gcJoint; gcRock *= mix(.78, 1.12, gcNoise(vec2(gcAlong * .05, vGc.y * .07)));
     gcRock = mix(gcRock, gcRock * vec3(1.18, .98, .80), .6 * gcNoise(vec2(gcAlong * .03 + 9., vGc.y * .11))); gcRock *= mix(1., .62, rocGcWet);
     float gcFern = smoothstep(.60, .76, gcNoise(vec2(gcAlong * .16, vGc.y * .34) + 4.)) * .7; 
-    // Beside the expressways (the Inner Loop trench, and anywhere south of the gorge) a face this steep is a poured retaining wall, not bedrock.
-    float gcTrench = max(step(vGc.z, -540.) * step(-1075., vGc.z) * step(-1230., vGc.x) * step(vGc.x, 140.), step(-640., vGc.z)), gcPour = gcHash(vec2(floor(gcAlong / 4.9), 5.)), gcJ = min(fract(gcAlong / 4.9), 1. - fract(gcAlong / 4.9)) * 4.9, gcL = min(fract(vGc.y / 1.22), 1. - fract(vGc.y / 1.22)) * 1.22;
+    // No invented wall solely from latitude or slope: source ground pigment
+    // controls the transition; actual mapped retaining walls have their own mesh.
+    float gcTrench = smoothstep(.27,.72,gc.x)*(1.-gcFarm), gcPour = gcHash(vec2(floor(gcAlong / 4.9), 5.)), gcJ = min(fract(gcAlong / 4.9), 1. - fract(gcAlong / 4.9)) * 4.9, gcL = min(fract(vGc.y / 1.22), 1. - fract(vGc.y / 1.22)) * 1.22;
     vec3 gcWall = vec3(.335, .318, .285) * (.86 + .2 * gcPour) * (.84 + .3 * gcNoise(vec2(gcAlong * .5, vGc.y * .6)));
     gcWall *= 1. - .5 * (1. - smoothstep(.0, .035, gcJ)) * (1. - smoothstep(.1, .6, gcPx)) - .14 * (1. - smoothstep(.0, .03, gcL)) * (1. - smoothstep(.05, .3, gcPx));
     gcWall = mix(gcWall, vec3(.13, .122, .105), smoothstep(.52, .86, gcNoise(vec2(gcAlong * 2.3, vGc.y * .16))) * .55); gcWall = mix(gcWall, vec3(.43, .42, .39), smoothstep(.60, .9, gcNoise(vec2(gcAlong * 1.1 + 31., vGc.y * .22))) * .3) * mix(1., .6, rocGcWet);
