@@ -112,6 +112,19 @@ export function officerModel(i, agency='city') {
   }
   const rig=makeHuman(look,{shadows:false,detail:false});rig.root.userData.anim=new Animator(rig,{seed:i*2.3,walk:1.4,run:5});rig.root.userData.pedRig=rig;rig.root.userData.actorHeight=base.height;rig.root.userData.patrolAgency=state?'state':'city';return rig.root;
 }
+// Generic fictional firefighters; same actor skeleton and animation library.
+export function firefighterModel(i){
+  const base=CIVILIANS[i%CIVILIANS.length],look={...base,name:undefined,beard:false,glasses:undefined,
+    hoodie:0x33393d,jeans:0x2f353a,shoe:0x131719,sole:0x15191b,hat:i%3===0?0xdab447:0x1c252c,
+    outfit:{top:'turnoutCoat',bottom:'turnoutPants',feet:'boots',hat:'fireHelmet'}};
+  if(humanoidReady()){
+    const rig=makeSkinned(look,{height:base.height,shadows:false}),g=new THREE.Group();
+    g.add(rig.root);g.userData.anim=new ClipAnimator(rig,{seed:i*2.7});rig.mixer.update(0);
+    g.userData.pedRig=rig;g.userData.actorHeight=base.height;g.userData.serviceUniform='firefighter';return g;
+  }
+  const rig=makeHuman(look,{shadows:false,detail:false});rig.root.userData.anim=new Animator(rig,{seed:i*2.7,walk:1.4,run:5});
+  rig.root.userData.pedRig=rig;rig.root.userData.actorHeight=base.height;rig.root.userData.serviceUniform='firefighter';return rig.root;
+}
 function billboard(ad) {
   const c = document.createElement('canvas'); c.width = 512; c.height = 256; const g = c.getContext('2d');
   g.fillStyle = ad.colors[0]; g.fillRect(0, 0, 512, 256); g.fillStyle = ad.colors[1]; g.textAlign = 'center';
