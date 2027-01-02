@@ -39,7 +39,8 @@ with sync_playwright() as p:
             R.effects({snowVolume:volume});W.airborne.mesh.visible=particles&&W.airborne.mesh.visible;R.renderReview();
             return {png:R.renderer.domElement.toDataURL('image/png').split(',')[1],fx:R.effects(),count:W.airborne.mesh.geometry.drawRange.count,visible:W.airborne.mesh.visible};
           }
-          const off=snap('snow',false,true),on=snap('snow',true,true);
+          const off=snap('snow',false,true);R.effects({snowVolume:true});R.renderReview();
+          const on={png:R.renderer.domElement.toDataURL('image/png').split(',')[1],fx:R.effects(),count:W.airborne.mesh.geometry.drawRange.count,visible:W.airborne.mesh.visible};
           const before=W.airborne.mesh.geometry.attributes.position.version,old=W.airborne.uniforms.windOffset.value.toArray();
           W.tick(.07);const after=W.airborne.mesh.geometry.attributes.position.version,next=W.airborne.uniforms.windOffset.value.toArray();
           const dust=snap('sun',true,true),rain=snap('rain',true,true),gloom=snap('gloom',true,true);
