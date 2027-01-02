@@ -82,7 +82,7 @@ with sync_playwright() as pw:
      page.wait_for_timeout(1300)
      # Directly use production Junctions3D update with the actual streamed
      # graph and the same loaded-map support callback used on a normal walk.
-     review=page.evaluate("""({x,y,quality,need})=>{const R=roc3d,O=R.ow(),J=O.junctions3d,G=O.graph(),at={x,y};
+     review=page.evaluate("""async ({x,y,quality,need})=>{const R=roc3d,O=R.ow(),J=O.junctions3d,G=O.graph(),at={x,y};
        R.clock().hour=13;R.clock().running=false;R.weather().set({...R.shell().settings,time:'day',weather:'sun',season:'fall',clock:'frozen'});R.weather().setSky({a:'day',b:'day',t:0});
        // Review pose fixture only. No source roads, support or colliders changed.
        const near=[...G.nodes.values()].filter(n=>Math.hypot(n.x-x,n.y-y)<110).sort((a,b)=>Math.hypot(a.x-x,a.y-y)-Math.hypot(b.x-x,b.y-y));
@@ -95,6 +95,16 @@ with sync_playwright() as pw:
        if(count>limit||J.signBatch.children.length!==2||J.signBatch.userData.atlasPixels>512*1024||J.signStats.supportChecks>J.signStats.supportBudget||posts.some(p=>R.colliderHit(p.x,p.y,p.z+.2,.08)))throw Error('budget or collision');
        const signature=J.signSignature,batch=J.signBatch;J.t=0;J.update(.01,G,0,origin);
        if(J.signSignature!==signature||J.signBatch!==batch)throw Error('unstable post selection or atlas churn');
+       const T=await import('/vendor/three.module.min.js'),Metal=J.signBatch.children[0],Faces=J.signBatch.children[1];J.signBatch.updateMatrixWorld(true);
+       // Raycast text-bearing areas on both faces of every real blade.
+       let rays=0;for(const b of J.signBatch.userData.boards)for(const hd of b.double?[b.heading,b.heading+Math.PI]:[b.heading]){
+         const nx=Math.sin(hd),nz=Math.cos(hd),ux=Math.cos(hd),uz=-Math.sin(hd);
+         for(const u of [-.32,0,.32])for(const v of [-.30,0,.30]){
+           const target=new T.Vector3(b.cx+ux*u*b.w,b.z+b.y+v*b.h,b.cz+uz*u*b.w);
+           const from=target.clone().add(new T.Vector3(nx*4,0,nz*4)),ray=new T.Raycaster(from,new T.Vector3(-nx,0,-nz),0,6);
+           const plate=ray.intersectObject(Faces,false)[0],metal=ray.intersectObject(Metal,false)[0];if(!plate||metal&&metal.distance<plate.distance-.0008)throw Error('sign lettering occluded '+JSON.stringify({kind:b.kind,u,v,hd,metal:metal?.distance,plate:plate?.distance}));rays++;
+         }
+       }
        const h=pick.kind==='street-name'?pick.names[0].heading:pick.heading,
           dx=Math.sin(h),dy=-Math.cos(h),cx=pick.x+dx*6.2,cy=pick.y+dy*6.2,
           z=pick.z+1.68,C=R.camera;
@@ -108,7 +118,7 @@ with sync_playwright() as pw:
        cap(false);const before=cap(false);cap(true);const after=cap(true);
        shadows.autoUpdate=savedAuto;shadows.needsUpdate=savedNeeds;
        const parts=J.signBatch.children.map(o=>({name:o.name,triangles:(o.geometry.index?.count||o.geometry.attributes.position.count)/3}));
-       return {pick,posts:count,stats:J.signStats,atlasPixels:J.signBatch.userData.atlasPixels,parts,before,after};
+       return {pick,posts:count,stats:J.signStats,atlasPixels:J.signBatch.userData.atlasPixels,parts,before,after,clearLetteringRays:rays};
      }""",dict(x=x,y=y,quality=quality,need='street-name' if not names_seen else 'regulatory'))
      if 'reason' in review:
       print(quality,label,review,flush=True);continue

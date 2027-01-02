@@ -197,3 +197,7 @@ export function planLocalSigns({graph,at,low=true,support=()=>null,existing=()=>
  stats.regulatoryPlaced=results.filter(v=>v.kind==='regulatory').length;
  return {posts:results.sort((a,b)=>cmp(a.key,b.key)),stats};
 }
+
+export const LOCAL_SIGN_MOUNT=Object.freeze({poleRadius:.042,bodyHalf:.012,faceDepth:.014,regulatoryOffset:.070,bladeBottom:2.765,bladePitch:.25,bladeHeight:.23});
+export function localSignMount(double,index=0){const m=LOCAL_SIGN_MOUNT;
+ return double?{offset:0,poleTop:m.bladeBottom,bracketY:-m.bladeHeight/2-(index?.010:.035),bracketH:index?.020:.070}:{offset:m.regulatoryOffset,poleTop:null,bracketY:0,bracketH:.060};}

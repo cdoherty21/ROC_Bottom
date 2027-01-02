@@ -14,7 +14,7 @@ import * as THREE from '/vendor/three.module.min.js';
 import {junction, signalFor, crossName, bladeText, walkSignal, axisOf, onewaySigns, stopsApproach, approachControl} from '/gameplay.js';
 import {PROPS} from '/reference_looks.js';
 import {observedAt} from '/street_asset_core.mjs';
-import {FINISH, armLayout, chance, downtown, routePlate, signsFor, planLocalSigns} from '/signal_detail.mjs';
+import {FINISH, armLayout, chance, downtown, routePlate, signsFor, planLocalSigns, localSignMount, LOCAL_SIGN_MOUNT} from '/signal_detail.mjs';
 import {NIGHT} from '/weather.js';
 
 const POLE = new THREE.MeshStandardMaterial({color: 0x2b2e31, metalness: .6, roughness: .45});
@@ -304,19 +304,22 @@ function buildLocalSignBatch(posts){
  if(!posts.length)return group;
  const boards=[];
  const kit=new Kit(),metal=0x969d9b,back=0xb1b6b5;
- const plate=(p,heading,y,w,h,kind,text,double=false)=>{
-  const R=new THREE.Matrix4().makeRotationY(heading).setPosition(p.x,p.z+y,-p.y);
-  kit.box(0,0,0,w,h,.024,back,R);kit.box(0,0,-.055,.11,.06,.1,metal,R);
-  boards.push({p,heading,y,w,h,kind,text,double});
+ const plate=(p,heading,y,w,h,kind,text,double=false,index=0)=>{
+  const m=localSignMount(double,index),nx=Math.sin(heading),nz=Math.cos(heading),cx=p.x+nx*m.offset,cz=-p.y+nz*m.offset;
+  const R=new THREE.Matrix4().makeRotationY(heading).setPosition(cx,p.z+y,cz);
+  kit.box(0,0,0,w,h,LOCAL_SIGN_MOUNT.bodyHalf*2,back,R);
+  // Double-faced signs mount below the lettering. Single-faced plates sit ahead of the pole.
+  kit.box(0,m.bracketY,double?0:-.055,.11,m.bracketH,.1,metal,R);
+  boards.push({p,heading,y,w,h,kind,text,double,cx,cz});
  };
  for(const p of posts){
-  const street=p.kind==='street-name',height=street?3.30:p.mph&&p.noParking?3.59:3.28;
+  const street=p.kind==='street-name',height=street?LOCAL_SIGN_MOUNT.bladeBottom:p.mph&&p.noParking?3.59:3.28;
   kit.rod(V(p.x,p.z,-p.y),V(p.x,p.z+height,-p.y),.042,.038,metal);
   kit.box(p.x,p.z+.025,-p.y,.20,.05,.20,0x97938b);
   if(street){
    for(let i=0;i<p.names.length;i++){
     const q=p.names[i],text=bladeText(q.name).slice(0,42),w=Math.max(.68,Math.min(1.78,(.8+.42*text.length)*.24));
-    plate(p,q.heading,2.88+i*.25,w,.23,downtown(p.x,p.y)?'name-blue':'name-green',text,true);
+    plate(p,q.heading,2.88+i*.25,w,LOCAL_SIGN_MOUNT.bladeHeight,downtown(p.x,p.y)?'name-blue':'name-green',text,true,i);
    }
   }else{
    if(p.mph)plate(p,p.heading,p.noParking?3.18:2.86,.61,.76,'speed',String(p.mph));
@@ -338,7 +341,7 @@ function buildLocalSignBatch(posts){
  const face=(b,r,heading)=>{
   const co=Math.cos(heading),si=Math.sin(heading),n=[si,0,co],start=pos.length/3;
   for(const [a,d] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
-   pos.push(b.p.x+co*a*b.w/2+n[0]*.014,b.p.z+b.y+d*b.h/2,-b.p.y-si*a*b.w/2+n[2]*.014);nor.push(...n);
+   pos.push(b.cx+co*a*b.w/2+n[0]*LOCAL_SIGN_MOUNT.faceDepth,b.p.z+b.y+d*b.h/2,b.cz-si*a*b.w/2+n[2]*LOCAL_SIGN_MOUNT.faceDepth);nor.push(...n);
    uv.push((r.x+(a+1)*r.w/2)/W,1-(r.y+(1-d)*r.h/2)/H);
   }
   index.push(start,start+1,start+2,start,start+2,start+3);
@@ -364,6 +367,7 @@ function buildLocalSignBatch(posts){
   c.restore();
   face(b,r,b.heading);if(b.double)face(b,r,b.heading+Math.PI);
  });
+ group.userData.boards=boards.map(({p,...b})=>({...b,z:p.z}));
  const geo=new THREE.BufferGeometry();
  for(const [name,data,size] of [['position',pos,3],['normal',nor,3],['uv',uv,2]])geo.setAttribute(name,new THREE.Float32BufferAttribute(data,size));
  geo.setIndex(index);geo.computeBoundingSphere();

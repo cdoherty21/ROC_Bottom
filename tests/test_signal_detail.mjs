@@ -1,6 +1,6 @@
 // What hangs on signal poles: turn signs only from real turn lanes, sensible spacing, repeatable choices.
 import assert from 'node:assert/strict';
-import {onlyTurns, armLayout, chance, downtown, routePlate, signsFor, publicSignRoad, speedLimitMPH, rightNoParking, planLocalSigns, LOCAL_SIGN_BUDGET} from '../signal_detail.mjs';
+import {onlyTurns, armLayout, chance, downtown, routePlate, signsFor, publicSignRoad, speedLimitMPH, rightNoParking, planLocalSigns, LOCAL_SIGN_BUDGET, LOCAL_SIGN_MOUNT, localSignMount} from '../signal_detail.mjs';
 const e = (tags, o = {}) => ({driveTags: tags, pts: [[0, 0], [0, 10]], ...o});
 assert.deepEqual(onlyTurns(e({}, {oneway: true})), {left: false, right: false});
 assert.deepEqual(onlyTurns(e({'turn:lanes': 'left||'}, {oneway: true})), {left: true, right: false});
@@ -71,3 +71,13 @@ for(const low of [true,false]){
  assert.equal(supportCalls,p.stats.supportChecks);assert.ok(supportCalls<=p.stats.supportBudget);
 }
 console.log('source-aware local signage placement and budgets ok');
+
+const mount=LOCAL_SIGN_MOUNT;
+const regMount=localSignMount(false);
+assert.ok(regMount.offset-mount.bodyHalf>mount.poleRadius,'regulatory plate back is ahead of pole');
+assert.ok(regMount.offset+.014>mount.poleRadius,'front lettering ahead of pole');
+const blade1=localSignMount(true,0),blade2=localSignMount(true,1);
+assert.equal(blade1.poleTop,mount.bladeBottom);
+assert.ok(Math.abs(blade1.bracketY+blade1.bracketH/2+mount.bladeHeight/2)<1e-9,'bracket stops at blade bottom');
+assert.ok(Math.abs(blade2.bracketY+blade2.bracketH/2+mount.bladeHeight/2)<1e-9,'upper bracket stops at blade bottom');
+assert.ok(mount.bladePitch>mount.bladeHeight,'cross blades have no intersecting surfaces');
