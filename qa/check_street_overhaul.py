@@ -14,7 +14,9 @@ for p in live.iterdir():
 for name in modules:
  s=(root/name).read_text()
  s=re.sub(r"""(['"])(/[\w./-]+\.(?:js|mjs))\1""",lambda m:m[1]+'.'+m[2].replace('.mjs','.js')+m[1],s)
- s=re.sub(r"""(\bfrom\s*)(['"])(\.\.?/[\w./-]+\.(?:js))\2""",lambda m:m[1]+m[2]+m[3]+'?v='+version+m[2],s)
+ s=re.sub(r"""(\bfrom\s*)(['"])(\.\.?/[\w./-]+\.(?:js|mjs))\2""",lambda m:m[1]+m[2]+m[3].replace('.mjs','.js')+'?v='+version+m[2],s)
+ for imported in re.findall(r"""\bfrom\s*['"](\./[\w./-]+\.js)\?v=""",s):
+  assert (live/imported).is_file(),(name,imported,'missing published module')
  (candidate/name).write_text(s)
 class Handler(http.server.SimpleHTTPRequestHandler):
  def log_message(self,*args):pass
@@ -52,13 +54,13 @@ CAPTURE="""async({view,version})=>{const R=roc3d;
  });
  const sample=[];for(let x=-12;x<=12;x+=3)for(let y=-12;y<=12;y+=3)sample.push(R.walkGround(view.x+x,view.y+y));
  R.renderer.setRenderTarget(null);R.renderer.render(R.scene,R.camera);
- const drawCount=R.renderer.info.render.calls,triCount=R.renderer.info.render.triangles,times=[],gl=R.renderer.getContext();
- for(let i=0;i<3;i++){const start=performance.now();R.renderer.render(R.scene,R.camera);gl.finish();times.push(performance.now()-start);}
- return {png,frameMs:times.sort((a,b)=>a-b)[1],tiles:[...R.stream().target].sort(),camera:R.camera.position.toArray(),walls:wallSignatures.sort(),seeds:seeds.size,groundMaterials:[...groundMaterials],contact,contactSupport:Math.max(0,...supports),cars:cars.sort((a,b)=>a[0].localeCompare(b[0])),sample,draws:drawCount,tri:triCount,effects:R.effects(),quality:R.quality}}"""
+ const drawCount=R.renderer.info.render.calls,triCount=R.renderer.info.render.triangles;
+ return {png,tiles:[...R.stream().target].sort(),camera:R.camera.position.toArray(),walls:wallSignatures.sort(),seeds:seeds.size,groundMaterials:[...groundMaterials],contact,contactSupport:Math.max(0,...supports),cars:cars.sort((a,b)=>a[0].localeCompare(b[0])),sample,draws:drawCount,tri:triCount,effects:R.effects(),quality:R.quality}}"""
 def capture(browser,path,label):
  server,url=serve(path);page=browser.new_page(viewport={'width':1024,'height':680},device_scale_factor=1);errors=[]
- page.on('pageerror',lambda e:errors.append(str(e)))
- page.on('console',lambda msg:errors.append(msg.text) if msg.type=='error' and 'shader' in msg.text.lower() else None)
+ page.on('pageerror',lambda e:(errors.append(str(e)),print(label,'page error:',str(e),flush=True)))
+ page.on('console',lambda msg:(errors.append(msg.text),print(label,'shader error:',msg.text,flush=True)) if msg.type=='error' and 'shader' in msg.text.lower() else None)
+ page.on('response',lambda res:print(label,'HTTP',res.status,res.url,flush=True) if res.status>=400 and '.js' in res.url else None)
  try:
   page.goto(url+f'?quality={quality}&hold=1&fresh=1',wait_until='domcontentloaded',timeout=120000)
   page.wait_for_selector('#gs-start:not(.gs-hide)',timeout=240000);page.locator('#gs-free-roam').click()
