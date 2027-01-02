@@ -44,6 +44,7 @@ import {SharedWorld} from '/shared3d.js';
 import * as Water from '/water3d.js';
 import {createOpenWorld} from '/open_world.js';
 import {parkingMarkings} from '/parking_layout.mjs';
+import {underpassAt,underpassFloor,underpassClip,underpassIntersects,underpassSupport,underpassBands,underpassRoof,underpassUnderside} from '/underpass_core.mjs';
 import {conformTerrainTriangle, terrainMeshHeight,seamCellTriangles,terrainNeedsSeamConform,prepareAdaptiveTerrain, barrierRing, spatialCells, cellItems} from '/road_grade_core.mjs';
 import {CHARACTER,COLLISION_GROUPS,capsuleHitsPrism,pointHitsPrism,polygonHitsPrism,ringBounds,hullRing,fixturePrism,sweepMove,breakawayKey,lightTreeBreakaway} from '/collision_core.mjs';
 import {createShell, worldFrameMode, createActorStartupGate} from '/game_shell.js';
@@ -815,6 +816,8 @@ function grassTexture() { // mown turf: uneven patches, blades in several greens
 // Grain for the aerial-photo ground: the same stones as the streets.
 const GROUND_DETAIL = GRAIN;
 const PLAZA = new THREE.MeshStandardMaterial({map: WALK.map, roughness: .95, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1}); flagstones(PLAZA, {size: 1.83, tone: [.33, .305, .27]});
+// Representative concrete for the source-mapped rail underpass, not an invented façade survey.
+const UNDERPASS_CONCRETE=new THREE.MeshStandardMaterial({map:WALK.map,color:0x9e9b92,roughness:.97,side:THREE.DoubleSide});
 // Puddles with reflections of the street (wet_reflect.js; invented puddle positions). Not on Low.
 if (!LOW) { addPuddles(ROAD, 1); addPuddles(WALK, .6); addPuddles(PLAZA, .7); } else { addLowRelief(ROAD,1); addLowRelief(WALK,.6); addLowRelief(PLAZA,.7); }
 const GRASS = new THREE.MeshStandardMaterial({map: grassTexture(), roughness: 1, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2});
@@ -1329,23 +1332,33 @@ function buildChunk(id, features, d, streets) {
   if(cropTile&&surface!==GROUND_PLAIN)cropGroundMaterial(surface,cropTile,disposables);
   if (seen) { disposables.push(seen.texture); if (cropTile) disposables.push(seen.farm = farmland(cropTile.raw)); if (surface !== GROUND_PLAIN) groundCover(surface, seen, 'lawn'); }
   const uvOf = (x, y) => [(x - x0) / size, (y - y0) / size];
+  const underpassTile=underpassIntersects(x0,y0,x1,y1),underpassWalls=[],underpassCeiling=[];
   // Ground
   if (terrain) {
     // Keep native regional elevations on every profile; fine LiDAR keeps its existing stride.
     const step = terrain.meshStep, n = Math.floor((terrain.n - 1) / step) + 1, g = terrain.grid * step, H = terrain.h, N = terrain.n;
     const pos = new Float32Array(n * n * 3), uv = new Float32Array(n * n * 2), idx = [], extra=[],extraUV=[];
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = j * n + i, x = x0 + i * g, y = y0 + j * g; pos.set(V(x, y, H[j * step * N + i * step]), k * 3); uv.set(uvOf(x, y), k * 2); }
-    const fineVertices=terrain.fineEdges||terrain.adaptiveCells?.size?new Map():null;
-    for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) {
-      const seam=fineVertices&&seamCellTriangles(terrain,i,j);
-      if(!seam){const a=j*n+i;idx.push(a,a+1,a+n+1,a,a+n+1,a+n);continue;}
-      for(const tri of seam)for(const [x,y,z] of tri){
+    const fineVertices=terrain.fineEdges||terrain.adaptiveCells?.size||underpassTile?new Map():null;
+    const appendTri=tri=>{for(const [x,y,z] of tri){
         const X=(x-x0)/g,Y=(y-y0)/g;
         if(Number.isInteger(X)&&Number.isInteger(Y)){idx.push(Y*n+X);continue;}
         const key=x+':'+y+':'+z;
         if(!fineVertices.has(key)){fineVertices.set(key,n*n+extra.length/3);extra.push(...V(x,y,z));extraUV.push(...uvOf(x,y));}
         idx.push(fineVertices.get(key));
-      }
+      }};
+    for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) {
+      const seam=fineVertices&&seamCellTriangles(terrain,i,j),X=x0+i*g,Y=y0+j*g;
+      if(underpassTile&&underpassIntersects(X,Y,X+g,Y+g)){
+        const k=j*step*N+i*step,A=[X,Y,H[k]],B=[X+g,Y,H[k+step]],C=[X,Y+g,H[k+step*N]],D=[X+g,Y+g,H[k+step*N+step]];
+        for(const tri of seam||[[A,B,D],[A,D,C]]){
+          const part=underpassClip(tri);
+          for(const t of part.outside)appendTri(t);
+          for(const t of part.roof){appendTri(t);underpassCeiling.push(t);}
+          underpassWalls.push(...part.walls);
+        }
+      }else if(!seam){const a=j*n+i;idx.push(a,a+1,a+n+1,a,a+n+1,a+n);}
+      else for(const tri of seam)appendTri(tri);
     }
     const geo = new THREE.BufferGeometry();
     const merged=(original,tail)=>{if(!tail.length)return original;const arr=new Float32Array(original.length+tail.length);arr.set(original);arr.set(tail,original.length);return arr;};
@@ -1364,6 +1377,39 @@ function buildChunk(id, features, d, streets) {
   const up = [0,1,0];
   const meshHeight = (x,y) => terrain ? terrainMeshHeight(terrain,x,y,terrain.meshStep) : fallbackGround;
   const barrierSolids=[];
+  if(underpassTile){
+    const wall=new Builder(),ceil=new Builder(),fascia=new Builder(),bed=new Builder(),walk=new Builder();
+    // An estimated low public-road floor and separate measured high rail top.
+    // All sections share the same analytical lower support; no source DEM data
+    // is flattened and no additional terrain changes occur beyond the corridor.
+    for(const band of underpassBands(x0,y0,x1,y1))for(const [p,q,r] of band.triangles){
+      const xyz=v=>V(...v,underpassFloor(...v)+band.lift),uv=v=>[v[0]*.25,v[1]*.25];
+      (band.kind==='road'?bed:walk).tri(xyz(p),xyz(q),xyz(r),up,uv(p),uv(q),uv(r));
+    }
+    support(add(bed.geometry(),ROAD,false,true,true),'road');
+    support(add(walk.geometry(),WALK,false,true,true),'sidewalk');
+    for(const [p,q,r] of underpassCeiling){
+      const xyz=v=>V(v[0],v[1],underpassUnderside(v[0],v[1])),uv=v=>[v[0]*.2,v[1]*.2];
+      ceil.tri(xyz(p),xyz(r),xyz(q),[0,-1,0],uv(p),uv(r),uv(q));
+      // Fascia only where the roof begins/ends, never across the roadway interior.
+      for(const [a,b] of [[p,q],[q,r],[r,p]])if(Math.abs(a[2]-underpassFloor(a[0],a[1])-4.05)<.005&&Math.abs(b[2]-underpassFloor(b[0],b[1])-4.05)<.005){
+        const dx=b[0]-a[0],dy=b[1]-a[1],D=Math.hypot(dx,dy);if(D<.001)continue;
+        const P=V(...a),Q=V(...b),A=xyz(a),B=xyz(b),n=[dy/D,0,dx/D],u=[0,0],v=[D*.25,0],w=[0,.1],z=[D*.25,.1];
+        fascia.tri(P,A,Q,n,w,u,z);fascia.tri(Q,A,B,n,z,u,v);
+      }
+    }
+    for(const [p,q] of underpassWalls){
+      const dx=q[0]-p[0],dy=q[1]-p[1],D=Math.hypot(dx,dy);if(D<.001)continue;
+      const a=underpassFloor(p[0],p[1])+.28,b=underpassFloor(q[0],q[1])+.28,topA=Math.max(a,p[2]),topB=Math.max(b,q[2]);if(Math.max(topA-a,topB-b)<.04)continue;
+      const P=V(p[0],p[1],a),Q=V(q[0],q[1],b),A=V(p[0],p[1],topA),B=V(q[0],q[1],topB),n=[-dy/D,0,-dx/D];
+      wall.tri(P,A,Q,n,[0,0],[0,(topA-a)*.25],[D*.25,0]);wall.tri(Q,A,B,n,[D*.25,0],[0,(topA-a)*.25],[D*.25,(topB-b)*.25]);
+      if(Math.max(topA-a,topB-b)>.5){const ring=[p.slice(0,2),q.slice(0,2),[q[0]+dy/D*.15,q[1]-dx/D*.15],[p[0]+dy/D*.15,p[1]-dx/D*.15]];barrierSolids.push({rings:[ring],box:bbox(ring),base:Math.min(a,b),top:Math.max(topA,topB),barrier:true});}
+    }
+    if(wall.p.length)add(wall.geometry(),UNDERPASS_CONCRETE,false,true);
+    if(ceil.p.length)add(ceil.geometry(),UNDERPASS_CONCRETE,false,true,true);
+    if(fascia.p.length)add(fascia.geometry(),UNDERPASS_CONCRETE,false,true);
+    group.userData.northClintonUnderpass={floorTriangles:bed.p.length/9+walk.p.length/9,roofTriangles:underpassCeiling.length,sideEdges:underpassWalls.length};
+  }
   // Build-time normals from the same terrain/support sampler as the surface.
   // Flat paving keeps its old cheap normal; grade-break overlays shade smoothly.
   const slopeNormalCache=new Map();
@@ -1541,6 +1587,7 @@ function buildChunk(id, features, d, streets) {
         }
         const builder=surface.marketSurface==='brick'?marketBrick:surface.marketSurface==='stone'?marketStone:builders[surface.kind];
         if(terrain?.walls)pieces=pieces.flatMap(tri=>wallSplit(terrain.walls,tri));
+        if(underpassTile)pieces=pieces.flatMap(tri=>underpassClip(tri).outside);
         const graded=terrain&&(pieces.length>1||Math.max(meshHeight(...a),meshHeight(...b),meshHeight(...c))-Math.min(meshHeight(...a),meshHeight(...b),meshHeight(...c))>.12);
         for(const [p,q,r] of pieces){
           if(graded)builder?.triN(xyz(p),xyz(q),xyz(r),slopeNormal(p),slopeNormal(q),slopeNormal(r),uv(p),uv(q),uv(r));
@@ -3130,6 +3177,7 @@ function roadPatchSampler(x,y,r){
   return pavedReceiver([...near].map(([kind,position])=>({kind,mesh:{geometry:{attributes:{position:{array:position}}}}})));
 }
 function groundSurfaceAt(x,y,kindOnly=false){
+  const under=underpassAt(x,y);if(under)return kindOnly?(under.kind==='sidewalk'?'sidewalk':'vehicle'):under.z;
   if(!stream||!world)return kindOnly?null:groundAt(x,y);
   const size=world.size,cx=Math.floor(x/size),cy=Math.floor(y/size);
   const terrain=terrains.get(`${size}:${cx}:${cy}`);
@@ -3157,6 +3205,7 @@ function groundSurfaceAt(x,y,kindOnly=false){
 }
 Water.setRailGround((x,y)=>Water.waterAt(x,y)||!loaded(x,y)?null:groundSurfaceAt(x,y));
 function walkGroundAt(x,y,z){
+  const under=underpassSupport(x,y,groundAt(x,y),z);if(under!==null)return under;
   const ground=groundSurfaceAt(x,y), ref=Number.isFinite(z)?z:(Water.waterAt(x,y)?Infinity:ground+.65);
   if(x>-855&&x<-716&&y>505&&y<615){
     const floor=sibleyHall.height(x,y,Number.isFinite(z)?z:ground+.65);
@@ -3167,6 +3216,7 @@ function walkGroundAt(x,y,z){
 }
 // Cars never snap onto a pedestrian skyway, railway or elevated sidewalk.
 function vehicleGroundAt(x,y,z){
+  const under=underpassSupport(x,y,groundAt(x,y),z);if(under!==null)return under;
   const ground=groundSurfaceAt(x,y), deck=Water.roadDeckAt(x,y,(Number.isFinite(z)?z:ground+.6)-1.3); // a car climbs 1.5 m at most: it never pops up onto the road above it
   return deck===null?ground:Math.max(ground,deck);
 }

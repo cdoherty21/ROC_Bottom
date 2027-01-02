@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   actual:
-    if: github.head_ref == 'dot/native-terrain-grade-breaks'
+    if: github.head_ref == 'dot/north-clinton-underpass' || github.head_ref == 'dot/native-terrain-grade-breaks'
     runs-on: ubuntu-latest
     timeout-minutes: 55
     steps:
