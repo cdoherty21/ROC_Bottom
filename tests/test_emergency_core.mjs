@@ -9,3 +9,13 @@ for(let i=0;i<105;i++)c.tick(.2,[],at,false);assert(c.call('police-assist',at));
 const p={x:6,y:0,state:'walk',persona:'commuter'},child={...p,persona:'student'},behind={...p,x:-6},occluded={...p,y:1};
 assert.deepEqual(sprayContacts({x:0,y:0,heading:0},[p,child,behind,occluded],(x,y)=>y===1),[p]);
 console.log('fictional emergency state and bounded spray overlap ok');
+import {roadGraph,Traffic} from '../gameplay.js';
+const g=roadGraph([{id:'fictional-fixture',points:[[0,0],[400,0]],highway:'residential',oneway:true,driveTags:{lanes:'1'}}]),e=g.edges[0];
+for(const role of ['fire','police-assist']){
+ const traffic=new Traffic(g,{maxCars:2,maxPeds:2,regional:true,seed:19}),calls=new EmergencyCalls(),start={x:55,y:8};
+ assert(calls.call(role,start));
+ const ctx={player:start,density:{cars:1,peds:1},hour:12,day:1,hidden:()=>true,obstacles:[],blocked:()=>false,sidewalk:(x,y)=>Math.abs(y)>e.half+.6,carMotionAllowed:()=>true,carPathAllowed:()=>true,carSpawnAllowed:()=>true};
+ let arrival=false,dwell=false,complete=false,peak=0;
+ for(let i=0;i<1800;i++){calls.tick(.05,traffic.cars,start,false);traffic.update(.05,{...ctx,emergencyRequest:calls.pending,onEmergencySpawn:(unit,where)=>calls.start(unit,where)});arrival||=!!calls.active;dwell||=calls.active?.state==='on scene';peak=Math.max(peak,traffic.cars.length);if(arrival&&dwell&&!calls.active){complete=true;break;}}
+ assert(arrival&&dwell&&complete&&peak<=3,JSON.stringify({role,arrival,dwell,complete,peak}));console.log('Fictional traffic response completed:',role,peak);
+}

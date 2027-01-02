@@ -950,11 +950,12 @@ export class Traffic {
   // rather than hoping a regular AADT-weighted arterial arrival is suitable.
   pickServiceSpot(P,ctx){
     if(!this.regional||(!ctx.emergencyRequest&&this.cars.filter(c=>c.service).length>=2))return null;
-    const active=this.cars.map(c=>c.service),{slots}=this.localCarDemand(P),sites=(this.serviceSites||[]).filter(q=>Math.hypot(q.x-P.x,q.y-P.y)<320);
+    const anchor=ctx.emergencyRequest||P;
+    const active=this.cars.map(c=>c.service),{slots}=this.localCarDemand(anchor),sites=(this.serviceSites||[]).filter(q=>Math.hypot(q.x-P.x,q.y-P.y)<320);
     const incident=this.cars.find(c=>!c.bus&&!c.hw&&!c.service&&!c.gregJob&&(c.fuelLitres<=0||c.shaken>1.4)&&Math.hypot(c.x-P.x,c.y-P.y)<160);
     let best=null,planChecks=0;
     for(const slot of slots){
-      const {p,e,s}=slot,d=Math.hypot(p.x-P.x,p.y-P.y);
+      const {p,e,s}=slot,d=Math.hypot(p.x-anchor.x,p.y-anchor.y);
       if(d<32||d>119||s<9||s>e.len-9)continue;
       const role=ctx.emergencyRequest?.role||serviceRoleAt(e,p,this.hour,sites,active,{serial:this.nextId,season:ctx.season,weather:ctx.weather,incident});
       if(!role||!this.carSpawnClear(p,ctx,role==='school'?15:12))continue;
@@ -1337,7 +1338,7 @@ export class Traffic {
       if (retiring) { this.cars.splice(this.cars.indexOf(retiring), 1); this.nextRetire = this.t + 1.2; }
     } else if ((carCount < maxCars || ctx.emergencyRequest&&carCount<maxCars+1) && this.t >= (this.nextCarSpawn || 0)) {
       this.nextCarSpawn = this.t + .35;
-      const spot = this.pickServiceSpot(P,ctx)||(!ctx.emergencyRequest&&this.pickCarSpot(P, ctx));
+      const spot = this.pickServiceSpot(P,ctx)||(carCount<maxCars&&this.pickCarSpot(P, ctx));
       if (spot) {
         const {e, s, p, laneIndex} = spot;
         const serial=this.nextId++,id='car'+serial,service=spot.role||null,kind=service?CITY_SERVICE[service].kind:TRAFFIC_MIX[serial%TRAFFIC_MIX.length];
