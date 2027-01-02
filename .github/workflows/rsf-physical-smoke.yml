@@ -1,0 +1,47 @@
+name: Actual physical RSF mission doorway
+on:
+  pull_request:
+    types: [opened,synchronize,reopened,ready_for_review]
+permissions:
+  contents: read
+jobs:
+  browser:
+    if: github.head_ref == 'dot/rsf-physical-integrated'
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [mission,campaign]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/checkout@v4
+        with:
+          ref: 908d2a9fc9e71096ab8e61a040fdb0421ad8a54d
+          path: work/live
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: |
+          python -m pip install playwright
+          if ! command -v google-chrome && ! command -v chromium; then python -m playwright install chromium; fi
+          node --test rsf_physical.test.mjs
+          python qa/stage_published_runtime.py
+      - if: matrix.suite == 'mission'
+        run: python -u qa/check_rsf_physical_browser.py work/main-fixture qa-rsf-physical
+      - if: matrix.suite == 'campaign'
+        run: python -u qa/check_act_one_browser.py work/main-fixture qa-rsf-physical
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rsf-physical-evidence-${{ matrix.suite }}
+          path: |
+            qa-rsf-physical
+            work/main-fixture/qa-candidate.json
+          retention-days: 1

@@ -82,7 +82,7 @@ export function mountRiverside(T,scene,ready){
 // Only the normally concealed base terrain fragments *inside* the authored
 // room are masked, to prevent a raised terrain bank poking through the slab.
 // Not applied to road, sidewalk, vegetation or neighbouring street materials.
-export function maskRiversideGround(material){
+function maskRoomGround(material,keySuffix,origin,angle,mask){
  const old=material.onBeforeCompile,key=material.customProgramCacheKey();
  material.onBeforeCompile=function(sh,renderer){
    old?.call(this,sh,renderer);
@@ -90,14 +90,15 @@ export function maskRiversideGround(material){
      .replace('#include <begin_vertex>','#include <begin_vertex>\nrocPublicRoomXZ=(modelMatrix*vec4(position,1.0)).xz;');
    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 rocPublicRoomXZ;')
      .replace('#include <clipping_planes_fragment>',`#include <clipping_planes_fragment>
-       vec2 rd=vec2(rocPublicRoomXZ.x+1061.3,-rocPublicRoomXZ.y-274.);
-       vec2 ru=vec2(dot(rd,vec2(${Math.cos(R.angle)},${Math.sin(R.angle)})),dot(rd,vec2(-${Math.sin(R.angle)},${Math.cos(R.angle)})));
-       if((ru.x>=9.&&ru.x<=44.&&ru.y>=77.&&ru.y<=115.)||
-          (ru.x>=18.&&ru.x<=36.&&ru.y>=115.&&ru.y<=119.34)||
-          (ru.x>=26.62&&ru.x<=28.20&&ru.y>=119.34&&ru.y<=120.9))discard;
+       vec2 rd=vec2(rocPublicRoomXZ.x-(${origin[0]}),-rocPublicRoomXZ.y-(${origin[1]}));
+       vec2 ru=vec2(dot(rd,vec2(${Math.cos(angle)},${Math.sin(angle)})),dot(rd,vec2(-${Math.sin(angle)},${Math.cos(angle)})));
+       if(${mask})discard;
      `);
  };
- material.customProgramCacheKey=()=>key+'-riverside-room-mask-v1';
+ material.customProgramCacheKey=()=>key+keySuffix;
  material.needsUpdate=true;
  return material;
 }
+
+export function maskRiversideGround(m){return maskRoomGround(m,'-riverside-room-mask-v1',[R.x,R.y],R.angle,'(ru.x>=9.&&ru.x<=44.&&ru.y>=77.&&ru.y<=115.)||(ru.x>=18.&&ru.x<=36.&&ru.y>=115.&&ru.y<=119.34)||(ru.x>=26.62&&ru.x<=28.20&&ru.y>=119.34&&ru.y<=120.9)');}
+export function maskDepotGround(m){return maskRoomGround(m,'-rsf-room-mask-v1',[-90.31,1996.07],64.6194*Math.PI/180,'ru.x>=9.9&&ru.x<=27.9&&ru.y>=1.3&&ru.y<=18.82');}
