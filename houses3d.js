@@ -308,7 +308,7 @@ function mats(low=false,lighting={skyTop:{value:new THREE.Color(0x7fa6d3)},skyHo
         float homeKind=fract(sin(dot(floor(vMapUv)+vec2(homeSeed*97.,homeSeed*131.),vec2(23.71,61.23)))*43758.5453);
         float homeBlind=step(.56,homeKind)*smoothstep(137.+homeKind*22.,140.+homeKind*22.,cellPx.y);
         float homeCurtain=step(.81,homeKind)*(1.-smoothstep(12.,22.,min(cellPx.x-70.5,137.5-cellPx.x)));
-        float homeSlat=.84+.16*smoothstep(.35,.70,fract(cellPx.y*.47));
+        float homeSlat=.94+.06*smoothstep(.35,.70,fract(cellPx.y*.32));
         vec3 homeInterior=mix(vec3(.030,.038,.041),vec3(.078,.070,.056),homeKind);
         homeInterior=mix(homeInterior,vec3(.23,.21,.17)*homeSlat,max(homeBlind,homeCurtain*.72));
         diffuseColor.rgb=mix(diffuseColor.rgb,homeInterior,homeGlass*hNear*.85);
@@ -402,8 +402,20 @@ export function buildHouses(plans, {V, ground, low = false,lighting}) {
     // Fascia board under the eaves (thin trim strip around the overhang edge).
     for (let i = 0; i < over.length; i++) {
       const a = over[i], b = over[(i + 1) % over.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < .2) continue;
-      const za = R.z(...a), zb = R.z(...b);
-      box(trim,(a[0]+b[0])/2,(a[1]+b[1])/2,(za+zb)/2-.10,Math.hypot(L,zb-za),.18,.09,Math.atan2(b[1]-a[1],b[0]-a[0]),Math.atan2(zb-za,L));
+      // Trace the same piecewise roof surface as the wall and roof mesh.
+      // Gable edges cross the ridge: one chord would cut below the roof.
+      const ts=[0,1], [aa,ab]=R.local(...a), [ba,bb]=R.local(...b);
+      for(const cr of R.creases){
+        const fa=cr.ka*aa+cr.kb*ab-cr.c,fb=cr.ka*ba+cr.kb*bb-cr.c;
+        if(fa*fb<0)ts.push(fa/(fa-fb));
+      }
+      ts.sort((a,b)=>a-b);
+      for(let j=1;j<ts.length;j++){
+        const t0=ts[j-1],t1=ts[j],len=L*(t1-t0);if(len<.025)continue;
+        const P=[a[0]+(b[0]-a[0])*t0,a[1]+(b[1]-a[1])*t0],Q=[a[0]+(b[0]-a[0])*t1,a[1]+(b[1]-a[1])*t1];
+        const za=R.z(...P),zb=R.z(...Q);
+        box(trim,(P[0]+Q[0])/2,(P[1]+Q[1])/2,(za+zb)/2-.06,Math.hypot(len,zb-za),.13,.07,Math.atan2(b[1]-a[1],b[0]-a[0]),Math.atan2(zb-za,len));
+      }
     }
     colliders.push({rings: [ring], top: p.eave + p.rise, base: p.base});
     // Front: door (and porch) on the street-facing edge.
