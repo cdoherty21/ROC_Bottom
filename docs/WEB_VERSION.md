@@ -221,6 +221,10 @@ A full build takes about 15 minutes on 2 cores. `web/car_core.js` is a copy of `
 | Smith Gormly Building (key `gormly`) | `sites/gormly.py` | Listing photographs, OSM, State aerial | No survey height: counted from the storeys. Back walls are estimates. Includes the small stone-front garage next door. |
 | Mortimer Street Garage (key `mortimer`) | `sites/mortimer.py` | Two street pictures, OSM, LiDAR, State aerial | Clinton Avenue front and roof follow pictures; three sides are estimates. The covered bridge is missing and the 2026 renovation is not shown. |
 | Water Street Music Hall (key `musichall`) | `sites/musichall.py` | Two visitor photographs, OSM, State aerial | No survey height: counted from the storeys. East and south walls are estimates. |
+| Kirstein Building (key `kirstein`) | `sites/kirstein.py` | Three photographs, OSM, LiDAR, State aerial | Both fronts and the cut corner follow photographs; the parking-lot side is an estimate. |
+| Alta Vista, 101 Franklin Street (key `altavista`) | `sites/altavista.py` | Six photographs, OSM | Newer than the LiDAR survey: height counted from the storeys. Window count on Pleasant Street is an estimate; the yard wing is left out. |
+| St. Joseph Garage (key `stjosephgarage`) | `sites/stjosephgarage.py` | Three photographs, OSM, LiDAR, State aerial | Entrance side follows photographs; the other three sides are estimates. |
+| 195 St. Paul Street (key `stpaul195`) | `sites/stpaul195.py` | One photograph, OSM, State aerial | Street front follows the photograph; heights and other sides are estimates. |
 
 **To add one:** give it two files of its own in `tools/photoreal/sites/` (see the README there; `docs/BUILDING_AGENTS.md` is the full working order). The older buildings are functions registered in `SITES` in `gamepack.py` (OSM id, corner, angle, ground height, solid outline), write what is in it in `places.json` (the build stops without it), run `python3 tools/photoreal/gamepack.py <name> quick`, look with `node tools/cloud.mjs shot`. Commit only the code: GitHub bakes it.
 

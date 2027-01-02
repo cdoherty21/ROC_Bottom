@@ -1,0 +1,60 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2027-01-02",
+  "use": "Apartments over garages",
+  "address": "195 St. Paul Street",
+  "built": "not checked",
+  "about": "Low tan brick building with a red tile roof and stone arches.",
+  "tenants": [
+   {
+    "name": "195 St. Paul",
+    "kind": "Apartments",
+    "where": "upper floor",
+    "status": "open"
+   }
+  ],
+  "evidence": "The street front follows one listing photograph; height counted from it. Other sides are estimates. The old shop sign is left out.",
+  "sources": [
+   "https://www.loopnet.com/Listing/195-St-Paul-St-Rochester-NY/13415274/"
+  ],
+  "signs": {
+   "num": {
+    "text": "195",
+    "style": "letters",
+    "fg": "#d8cdb6",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   }
+  }
+ },
+ "photos": [
+  {
+   "url": "https://www.loopnet.com/Listing/195-St-Paul-St-Rochester-NY/13415274/",
+   "credit": "Listing photograph (looked at only)",
+   "shows": "Street front"
+  }
+ ],
+ "evidence": "The street front follows one listing photograph; height counted from it. Other sides are estimates. The old shop sign is left out.",
+ "views": {
+  "stpaul195-front": {
+   "note": "Street front",
+   "x": -1138,
+   "y": 884,
+   "h": 1.7,
+   "yaw": 92,
+   "pitch": 12,
+   "fov": 88,
+   "hour": 9,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

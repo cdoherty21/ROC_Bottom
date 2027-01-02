@@ -3343,6 +3343,77 @@
    ],
    "next_step": "Owner review; height counted from storeys; back estimated.",
    "owner_reviewed": false
+  },
+  {
+   "id": "kirstein",
+   "name": "Kirstein Building",
+   "district": "downtown-core",
+   "osm_id": "osm-way-127291720",
+   "map_names": [
+    "Kirstein Building"
+   ],
+   "model": "photographic model (photoreal/kirstein)",
+   "published_height_m": null,
+   "current_status": "Fronts and corner from photos; parking-lot side estimated",
+   "sources": [
+    "https://en.wikipedia.org/wiki/Kirstein_Building",
+    "https://www.apartments.com/kirstein-lofts-rochester-ny/szrpsj5/"
+   ],
+   "next_step": "Owner review.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "altavista",
+   "name": "Alta Vista",
+   "district": "downtown-core",
+   "osm_id": "osm-way-729366645",
+   "map_names": [
+    "Alta Vista"
+   ],
+   "model": "photographic model (photoreal/altavista)",
+   "published_height_m": null,
+   "current_status": "Six photos; height counted from storeys; Pleasant Street window count estimated, yard wing left out",
+   "sources": [
+    "https://rbj.net/2026/02/05/alta-vista-affordable-housing-downtown-rochester/",
+    "https://fingerlakesdailynews.com/regional-state-congressional/new-affordable-housing-development-in-downtown-rochester-is-complete"
+   ],
+   "next_step": "Owner review.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "stjosephgarage",
+   "name": "St. Joseph Garage",
+   "district": "downtown-core",
+   "osm_id": "osm-way-108356295",
+   "map_names": [
+    "St. Joseph Garage"
+   ],
+   "model": "photographic model (photoreal/stjosephgarage)",
+   "published_height_m": null,
+   "current_status": "Entrance side from photos; other three sides estimated",
+   "sources": [
+    "https://13wham.com/news/local/woman-hit-by-pickup-truck-in-rochester-parking-garage-critically-injured-st-josephs",
+    "https://maps.apple.com/place?place-id=I7A7DC2E903D75158"
+   ],
+   "next_step": "Owner review.",
+   "owner_reviewed": false
+  },
+  {
+   "id": "stpaul195",
+   "name": "195 St. Paul Street",
+   "district": "downtown-core",
+   "osm_id": "osm-way-290746127",
+   "map_names": [
+    "195 St. Paul Street"
+   ],
+   "model": "photographic model (photoreal/stpaul195)",
+   "published_height_m": null,
+   "current_status": "Street front from one photo; other sides and heights estimated",
+   "sources": [
+    "https://www.loopnet.com/Listing/195-St-Paul-St-Rochester-NY/13415274/"
+   ],
+   "next_step": "Owner review.",
+   "owner_reviewed": false
   }
  ]
 }

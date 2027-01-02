@@ -398,4 +398,8 @@ Links to the reference photos, so any building can be checked again. **No photo 
 | `gormly` | [Front and sides](https://apartments.com/the-smith-gormly-rochester-ny/yt8p5gr) | Listing photographs (looked at only) |
 | `mortimer` | [Clinton Avenue](https://www.groupon.com/deals/parkwhiz-city-of-rochester-3) | Parking listing street pictures (looked at only) |
 | `musichall` | Corner and both street sides | Visitor photographs (looked at only) |
+| `kirstein` | [Corner](https://en.wikipedia.org/wiki/Kirstein_Building), [Andrews Street corner](https://www.kirsteinlofts.com/commercial) | Wikimedia Commons, Kirstein Lofts (looked at only) |
+| `altavista` | [Corner tower](https://spectrumlocalnews.com/nys/rochester/news/2026/02/05/new-downtown-rochester-affordable-housing-project-completed-), ends and back | Spectrum News, Rochester Construction Watch (looked at only) |
+| `stjosephgarage` | [Entrance side](https://maps.apple.com/place?place-id=I7A7DC2E903D75158) | Parking listing, 13WAM (looked at only) |
+| `stpaul195` | [Street front](https://www.loopnet.com/Listing/195-St-Paul-St-Rochester-NY/13415274/) | Listing photograph (looked at only) |
 | night lights (`CROWNS` in photoreal3d.js) | four dusk photographs sent by the owner, December 31, 2026 | looked at only, not stored |

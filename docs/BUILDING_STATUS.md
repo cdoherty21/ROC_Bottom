@@ -4,7 +4,7 @@ Made by `python3 tools/photoreal/status.py`; do not edit by hand. The same mark 
 
 | Mark | Meaning | Count |
 |---|---|---|
-| Built from real pictures | At least the main front follows photographs or video of that building | 165 buildings, 0 homes |
+| Built from real pictures | At least the main front follows photographs or video of that building | 169 buildings, 0 homes |
 | Estimate | Real outline, style, year and size from public records; no picture was used for its looks | 9541 homes |
 | Invented | Made for the story | 1 |
 | Plain map shape | Not built yet | everything else |
@@ -913,6 +913,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | 131 Chestnut Street (`chestnut131`) | North and west sides are estimates. |
 | 155 East Main Street (`main155`) | Sign places are estimates. |
 | 17 East Main Street (`main17`) | the rest of the front is an estimate. Its lettering is a plain stand-in. |
+| 195 St. Paul Street (`stpaul195`) | Other sides are estimates. |
 | 234 East Avenue (`east234`) | The back, the east side and hidden parts of the roof house are estimates. |
 | 245 East Main Street (`main245`) | The entrance is an estimate. |
 | 27 to 33 Chestnut Street (`chestnut33`) | South and west walls are estimates. |
@@ -930,6 +931,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | 80 North Main Street, Fairport (`main80`) | Sides and back are estimates. |
 | Academy Building (`academy`) | Carving is simplified. The sides, the rear tower and the roof of the back wing are estimates. |
 | Alliance Building (`alliance`) | nothing noted |
+| Alta Vista (`altavista`) | Window counts on Pleasant Street are an estimate. |
 | Andrews Terrace (`andrews`) | Which floors have balconies where is an estimate in the same pattern. |
 | Anthology (`anthology`) | The East Avenue front carries the corner’s pattern round and is an estimate, with no shop signs because no current shop was confirmed. The north end and back are estimates. |
 | Aqueduct Building (`aqueduct`) | The back of the Broad Street wing, low roofs and small sizes are estimates. Mercury is simplified. |
@@ -996,6 +998,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Inn on Broadway (`innbroadway`) | their look is an estimate, as the photographs show the old restaurant name. South and east walls are estimates. |
 | Innovation Square (`xerox`) | The number of ribs is an estimate and all four sides are treated alike. The lobby under the tower and the low east wing are estimates. |
 | Kenneth B. Keating Federal Building (`keating`) | The south-east side, the rear and the roofs are estimates from laser heights. |
+| Kirstein Building (`kirstein`) | The parking-lot side is an estimate. |
 | Kodak Tower (`kodak`) | The west block and the north and west walls are estimates. |
 | Legacy Tower (`legacy`) | The low wings toward Stone Street, the back and the inside of the arcade are estimates. |
 | Loft building on East Avenue (`eastlofts`) | The west side, back and rest of the top floor are estimates. |
@@ -1038,6 +1041,7 @@ One picture of the front is enough to fix a home. Put what it shows in `tools/ph
 | Sibley Triangle Building (`triangle`) | The far part of the Main Street side, the lower floors on Stillson Street and the small north-east end are estimates. |
 | Sister Cities Garage (`garage`) | The Fitzhugh side was seen at a steep angle in photos from April 2024: bay count, awnings and sign positions are close estimates. The other three sides are estimates. |
 | Smith Gormly Building (`gormly`) | Back walls are estimates. |
+| St. Joseph Garage (`stjosephgarage`) | The other three sides are estimates. |
 | St. Luke and St. Simon Cyrene (`church`) | Window tracery is simplified. The north side copies the south; the back is an estimate. |
 | Strasenburgh Planetarium (`planetarium`) | South and east walls are estimates. |
 | TK's Pizzeria (`tks`) | Sides, back and most of the joined house are estimates. |

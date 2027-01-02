@@ -1,0 +1,84 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2027-01-02",
+  "use": "Loft apartments over commercial space",
+  "address": "25 Bittner Street",
+  "built": "1906",
+  "about": "Former factory of the Kirstein optical family, now loft apartments.",
+  "tenants": [
+   {
+    "name": "Kirstein Lofts",
+    "kind": "Apartments",
+    "where": "floors 2 to 6",
+    "status": "open"
+   }
+  ],
+  "evidence": "Both street fronts and the corner follow three photographs, height the LiDAR survey. The parking-lot side is an estimate. A cafe sign in an older photograph is left out because it could not be checked.",
+  "sources": [
+   "https://en.wikipedia.org/wiki/Kirstein_Building",
+   "https://www.apartments.com/kirstein-lofts-rochester-ny/szrpsj5/"
+  ],
+  "signs": {
+   "name": {
+    "text": "KIRSTEIN|BUILDING",
+    "style": "letters",
+    "fg": "#5d4a3c",
+    "bg": "",
+    "font": "serif",
+    "lit": 0
+   }
+  }
+ },
+ "photos": [
+  {
+   "url": "https://en.wikipedia.org/wiki/Kirstein_Building",
+   "credit": "Wikimedia Commons (looked at only)",
+   "shows": "Corner and both fronts"
+  },
+  {
+   "url": "https://www.kirsteinlofts.com/commercial",
+   "credit": "Kirstein Lofts (looked at only)",
+   "shows": "Andrews Street corner"
+  }
+ ],
+ "evidence": "Both street fronts and the corner follow three photographs, height the LiDAR survey. The parking-lot side is an estimate. A cafe sign in an older photograph is left out because it could not be checked.",
+ "views": {
+  "kirstein-corner": {
+   "note": "Andrews and Bittner corner",
+   "x": -955,
+   "y": 806,
+   "h": 1.7,
+   "yaw": 72,
+   "pitch": 18,
+   "fov": 80,
+   "hour": 10,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "kirstein-andrews": {
+   "note": "Andrews Street side",
+   "x": -988,
+   "y": 795,
+   "h": 1.7,
+   "yaw": 70,
+   "pitch": 18,
+   "fov": 85,
+   "hour": 10,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

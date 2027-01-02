@@ -1,0 +1,87 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2027-01-02",
+  "use": "Parking garage",
+  "address": "North Clinton Avenue at Pleasant Street",
+  "built": "not checked",
+  "about": "Parking garage between North Clinton Avenue and St. Joseph’s Park.",
+  "tenants": [
+   {
+    "name": "St. Joseph Garage",
+    "kind": "Public parking",
+    "where": "whole building",
+    "status": "open"
+   }
+  ],
+  "evidence": "The entrance side follows three photographs, heights the LiDAR survey, roof the aerial photograph. The other three sides are estimates.",
+  "sources": [
+   "https://13wham.com/news/local/woman-hit-by-pickup-truck-in-rochester-parking-garage-critically-injured-st-josephs",
+   "https://maps.apple.com/place?place-id=I7A7DC2E903D75158"
+  ],
+  "signs": {
+   "clear": {
+    "text": "CLEARANCE  8’-2”",
+    "style": "letters",
+    "fg": "#ffffff",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "rates": {
+    "text": "PARKING|PAY AT|STATION",
+    "style": "letters",
+    "fg": "#1f4fa8",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   }
+  }
+ },
+ "photos": [
+  {
+   "url": "https://maps.apple.com/place?place-id=I7A7DC2E903D75158",
+   "credit": "Parking listing (looked at only)",
+   "shows": "Entrance side"
+  }
+ ],
+ "evidence": "The entrance side follows three photographs, heights the LiDAR survey, roof the aerial photograph. The other three sides are estimates.",
+ "views": {
+  "stjosephgarage-front": {
+   "note": "Entrance side",
+   "x": -795,
+   "y": 672,
+   "h": 1.7,
+   "yaw": 82,
+   "pitch": 14,
+   "fov": 88,
+   "hour": 10,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "stjosephgarage-clinton": {
+   "note": "Clinton Avenue side",
+   "x": -884,
+   "y": 655,
+   "h": 1.7,
+   "yaw": 300,
+   "pitch": 14,
+   "fov": 90,
+   "hour": 10,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}

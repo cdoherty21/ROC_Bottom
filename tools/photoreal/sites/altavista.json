@@ -1,0 +1,130 @@
+{
+ "place": {
+  "basis": "photos",
+  "checked": "2027-01-02",
+  "use": "Apartments and event space",
+  "address": "101 Franklin Street",
+  "built": "2026",
+  "about": "Six-storey building with 76 affordable and supportive apartments beside St. Joseph's Park.",
+  "tenants": [
+   {
+    "name": "Alta Vista at St. Joseph's Park",
+    "kind": "Apartments",
+    "where": "whole building",
+    "status": "open"
+   },
+   {
+    "name": "Landmark Society event space",
+    "kind": "Community event space",
+    "where": "ground floor",
+    "status": "open"
+   }
+  ],
+  "evidence": "Street fronts, ends and back follow six photographs; height counted from the storeys (the LiDAR survey is older). Window counts on Pleasant Street are an estimate. The one-storey wing in the yard is left out.",
+  "sources": [
+   "https://rbj.net/2026/02/05/alta-vista-affordable-housing-downtown-rochester/",
+   "https://fingerlakesdailynews.com/regional-state-congressional/new-affordable-housing-development-in-downtown-rochester-is-complete"
+  ],
+  "signs": {
+   "a": {
+    "text": "A",
+    "style": "letters",
+    "fg": "#33322f",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "l": {
+    "text": "L",
+    "style": "letters",
+    "fg": "#33322f",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "t": {
+    "text": "T",
+    "style": "letters",
+    "fg": "#33322f",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "v": {
+    "text": "V",
+    "style": "letters",
+    "fg": "#33322f",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "i": {
+    "text": "I",
+    "style": "letters",
+    "fg": "#33322f",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   },
+   "s": {
+    "text": "S",
+    "style": "letters",
+    "fg": "#33322f",
+    "bg": "",
+    "font": "sans",
+    "lit": 0
+   }
+  }
+ },
+ "photos": [
+  {
+   "url": "https://spectrumlocalnews.com/nys/rochester/news/2026/02/05/new-downtown-rochester-affordable-housing-project-completed-",
+   "credit": "Spectrum News (looked at only)",
+   "shows": "Corner tower and both fronts"
+  },
+  {
+   "url": "https://www.rochesterconstructionwatch.com/",
+   "credit": "Rochester Construction Watch (looked at only)",
+   "shows": "Ends and back"
+  }
+ ],
+ "evidence": "Street fronts, ends and back follow six photographs; height counted from the storeys (the LiDAR survey is older). Window counts on Pleasant Street are an estimate. The one-storey wing in the yard is left out.",
+ "views": {
+  "altavista-corner": {
+   "note": "Franklin and Pleasant corner",
+   "x": -729,
+   "y": 738,
+   "h": 1.7,
+   "yaw": 52,
+   "pitch": 18,
+   "fov": 85,
+   "hour": 10,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  },
+  "altavista-franklin": {
+   "note": "Along Franklin Street",
+   "x": -722,
+   "y": 800,
+   "h": 1.7,
+   "yaw": 140,
+   "pitch": 16,
+   "fov": 88,
+   "hour": 10,
+   "time": "day",
+   "weather": "sun",
+   "season": "fall",
+   "resolution": [
+    1280,
+    720
+   ],
+   "quality": "low"
+  }
+ }
+}
