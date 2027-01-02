@@ -60,7 +60,7 @@ export function createStory(api){
   const marker=new THREE.Group(),ring=new THREE.Mesh(new THREE.RingGeometry(.55,.81,32).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xf3cb79,transparent:true,opacity:.88,side:THREE.DoubleSide,depthWrite:false}));
   const pin=new THREE.Mesh(new THREE.ConeGeometry(.26,.6,8),new THREE.MeshBasicMaterial({color:0xf4d186}));pin.rotation.z=Math.PI;pin.position.y=2.15;marker.add(ring,pin);group.add(marker);
   const beam=new THREE.Mesh(new THREE.CylinderGeometry(.12,.40,10,8,1,true),new THREE.MeshBasicMaterial({color:0xe7bd69,transparent:true,opacity:.19,side:THREE.DoubleSide,depthWrite:false}));beam.position.y=5;marker.add(beam);
-  const prop=new THREE.Group();group.add(prop);let actor=null,propKey='',sceneKey='',resolved=null,enabled=false,announced=false,tab='home',modal=null,lastSave=0,activeRoute=false,time=0,workAction=null,weatherForced=false,cinematicPage=0,enemy=null,retreat=null,encounterKey="",fightDelay=0,enemyAttack=1;
+  const prop=new THREE.Group();group.add(prop);let physicalWasInside=false,actor=null,propKey='',sceneKey='',resolved=null,enabled=false,announced=false,tab='home',modal=null,lastSave=0,activeRoute=false,time=0,workAction=null,weatherForced=false,cinematicPage=0,enemy=null,retreat=null,encounterKey="",fightDelay=0,enemyAttack=1;
   const social=createSocialLayer({root,store,sites,player:api.player,loaded:api.loaded,resolveWalk:api.resolveWalk,groundAt:api.groundAt,gps,makeActor,say,toast,preview:!!preview,
     context:()=>({...api.phoneWorld?.(),...(!preview?{canonical:true,completed:story.state.index}:{}),blocked:indoor()||!isPlaying()||(enabled&&!!story.stage)||!!api.socialBlocked?.()})});
   let reconciled=false;function claimCompletedOnce(){if(!reconciled){reconciled=true;claimCompleted();}}
@@ -87,6 +87,7 @@ export function createStory(api){
     const stage=story.stage;if(!stage)return null;
     const base=story.target;if(!base)return null;
     const room=plan();
+    if(!indoor()&&room?.id==='depot'&&api.physicalInterior){const p=api.physicalInterior.target(room,player());if(p)return loaded(p.x,p.y)?{...p,z:Number.isFinite(p.z)?p.z:groundAt(p.x,p.y)}:p;}
     if(indoor()){
       if(!room||api.interior.id!==room.id)return null;
       const t=room.target,site={...base.site,heading:0,label:room.layout.label};
@@ -107,6 +108,7 @@ export function createStory(api){
     if(indoor()){clearRoute();return;}
     if(!enabled||!story.stage||story.state.failed)return;
     const t=target();if(!t)return;
+    if(t.physical){clearRoute();return;}
     activeRoute=true;gps?.navigate?.([t.x,t.y], t.site.label);
   }
   function clearRoute(){if(activeRoute){gps?.clear?.();activeRoute=false;}}
@@ -253,6 +255,7 @@ export function createStory(api){
     if(ctx.busy||ctx.driving||!t)return false;
     if(t.interiorEntrance){
       if(!canReach(ctx,t,3.3))return false;
+      if(t.physicalEntrance){toast('Walk through the public entrance.');return true;}
       if(!api.interior?.enter(plan(),{x:ctx.x,y:ctx.y,z:ctx.z,heading:ctx.heading}))toast('Stand safely near the marked entrance and try again.');
       return true;
     }
@@ -290,7 +293,7 @@ export function createStory(api){
     const visible=enabled&&!!stage&&!!t&&loaded(t.x,t.y)&&Math.hypot(ctx.x-t.x,ctx.y-t.y)<160;
     group.visible=visible;if(!visible){if(actor)actor.visible=false;prop.visible=false;if(!indoor()&&enabled&&!stage&&!story.finished){const p=nextTarget();if(p&&loaded(p.x,p.y)&&Math.hypot(ctx.x-p.x,ctx.y-p.y)<120){const q=resolveWalk(p.x,p.y);if(q){group.visible=true;marker.position.copy(V(q.x,q.y,groundAt(q.x,q.y)+.025));}}}return;}
     const h=groundAt(t.x,t.y);marker.position.copy(V(t.x,t.y,h+.025));time+=dt;beam.visible=!indoor();pin.position.y=(indoor()?1.65:2.15)+.12*Math.sin(time*3);
-    prop.visible=stage.type==='work'&&!t.interiorEntrance&&!indoor();
+    prop.visible=stage.type==='work'&&!t.interiorEntrance&&!t.physical&&!indoor();
     if(prop.visible){const k=stage.prop+story.state.work;if(propKey!==k){cargo(stage.prop,story.state.work);propKey=k;}prop.position.copy(V(t.x,t.y,h));prop.rotation.y=-t.site.heading;}
     const who=t.interiorEntrance||stage.type==='fight'||(canonical&&stage.type==='call')?null:CAST[stage.actor];if(actor&&(!who||actor!==actorCache.get(stage.actor)))actor.visible=false;
     if(who&&Math.hypot(ctx.x-t.x,ctx.y-t.y)<75){
@@ -360,7 +363,7 @@ export function createStory(api){
     drivingDialogue.tick(dt,!inReturn);
     if(!announced&&player().ready){announced=true;mood(!canonical&&story.state.active&&story.mission?.id===10);toast(story.finished?'Act I complete · K opens the journal':story.stage?'Story resumed · K opens the phone':preview?'Isolated preview ready · K opens your phone':'Story invitation · K opens your phone',4000);if(story.stage)route();else if(!story.finished)open('mission');}
     if(story.stage&&!story.state.failed){
-      const t=target();if(t?.interiorEntrance){if(phone.hidden&&!cinematic.active&&!workAction)api.interior?.walkEntrance?.(plan(),t,player());}else{const ev=story.tick(player(),dt,t);changed(ev);}
+      const t=target();if(!!t?.physical!==physicalWasInside){physicalWasInside=!!t?.physical;route();}if(t?.interiorEntrance){if(!t.physicalEntrance&&phone.hidden&&!cinematic.active&&!workAction)api.interior?.walkEntrance?.(plan(),t,player());}else{const ev=story.tick(player(),dt,t);changed(ev);}
       lastSave+=dt;if(lastSave>3&&story.state.startedDrive){lastSave=0;story.save();}
     }
     visuals(dt);updateEncounter(dt);
@@ -380,7 +383,7 @@ export function createStory(api){
     if(!story.stage)return 'Next story mission available · <kbd>K</kbd> Phone (free roam open)';
     if(story.state.failed)return 'Checkpoint failed · <kbd>K</kbd> Retry';
     const q=story.stage,t=target(),ctx=player(),near=canReach(ctx,t,q.type==='call'?9:3.6)&&!ctx.driving;
-    return '<b>'+esc(story.mission.title)+'</b> · '+(t?.interiorEntrance?'Enter '+esc(plan()?.layout.label||'mission room'):esc(q.text))+(q.type==='work'?' ('+story.state.work+'/'+q.count+')':'')+(q.limit?' · '+clock(q.limit-story.state.elapsed):'')+(q.type==='fight'?' · '+story.state.work+'/'+q.count+' cleared · Unarmed attack (J)':near&&q.type!=='drive'?' · <kbd>E</kbd> '+(t?.interiorEntrance?'enter (or walk through)':'interact'):'')+(q.type==='drive'&&!ctx.driving?' · Drive to marker (vehicle shown cyan on map)':q.type==='drive'&&story.state.vehicle&&ctx.kind!==story.state.vehicle?' · Required: '+esc(story.state.vehicle):'');
+    return '<b>'+esc(story.mission.title)+'</b> · '+(t?.interiorEntrance?'Enter '+esc(plan()?.layout.label||'mission room'):esc(q.text))+(q.type==='work'?' ('+story.state.work+'/'+q.count+')':'')+(q.limit?' · '+clock(q.limit-story.state.elapsed):'')+(q.type==='fight'?' · '+story.state.work+'/'+q.count+' cleared · Unarmed attack (J)':near&&q.type!=='drive'?' · <kbd>E</kbd> '+(t?.physicalEntrance?'walk through the entrance':t?.interiorEntrance?'enter (or walk through)':'interact'):'')+(q.type==='drive'&&!ctx.driving?' · Drive to marker (vehicle shown cyan on map)':q.type==='drive'&&story.state.vehicle&&ctx.kind!==story.state.vehicle?' · Required: '+esc(story.state.vehicle):'');
   }
   function drawMap(g,toScreen){social.drawMap(g,toScreen);if(!enabled||story.state.failed||story.finished||indoor())return;const t=story.stage?target():nextTarget();if(!t)return;const [x,y]=toScreen([t.x,t.y]);g.save();g.beginPath();g.moveTo(x,y-7);g.lineTo(x+7,y);g.lineTo(x,y+7);g.lineTo(x-7,y);g.closePath();g.fillStyle='#f2c46d';g.strokeStyle='#322710';g.lineWidth=2;g.fill();g.stroke();g.restore();}
   return {story,cinematic,get inlineVoice(){return drivingDialogue.debug;},enable,tick,interact,hud,transitOffer,drawMap,open,close,route,target,advanceWork,workPose,attack,holdForRingo,stunRival,get companionTarget(){return companionTarget();},setInteriorRoot,get interiorPlan(){return plan();}, get fighting(){return activeFight();}, get companion(){const m=story.mission,s=story.state;return enabled&&canonical&&s.active&&m?.id>=2&&!(m.id===2&&s.step<1)?'nico':null;}, get encounter(){return enemy?{x:enemy.x,y:enemy.y,z:enemy.z}:null;},get working(){return !!workAction;},get enabled(){return enabled;},get phoneOpen(){return !phone.hidden;},get phone(){return phone;},save:()=>{if(enabled)story.save();}};
