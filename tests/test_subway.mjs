@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {STATIONS,validStop,closestStop,SubwayTrip,DWELL,DOORS,legDuration} from '../subway_core.mjs';
+import {STATIONS,validStop,closestStop,SubwayTrip,DWELL,DOORS,legDuration,STAIR,subwayFloor,subwayWalk,subwayWalkable} from '../subway_core.mjs';
 import fs from 'node:fs';
 test('museum late-era stop order, unique stable IDs and finite fictional zones',()=>{
  assert.equal(STATIONS.length,22);
@@ -34,5 +34,33 @@ test('published browser integration and validated surface landing',()=>{
  const manifest=JSON.parse(fs.readFileSync(new URL('../cloud/game_files.json',import.meta.url)));
  assert.equal(manifest['/subway3d.js'],'subway3d.js');assert.equal(manifest['/subway_core.mjs'],'subway_core.mjs');
  const entry=fs.readFileSync(new URL('../play3d.js',import.meta.url),'utf8');assert.match(entry,/if \(subway\.draw\(realDt\)\).*return/);
- assert.match(entry,/surface:s=>fastTravelWaypoint/);assert.match(entry,/canSurface:s=>.*regionMap.*world\?\.chunks/);
+ const anchor=entry.slice(entry.indexOf('function subwayAnchor(s)'),entry.indexOf('const subway=createSubway'));
+ assert.match(anchor,/regionMap.*world\.chunks/);
+ assert.match(anchor,/loaded\(xx,yy\).*Water\.waterAt\(xx,yy\).*characterSolid\(xx,yy,zz/);
+ const bridge=entry.slice(entry.indexOf('const subway=createSubway'),entry.indexOf('subwayPortalSolid=subway.worldSolid'));
+ assert.match(bridge,/prefetch:s=>.*regionMap.*world\.chunks.*stream\.tick/);
+ assert.match(bridge,/surface:a=>\{/);assert.match(bridge,/if\(!loaded\(x,y\)\|\|Water\.waterAt\(x,y\)\)return false/);
+ assert.match(bridge,/characterSolid\(x,y,z,\{includeOccupied:true\}\)/);
+ assert.doesNotMatch(bridge,/fastTravelWaypoint\(|respawnAt\(/,'subway never invokes the loading/fast-travel pipeline');
+ assert.match(entry,/subway\.worldTick\(realDt\)/);
+ const room=fs.readFileSync(new URL('../subway3d.js',import.meta.url),'utf8');
+ assert.match(room,/subwayWalk\(/);assert.match(room,/px<\.72.*DOOR_Z/);
+ assert.match(room,/trip\.seated&&open&&px>1\.86&&trip\.alight\(\)/);
+ assert.match(room,/pz>=STAIR\.entry-\.02&&pz>beforeZ/);
+ assert.doesNotMatch(room,/fastTravelWaypoint\(|respawnAt\(/);
+});
+
+test('original fictional station entrance floor and walk-through train doors',()=>{
+ let p={x:STAIR.x,z:STAIR.entry-.04};const previous=subwayFloor(p.x,p.z);
+ for(let i=0;i<180;i++)p=subwayWalk(p,0,-.055);
+ assert.ok(p.z<STAIR.start&&previous-p.y>3);
+ for(let i=0;i<315;i++)p=subwayWalk(p,0,-.05);
+ assert.ok(p.z<7.0&&p.z>5.9);
+ // Approach must use an open actual door, not the track edge elsewhere.
+ const blocked=subwayWalk({x:3,z:0},-4,0);assert.ok(blocked.x>=1.86);
+ const closed=subwayWalk({x:3,z:6.45},-4,0,{open:false});assert.ok(closed.x>=1.86);
+ let q=subwayWalk({x:3,z:6.45},-2.4,0,{open:true});assert.ok(q.x<=.72&&q.y===1.315);
+ q=subwayWalk(q,3,0,{aboard:true,open:false});assert.ok(q.x<=.95);
+ q=subwayWalk(q,3,0,{aboard:true,open:true});assert.ok(q.x>1.86);
+ assert.ok(!subwayWalkable(2,25)&&!subwayWalkable(4.75,40));
 });
