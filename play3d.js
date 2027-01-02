@@ -3679,7 +3679,7 @@ function reviewFrame(now,dt){
     if(CLOCK){CLOCK.tick(dt);if(CLOCK.running&&(skyT-=dt)<=0){skyT=2;WEATHER?.setSky(skyAt(CLOCK.hour));}}
     if(!renderer.shadowMap.autoUpdate&&now-lastShadow>150){renderer.shadowMap.needsUpdate=true;lastShadow=now;}
     rooms.street(now,me,chunks,!SHELL?.paused && !OW?.driving && (reviewControls.flying || me.grounded));
-    tickStreet();tickCars();placeCamera();tickParked(camera.position);
+    tickStreet();tickCars();placeCamera();tickParked(camera.position,camera);
     LIFE?.tick(dt);
     OW?.postUpdate(Math.min(dt,.1));
   }
@@ -3761,7 +3761,7 @@ function loop(now) {
   SHELL?.tick(dt); if (!paused) { WEATHER?.tick(ambientDt); LIFE?.tick(ambientDt); }
   if (!paused && CLOCK) { CLOCK.tick(ambientDt); if (CLOCK.running && (skyT -= ambientDt) <= 0) { skyT = 2; WEATHER?.setSky(skyAt(CLOCK.hour)); } }
   if (!paused && !controlsLocked() && me.ready && OW && (saveT += dt) > 20) { saveT = 0; writeSave(); }
-  RADIO?.tick(ambientDt); tickStreet(); tickCars(); tickParked(camera.position);
+  RADIO?.tick(ambientDt); tickStreet(); tickCars(); tickParked(camera.position,camera);
   if(me.ready&&!TRAVEL&&!paused&&!controlsLocked()){
     const actor=OW?.driving?OW.car:me;
     rail.tick(sdt,{x:actor.x,y:actor.y,z:actor.z,radius:OW?.driving?3.6:.46});

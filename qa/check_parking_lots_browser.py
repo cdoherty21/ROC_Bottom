@@ -28,13 +28,15 @@ with sync_playwright() as p:
      if(!Number.isFinite(z))throw Error('Parking terrain unavailable');
      R.camera.position.set(s.x+25,z+29,-s.y+30);R.camera.lookAt(s.x,z,-s.y);R.camera.fov=58;R.camera.updateProjectionMatrix();R.camera.updateMatrixWorld();
      const sky=R.scene.children.find(o=>o.material?.uniforms?.cover&&o.material?.uniforms?.cloudDark);if(sky)sky.position.copy(R.camera.position);
+     const version=R.build()?.version;const S=await import('./street_detail.js'+(version?'?v='+version:''));S.tickParked(R.camera.position,R.camera);
      R.renderer.setRenderTarget(null);R.renderer.render(R.scene,R.camera);
      const png=R.renderer.domElement.toDataURL('image/png').split(',')[1],cars=data?.cars||[],collisions=cars.map(c=>{
        const prism=tile.colliders.find(p=>p.id==='lot-car:'+c.id);
        return {x:c.x,y:c.y,source:c.source,contacts:c.contacts,z:c.z,prism:!!prism,hit:R.colliderHit(c.x,c.y,c.z+.65,.1)};
      });
      const lane=s.aisle?tile.colliders.filter(c=>String(c.id).startsWith('lot-car:')&&c.box[0]<=s.aisle[0]&&c.box[2]>=s.aisle[0]&&c.box[1]<=s.aisle[1]&&c.box[3]>=s.aisle[1]).length:0;
-     return {png,stalls:data?.stalls||0,cars:cars.length,collisions,lane,calls:R.renderer.info.render.calls,triangles:R.renderer.info.render.triangles};
+     const batch=R.scene.children.find(o=>o.name==='global-parking-lot-batches');
+     return {png,stalls:data?.stalls||0,cars:cars.length,collisions,lane,batch:batch?.userData.parkedStats||null,calls:R.renderer.info.render.calls,triangles:R.renderer.info.render.triangles};
     }""",site)
     (out/(k+'.png')).write_bytes(base64.b64decode(result.pop('png')));result['errors']=errors;results[k]=result
     assert not errors,errors

@@ -9,6 +9,7 @@ import {initialFuel} from '/vehicle_fuel.mjs';
 //  - fire escapes on brick mid-rises.
 // Everything is generated (original art, no photos); positions are estimates and the businesses are parody.
 import * as THREE from '/vendor/three.module.min.js';
+import {coatScene} from '/surface.js';
 import {NIGHT, WET} from '/weather.js';
 import {FX_SKY, fxUniforms} from '/facade_fx.js';
 import {vehicleModel, bodyDims} from '/vehicles.js';
@@ -383,7 +384,8 @@ function sortParked(group, eye) {
 }
 // Every frame, but only does anything once the camera has moved 2 m or new cars have streamed in.
 let parkedSeen = 0;
-export function tickParked(eye) {
+export function tickParked(eye,camera=null) {
+  tickLotBatches(eye,camera);
   if (eye.distanceTo(lastPark) < 2 && parkedSeen === PARKED.size) return;
   lastPark.copy(eye); for (const g of PARKED) if (g.userData.placed && !g.parent?.parent) PARKED.delete(g); else { if (g.parent?.parent) g.userData.placed = true; sortParked(g, eye); } parkedSeen = PARKED.size;
 }
@@ -451,6 +453,70 @@ function makeParkedBatch(items,groundAt){
   return {group, colliders: items.map(({x,y,heading,kind,variant,fuelLitres,support,source,id})=>{const d=bodyDims(kind,variant);return {id,x,y,heading,kind,variant,fuelLitres,source,z:support?.z,contacts:support?.contacts,len:d.len,width:d.width,height:d.height};})};
 }
 
+// All loaded lot cars share global near/far body/material instancing. A lot
+// crossing tiles never causes duplicate draw groups. Only clearly offscreen
+// distant instances are withheld; close cars remain to cast nearby shadows.
+// Physics colliders remain with their owning tile and never depend on visibility.
+const LOT_GROUPS=new Set(),LOT_BATCHES=new Map(),lotRoot=new THREE.Group();
+lotRoot.name='global-parking-lot-batches';
+const lotFrustum=new THREE.Frustum(),lotView=new THREE.Matrix4(),lotSphere=new THREE.Sphere();
+const lotNear=new Set();
+function lotMatrix(it){
+  it.pos=new THREE.Vector3(it.x,it.support.z,-it.y);
+  it.matrix=new THREE.Matrix4().compose(it.pos,it.support.rotation,new THREE.Vector3(1,1,1));
+  it.paint=new THREE.Color(it.color);
+}
+function lotColliders(items){
+  return items.map(({id,x,y,heading,kind,variant,fuelLitres,support,source})=>{
+    const d=bodyDims(kind,variant);return {id,x,y,heading,kind,variant,fuelLitres,source,z:support.z,contacts:support.contacts,len:d.len,width:d.width,height:d.height};
+  });
+}
+function tickLotBatches(eye,camera){
+  let scene=null,low=false;
+  const active=[];
+  for(const g of LOT_GROUPS){
+    if(!g.parent?.parent){if(g.userData.placed)LOT_GROUPS.delete(g);continue;}
+    g.userData.placed=true;scene=g.parent.parent;low=g.userData.low;active.push(...g.userData.lotItems);
+  }
+  if(!scene){lotRoot.removeFromParent();for(const b of LOT_BATCHES.values())for(const m of b.meshes){m.removeFromParent();m.dispose();}LOT_BATCHES.clear();lotNear.clear();return;}
+  if(lotRoot.parent!==scene)scene.add(lotRoot);
+  if(camera){camera.updateMatrixWorld();lotView.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);lotFrustum.setFromProjectionMatrix(lotView);}
+  const visible=new Map(),live=new Set();
+  for(const it of active){
+    live.add(it.id);
+    const d2=it.pos.distanceToSquared(eye),near=d2<(lotNear.has(it.id)?PARK_EXIT**2:PARK_NEAR**2);
+    if(near)lotNear.add(it.id);else lotNear.delete(it.id);
+    // Keep near instances and a conservative shadow halo even outside the
+    // image. Frustum rejection is only beyond the detailed-model range.
+    if(camera&&d2>48**2){lotSphere.center.copy(it.pos);lotSphere.radius=12;
+      if(!lotFrustum.intersectsSphere(lotSphere))continue;}
+    const key=bodyFor(it.kind,it.variant)+':'+(!near);
+    (visible.get(key)||visible.set(key,[]).get(key)).push(it);
+  }
+  for(const id of lotNear)if(!live.has(id))lotNear.delete(id);
+  for(const [key,b] of LOT_BATCHES)if(!visible.has(key)){for(const m of b.meshes){m.count=0;m.visible=false;}b.signature='';}
+  for(const [key,list] of visible){
+    list.sort((a,b)=>a.id.localeCompare(b.id));
+    const sig=list.map(it=>it.id+':'+it.support.z.toFixed(3)).join('|');
+    let b=LOT_BATCHES.get(key);
+    if(!b||b.capacity<list.length){
+      if(b)for(const m of b.meshes){m.removeFromParent();m.dispose();}
+      const capacity=2**Math.ceil(Math.log2(Math.max(8,list.length))),far=key.endsWith(':true');
+      const meshes=parkProto(list[0].kind,list[0].variant,far).map(part=>{
+        const m=new THREE.InstancedMesh(part.geometry,part.material,capacity);
+        m.userData.paint=part.paint;m.castShadow=!part.material.transparent;m.receiveShadow=true;
+        m.frustumCulled=false;lotRoot.add(m);return m;
+      });
+      b={capacity,meshes,signature:''};LOT_BATCHES.set(key,b);
+      coatScene(lotRoot,low,true);
+    }
+    if(b.signature===sig)continue;b.signature=sig;
+    for(const m of b.meshes){list.forEach((it,i)=>{m.setMatrixAt(i,it.matrix);if(m.userData.paint)m.setColorAt(i,it.paint);});
+      m.count=list.length;m.visible=true;m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;}
+  }
+  lotRoot.userData.parkedStats={active:active.length,visible:[...visible.values()].reduce((n,a)=>n+a.length,0),groups:[...visible.keys()].length,drawMeshes:[...LOT_BATCHES.values()].reduce((n,b)=>n+b.meshes.filter(m=>m.visible).length,0)};
+}
+
 // Lot occupancy is a deterministic snapshot when a region streams in. We never
 // delete or teleport a car to follow the clock while a player can see it.
 // Reuse the same actual vehicle body geometry and near/far batching as curb cars.
@@ -490,5 +556,8 @@ export function lotParkedCars(stalls,{hour=12,low=false,supportAt,clear=[],allow
     if(!allow(it,dims))continue;
     items.push(it);
   }
-  const batch=makeParkedBatch(items,()=>0);batch.group.name='parking-lot-cars';batch.group.userData.lotCars=true;return batch;
+  for(const it of items)lotMatrix(it);
+  const group=new THREE.Group();group.name='parking-lot-cars';group.userData.lotItems=items;group.userData.low=low;
+  if(items.length)LOT_GROUPS.add(group);
+  return {group,colliders:lotColliders(items)};
 }
