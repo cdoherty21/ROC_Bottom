@@ -6,6 +6,7 @@ import {packFar} from './far_pack.mjs';
 import {packTerrainCorners} from './terrain_corners.mjs';
 import {packTerrain8,validatePublishedTerrain8} from './terrain8_pack.mjs';
 import {packLandcover} from './landcover_pack.mjs';
+import {packReleaseProps} from './release_prop_pack.mjs';
 import {groundPin,packGround} from './ground_pack.mjs';
 import {packBridges} from './bridge_fit.mjs';
 import {packWalls} from './wall_fit.mjs';
@@ -141,6 +142,8 @@ export function build(out = path.join(WORK, 'site'), map = mapDir()) {
   // Hash the whole assembled release, including data not referenced by imports
   // (chunk payloads, game JSON, props, materials). A cache key changes whenever
   // any of those files changes, not just when scripts or a snapshot index do.
+  // Pack staged binary props only after all map provenance checks, before release hashing.
+  const {registry:packedPropRegistry,...packedPropStats}=packReleaseProps(out);console.log('lossless prop transport:',packedPropStats);
   const code = ['', 'vendor'].flatMap(d => fs.readdirSync(path.join(out, d)).filter(f => /\.(js|css|html)$/.test(f)).map(f => path.join(out, d, f))).sort(), sum = createHash('sha256');
   function hashTree(dir) {
     for (const name of fs.readdirSync(dir).sort()) {
