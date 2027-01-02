@@ -7,7 +7,7 @@ import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'roc-light-'));
-const files = {'vendor/three.module.min.js': 'three', 'vendor/three_addons.js': 'addons', 'weather.js': 'weather', 'optics.mjs': 'optics', 'facade_fx.js': 'facade', 'surface.js': 'surface', 'shafts.js': 'shafts'};
+const files = {'vendor/three.module.min.js': 'three', 'vendor/three_addons.js': 'addons', 'weather.js': 'weather', 'weather_volume.js': 'weather_volume', 'optics.mjs': 'optics', 'facade_fx.js': 'facade', 'surface.js': 'surface', 'shafts.js': 'shafts'};
 for (const [src, dst] of Object.entries(files)) {
   let s = fs.readFileSync(src, 'utf8');
   for (const [a, b] of Object.entries(files)) s = s.replace(new RegExp(`(['"])/${a.replaceAll('.', '\\.')}\\1`, 'g'), `'./${b}.mjs'`);

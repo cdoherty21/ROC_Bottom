@@ -6,6 +6,7 @@ import {verticalFov} from '/optics.mjs';
 import {lens,grain} from '/lens.js';
 import {coat,air,coatScene,wear,setSunlight} from '/surface.js';
 import {ShaftPass} from '/shafts.js';
+import {SnowVolumePass} from '/weather_volume.js';
 import {mountSibley,mercantileDoor} from './sibley.js';
 import {interiors} from '/interiors.js';
 import {GREG_DEPOT,depotCleared,gregDoorNear,buildGregDepot} from '/greg_depot.mjs';
@@ -368,7 +369,7 @@ sun.shadow.bias = -.000085; sun.shadow.normalBias = .042; sun.shadow.radius = 1.
 scene.add(sun, sun.target);
 
 // Keep radiance linear through bloom and the optical pass. Transform once.
-let composer=null, bloom=null, ao=null, optics=null, shafts=null, streetMM=38;
+let composer=null, bloom=null, ao=null, optics=null, shafts=null, snowVolume=null, streetMM=38;
 function setupPost() {
   if (LOW || composer) return;
   const w = canvas.clientWidth || 1280, h = canvas.clientHeight || 720;
@@ -379,6 +380,8 @@ function setupPost() {
   composer = new EffectComposer(renderer, rt); composer.addPass(new RenderPass(scene, camera));
   shafts = new ShaftPass({sun, sunDir: SUN_DIR, camera, extinction: air, blocked: () => !!scene.userData.under, range: QUALITY.shadowSpan * .8, steps: profileName === 'Workstation' ? 20 : 10});
   composer.addPass(shafts);
+  snowVolume = new SnowVolumePass({camera,weather:()=>WEATHER,groundAt:(x,y)=>groundAt(x,y),blocked:()=>!!(scene.userData.under||storyInterior?.active||subway?.active||FLIGHT?.active)});
+  composer.addPass(snowVolume);
   // Ambient occlusion: contact shadows where walls meet pavement, under sills and cornices, around
   // lamp bases and tree trunks. This is what makes geometry look grounded instead of pasted on.
   try {
@@ -434,6 +437,9 @@ function present() {
   setSunlight(SUN_DIR, sun.color, {night: NIGHT.value, cover: su.cover.value});
   Water.SUNNY.value = metered ? (1 - NIGHT.value) * metered.direct * Math.max(0, SUN_DIR.y) / Math.max(1e-6, metered.direct * Math.max(0, SUN_DIR.y) + metered.sky) : 0;
   shafts?.prepare();
+  snowVolume?.prepare();
+  // Both depth-dependent effects read the original RenderPass depth.
+  if(snowVolume?.enabled&&shafts?.enabled)snowVolume.enabled=false; // existing sunlight shafts take priority
   if (optics) {
     const u=optics.uniforms;
     u.hasDepth.value=ao.enabled;
@@ -3733,7 +3739,8 @@ function loop(now) {
       // When slow, give up effects first (light shafts, ambient occlusion, then the puddle mirror), resolution last and
       // never below 0.85: a low render scale is what makes the whole picture look blocky.
       const cap=Math.min(devicePixelRatio||1,QUALITY.pixelRatio), slow=measuredFps<20, quick=measuredFps>34;
-      if(slow&&shafts?.wanted&&shafts.enabled){shafts.wanted=false;qualitySince=now;}
+      if(slow&&snowVolume?.wanted&&snowVolume.enabled){snowVolume.wanted=false;qualitySince=now;}
+      else if(slow&&shafts?.wanted&&shafts.enabled){shafts.wanted=false;qualitySince=now;}
       else if(slow&&ao?.enabled){ao.enabled=false;qualitySince=now;}
       else if(slow&&REFLECT_ON){REFLECT_ON=false;qualitySince=now;}
       else if(slow&&composer&&composer.renderTarget1.samples>2){for(const t of [composer.renderTarget1,composer.renderTarget2]){t.samples=2;t.dispose();}qualitySince=now;}
@@ -3742,6 +3749,7 @@ function loop(now) {
         if(Math.abs(next-currentPixelRatio)>.001){currentPixelRatio=next;renderer.setPixelRatio(next);resize();present();qualitySince=now;} // redraw at once: resizing clears the canvas
         else if(quick&&currentPixelRatio>=cap-.001&&!REFLECT_ON){REFLECT_ON=true;qualitySince=now;}
         else if(quick&&currentPixelRatio>=cap-.001&&ao&&!ao.enabled&&measuredFps>40){ao.enabled=true;qualitySince=now;}
+        else if(quick&&currentPixelRatio>=cap-.001&&snowVolume&&!snowVolume.wanted&&measuredFps>45){snowVolume.wanted=true;qualitySince=now;}
         else if(quick&&currentPixelRatio>=cap-.001&&shafts&&!shafts.wanted&&measuredFps>45){shafts.wanted=true;qualitySince=now;}
       }
     }
@@ -3867,7 +3875,7 @@ async function start() {
       world: () => ({day: CLOCK?.day ?? 0, hour: CLOCK?.hour ?? 19, rain: WEATHER?.kind === 'rain', weather: WEATHER?.kind, season: WEATHER?.season, night: NIGHT.value, density: density(CLOCK?.hour ?? 19)})});
   } catch (e) { console.warn('Open-world layer unavailable', e); }
   try {
-    WEATHER = new Weather({scene, camera, renderer, sun, sunDir: SUN_DIR, probe, air, sky: sky.material, fog: scene.fog, haze: HAZE, fx: FX, crown: CROWN, road: ROAD, walk: WALK, low: LOW, viewDistance,
+    WEATHER = new Weather({scene, camera, renderer, sun, sunDir: SUN_DIR, probe, air, sky: sky.material, fog: scene.fog, haze: HAZE, fx: FX, crown: CROWN, road: ROAD, walk: WALK, low: LOW, viewDistance, blocked:()=>!!(scene.userData.under||storyInterior?.active||subway?.active||FLIGHT?.active),
       snowy: [[GRASS, .95], [PARK, .95], [GROUND_PLAIN, .9], [PLAZA, .7], [ROOF_PLAIN, .95], [WALK, .55], [ROAD, .3]],
       onChange: k => toast('Weather: ' + WEATHER.label)});
     for(const [kind,mats] of Object.entries({
@@ -4422,6 +4430,6 @@ function setView(v) {
   if (v?.hero) { [me.x, me.y] = v.hero; me.z = groundAt(me.x, me.y); hero.root.visible = true; } // pictures with the player in them
 }
 let lowCeiling = 9;
-window.roc3d = {rail,storyInterior:()=>storyInterior,crops:cropStats,setCropsEnabled,get flight(){return FLIGHT;},audio:audioDiagnostics,audioSurfaceAt:surfaceAt,streetDetailStats:surveyDetailStats,utilityStreetscape:()=>utilityStreetscape.stats(),sewer:()=>sewers,physics:()=>physics.stats(),failure:()=>failure.sample(),failureAudio,buildings: photorealStats, place: placeAround, kit: () => KIT, pavement: () => PAVE, relief: () => STREET_RELIEF, travel: () => TRAVEL, respawnAt, ow: () => OW, gps: () => gps, weather: () => WEATHER, radio: () => RADIO, shell: () => SHELL, shared: () => SHARED, build: () => BUILD, quality: qualityMode, search: q => SHARED?.search(q) || [], markTarget, gotoTarget, frameStats, me, cam, keys, tapped, rig, anim: () => heroAnim, clock: () => CLOCK, writeSave, step: update, setView, renderReview:present, horizon:()=>streetHorizon, water: Water, hydroFx, camera, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, vehicleGroundAt, characterSolid, vehicleHullHit, effects: want => { if (want && 'shafts' in want && shafts) shafts.wanted = !!want.shafts; return {ao: !!ao?.enabled, shafts: !!shafts?.enabled, mirror: REFLECT_ON, pixelRatio: currentPixelRatio}; }, walkGround: walkGroundAt, colliderHit, QUALITY, pickBuilding, lookFor, placeProps, windowRects};
+window.roc3d = {rail,storyInterior:()=>storyInterior,crops:cropStats,setCropsEnabled,get flight(){return FLIGHT;},audio:audioDiagnostics,audioSurfaceAt:surfaceAt,streetDetailStats:surveyDetailStats,utilityStreetscape:()=>utilityStreetscape.stats(),sewer:()=>sewers,physics:()=>physics.stats(),failure:()=>failure.sample(),failureAudio,buildings: photorealStats, place: placeAround, kit: () => KIT, pavement: () => PAVE, relief: () => STREET_RELIEF, travel: () => TRAVEL, respawnAt, ow: () => OW, gps: () => gps, weather: () => WEATHER, radio: () => RADIO, shell: () => SHELL, shared: () => SHARED, build: () => BUILD, quality: qualityMode, search: q => SHARED?.search(q) || [], markTarget, gotoTarget, frameStats, me, cam, keys, tapped, rig, anim: () => heroAnim, clock: () => CLOCK, writeSave, step: update, setView, renderReview:present, horizon:()=>streetHorizon, water: Water, hydroFx, camera, region: () => regionMap, chunks, stream: () => stream, renderer, scene, respawn, groundAt, vehicleGroundAt, characterSolid, vehicleHullHit, effects: want => { if (want && 'shafts' in want && shafts) shafts.wanted = !!want.shafts; if(want&&'snowVolume' in want&&snowVolume)snowVolume.wanted=!!want.snowVolume; return {snowVolume:!!snowVolume?.enabled,snowVolumeSize:snowVolume?[snowVolume.volume.width,snowVolume.volume.height]:null,ao: !!ao?.enabled, shafts: !!shafts?.enabled, mirror: REFLECT_ON, pixelRatio: currentPixelRatio}; }, walkGround: walkGroundAt, colliderHit, QUALITY, pickBuilding, lookFor, placeProps, windowRects};
 start().catch(e => { if(SHELL)SHELL.bootFailed?.(String(e.message||e));else $('loading').textContent='3D view failed to start: '+String(e.message||e);console.error(e); });
 
