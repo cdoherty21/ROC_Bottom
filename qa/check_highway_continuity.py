@@ -40,7 +40,7 @@ SNAP="""s=>{const R=roc3d,[x,y]=s.point,[a,b]=s.offset;R.clock().hour=13;R.clock
  });
  for(let i=-4;i<=4;i++)for(let j=-4;j<=4;j++)samples.push(R.vehicleGroundAt(x+i*3,y+j*3,ground+.6));
  R.renderer.setRenderTarget(null);R.renderer.render(R.scene,C);
- return {png,signs,reflectors,samples,ground,blocked:R.colliderHit(x,y,ground+.6),draws:R.renderer.info.render.calls,triangles:R.renderer.info.render.triangles,quality:R.quality};
+ return {png,signs,reflectors,samples,ground,blocked:R.colliderHit(x,y,ground+.6),draws:R.renderer.info.render.calls,triangles:R.renderer.info.render.triangles,quality:R.quality,tiles:[...R.stream().target].sort()};
 }"""
 TRAFFIC="""()=>{const R=roc3d,O=R.ow(),obs=new Set(),last=new Map(),max={cars:0,jump:0},D={sedan:[4.7,1.86],suv:[4.95,1.98],hatch:[4.2,1.78],pickup:[5.45,2.05],van:[5.1,2]};
  let moving=0,collisions=0,transitions=0,frames=0,distance=0,movingSteps=0;const overlap=(a,b)=>{if(Math.hypot(a.x-b.x,a.y-b.y)>6||Math.abs(a.z-b.z)>2)return false;
@@ -70,7 +70,13 @@ def capture(browser,path,label):
    p=spec['point'];tile=f'256:{math.floor(p[0]/256)}:{math.floor(p[1]/256)}'
    page.evaluate("s=>roc3d.respawnAt({x:s.point[0],y:s.point[1],name:s.key},[])",spec)
    page.wait_for_function("()=>roc3d.me.ready&&!roc3d.travel()&&roc3d.ow()?.car?.placed",timeout=240000)
-   page.wait_for_function("id=>roc3d.chunks.get(id)?.group&&roc3d.stream().target.size===roc3d.QUALITY.max_chunks&&[...roc3d.stream().target].every(v=>roc3d.chunks.get(v)?.group)",arg=tile,timeout=360000)
+   # max_chunks is a capacity, not a promised count. Require every actual target
+   # and the precise mapped highway tile; report the loader state if it stalls.
+   try:
+    page.wait_for_function("id=>{const R=roc3d,S=R.stream();return R.chunks.get(id)?.group&&S.target.size>=Math.min(9,R.QUALITY.max_chunks)&&[...S.target].every(v=>S.cache.has(v)&&R.chunks.get(v)?.group)&&S.pending.size===0}",arg=tile,timeout=360000)
+   except Exception:
+    print(label,spec['key'],'stream state',page.evaluate("()=>{const R=roc3d,S=R.stream();return {target:[...S.target],cache:[...S.cache.keys()],built:[...R.chunks.entries()].filter(([id,v])=>v.group).map(([id])=>id),pending:[...S.pending],failed:[...S.failed.keys()],errors:S.errors,lastError:S.lastError,cap:R.QUALITY.max_chunks,bytes:S.bytes,me:[R.me.x,R.me.y]}}"),flush=True)
+    raise
    page.wait_for_timeout(1200)
    d=page.evaluate(SNAP,spec);(out/f'{label}-{spec["key"]}.png').write_bytes(base64.b64decode(d.pop('png')))
    records[spec['key']]=d;print(label,spec['key'],{k:v for k,v in d.items() if k!='samples'},flush=True)
@@ -93,7 +99,7 @@ with sync_playwright() as p:
  b=p.chromium.launch(executable_path=shutil.which('google-chrome') or shutil.which('chromium'),headless=True,args=['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'])
  before=capture(b,live,'before');after=capture(b,candidate,'after');b.close()
 for k,a in after.items():
- base=before[k];assert len(a['samples'])==len(base['samples']) and max(abs(x-y) for x,y in zip(a['samples'],base['samples']))<.002,(k,'physical road support changed')
+ base=before[k];assert a['tiles']==base['tiles'],(k,'matched loaded map coverage',base['tiles'],a['tiles']);assert len(a['samples'])==len(base['samples']) and max(abs(x-y) for x,y in zip(a['samples'],base['samples']))<.002,(k,'physical road support changed')
  assert a['triangles']<base['triangles']*1.12 and a['draws']<base['draws']*1.15,(k,base['draws'],a['draws'])
  imgs=[Image.open(out/f'{l}-{k}.png').convert('RGB') for l in ('before','after')];w,h=imgs[0].size;c=Image.new('RGB',(2*w,h+30),'#111820');draw=ImageDraw.Draw(c)
  for i,img in enumerate(imgs):c.paste(img,(w*i,30));draw.text((w*i+12,8),['CURRENT LIVE','CANDIDATE'][i],fill='white')
