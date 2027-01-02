@@ -189,6 +189,7 @@ STATIC = {"/studio_viewer.js":("studio_viewer.js","application/javascript; chars
           "/facade_fx.js":("facade_fx.js","application/javascript; charset=utf-8"),
           "/ambient_stops.mjs":("ambient_stops.mjs","application/javascript; charset=utf-8"),
           "/gameplay.js":("gameplay.js","application/javascript; charset=utf-8"),
+          "/emergency_core.mjs":("emergency_core.mjs","application/javascript; charset=utf-8"),
           "/cyclist_core.mjs":("cyclist_core.mjs","application/javascript; charset=utf-8"),"/cyclist3d.js":("cyclist3d.js","application/javascript; charset=utf-8"),
           "/traffic_motion.mjs":("traffic_motion.mjs","application/javascript; charset=utf-8"),
           "/tire_fx3d.js":("tire_fx3d.js","application/javascript; charset=utf-8"),

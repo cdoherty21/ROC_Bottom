@@ -72,7 +72,7 @@ export const SAVE_KEY = 'roc.save.v1';
 export function makeSave({me, car, driving, clock, health, garage}) {
   const g=garageWithCurrent(garage,car),garageId=validGarageId(car?.garageId,g,car);
   return {v: 1, at: Date.now(), player: {x: +me.x.toFixed(2), y: +me.y.toFixed(2), heading: +me.heading.toFixed(3), ...(Number.isFinite(me.z)?{z:+me.z.toFixed(2)}:{})}, driving: !!driving,
-    car: car?.placed ? {x: +car.x.toFixed(2), y: +car.y.toFixed(2), heading: +car.heading.toFixed(3), kind: car.kind, ...(Number.isFinite(car.z)?{z:+car.z.toFixed(2)}:{}), color: car.color ?? null, variant: car.variant ?? 0, ...(garageId?{garageId}:{}), ...(typeof car.storyToken==='string'&&/^act1:[1-5]:[a-zA-Z]{1,20}$/.test(car.storyToken)?{storyToken:car.storyToken}:{}), ...(Number.isInteger(car.occupantLook)&&car.occupantLook>=0&&car.occupantLook<128&&!driving?{occupantLook:car.occupantLook}:{}), health: Math.round(car.health), ...(Number.isFinite(car.fuelLitres)?{fuelLitres:+normalizedFuel(car.kind,car.fuelLitres).toFixed(5)}:{})} : null,
+    car: car?.placed ? {x: +car.x.toFixed(2), y: +car.y.toFixed(2), heading: +car.heading.toFixed(3), kind: car.kind, ...(car.kind==='plow'&&car.service==='fire'?{service:'fire'}:{}), ...(Number.isFinite(car.z)?{z:+car.z.toFixed(2)}:{}), color: car.color ?? null, variant: car.variant ?? 0, ...(garageId?{garageId}:{}), ...(typeof car.storyToken==='string'&&/^act1:[1-5]:[a-zA-Z]{1,20}$/.test(car.storyToken)?{storyToken:car.storyToken}:{}), ...(Number.isInteger(car.occupantLook)&&car.occupantLook>=0&&car.occupantLook<128&&!driving?{occupantLook:car.occupantLook}:{}), health: Math.round(car.health), ...(Number.isFinite(car.fuelLitres)?{fuelLitres:+normalizedFuel(car.kind,car.fuelLitres).toFixed(5)}:{})} : null,
     ...(Object.keys(g.slots).length?{garage:g}:{}), hour: clock ? +clock.hour.toFixed(3) : null, day: clock?.day ?? 0, health: Math.round(health ?? 100)};
 }
 // A save is used only when it is well formed and inside the planning area (maxFrom metres from the spawn).
@@ -85,7 +85,7 @@ export function readSave(text, spawn, maxFrom = 80000) {
   if(s.car&&(!Number.isInteger(s.car.occupantLook)||s.car.occupantLook<0||s.car.occupantLook>=128||s.car.garageId))delete s.car.occupantLook;
   s.driving=s.driving===true&&!!s.car&&!Number.isInteger(s.car.occupantLook);
   for(const p of [s.player,s.car])if(p&&(!Number.isFinite(p.z)||Math.abs(p.z)>500))delete p.z;
-  if(s.car){if(Number.isFinite(s.car.fuelLitres))s.car.fuelLitres=normalizedFuel(s.car.kind,s.car.fuelLitres);else delete s.car.fuelLitres;}
+  if(s.car){if(s.car.kind!=='plow'||s.car.service!=='fire')delete s.car.service;if(Number.isFinite(s.car.fuelLitres))s.car.fuelLitres=normalizedFuel(s.car.kind,s.car.fuelLitres);else delete s.car.fuelLitres;}
   if(s.garage)s.garage=readGarage(s.garage);
   if(s.car?.garageId&&!validGarageId(s.car.garageId,s.garage,s.car))delete s.car.garageId;
   if (s.hour != null && !(s.hour >= 0 && s.hour < 24)) s.hour = null;

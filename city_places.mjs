@@ -29,6 +29,65 @@ export function describe(f, own, near = []) {
   const name = f.name || t.name || ''; if (name && kindOf(t) && !known.has(same(name))) list.unshift({name, kind: kindOf(t), status: 'open', from: 'map'});
   return {name: name || addr || 'Building', use: useOf(t, near.map(b => ({kind: kindOf(b.tags)}))), address: name ? addr : '', about: units ? `Units: ${units}` : '', built: t.start_date || '', tenants: list, evidence: 'From OpenStreetMap; it may be out of date.', checked: '', basis: ''};
 }
+// Public-facing civic map recognition only. A former firehouse or restricted site is
+// not relabeled as an active facility, and we never infer an agency from its shape.
+export function civicExteriorKind(t = {}) {
+  if (t.access === 'private' || t.access === 'no' || t.disused || t.abandoned || t.demolished ||
+      t['disused:amenity'] || t['abandoned:amenity'] || t['demolished:amenity'] || t.building === 'demolished') return '';
+  if (t.amenity === 'fire_station') return 'FIRE STATION';
+  if (t.amenity === 'police') return 'POLICE DEPARTMENT';
+  return '';
+}
+
+// Representative decorative civic facade panels. They are solid visual relief:
+// no aperture, doorway, interior, security or access information is generated.
+export function civicFacadePanels(kind, width, height) {
+  if (!['FIRE STATION','POLICE DEPARTMENT'].includes(kind) || !Number.isFinite(width) ||
+      !Number.isFinite(height) || width<7 || height<4.4 || height>22) return [];
+  const fire=kind==='FIRE STATION', panels=[], center=width/2;
+  // Symmetric invented civic composition, never an actual bay count or door layout.
+  const w=Math.min(width*.54,fire?8:6), h=Math.min(height-.7,fire?3.3:2.55);
+  const z=h/2+.24;
+  const add=(t,z,w,h,depth,color)=>panels.push({t,z,w,h,depth,color});
+  add(center,z,w+.32,h+.36,.19,0xb5aca0);
+  add(center,z,w,h,.25,fire?0x77352e:0x495b67);
+  add(center,z+h/2+.22,w+.55,.20,.31,0xc6b9a5);
+  if(fire) {
+    for(let j=1;j<5;j++) add(center,z-h/2+h*j/5,w-.08,.035,.28,0x57332d);
+    add(center,z+h*.22,w-.32,h*.22,.29,0x41535a);
+    add(center,z+h*.22,.09,h*.22,.31,0x8b6554);
+  } else {
+    add(center,z,w*.72,h*.58,.29,0x788b94);
+    add(center,z,.08,h*.65,.31,0xb7b4a7);
+    add(center,z,w*.74,.08,.31,0xb7b4a7);
+  }
+  for(const side of [-1,1])add(center+side*(w/2+.27),z,.19,h+.45,.31,0xbead97);
+  return panels;
+}
+
+// Use only the already-streamed public civic feature and its existing host footprint.
+// One generic fictional sign per host, no dispatch, entry, unit-number or resource record.
+export function civicExteriorBoards(features, hosts, bounds, ground, limit=24) {
+  const [x0,y0,x1,y1]=bounds;
+  const selected=[], used=new Set();
+  for(const f of features) {
+    const label=civicExteriorKind(f.tags);
+    if(!label || !['building','infrastructure'].includes(f.kind) || !f.points?.length)continue;
+    const pts=f.points;
+    const x=pts.reduce((s,p)=>s+p[0],0)/pts.length,y=pts.reduce((s,p)=>s+p[1],0)/pts.length;
+    if(!Number.isFinite(x)||!Number.isFinite(y)||x<x0||x>=x1||y<y0||y>=y1)continue;
+    const host=hosts.find(h=>h.id!=null&&h.id===f.id)||hosts.find(h=>inside(x,y,h.ring));
+    if(!host || host.skip || used.has(host) || ['private','no'].includes(host.tags?.access) ||
+        host.tags?.disused || host.tags?.abandoned || (host.tags?.amenity && civicExteriorKind(host.tags)!==label))continue;
+    used.add(host);
+    // This makes an ordinary decorative plaque, not an assertion of the real sign position.
+    const board=boards([{kind:'infrastructure',points:[[x,y]],tags:{name:label,amenity:f.tags.amenity}}],
+      [host],ground,1);
+    if(board.length){Object.assign(board[0],{font:'sans',fg:'#f5f3e9',bg:label==='FIRE STATION'?'#752e2b':'#263e58',lit:0.15});selected.push(board[0]);}
+    if(selected.length>=limit)break;
+  }
+  return selected;
+}
 const STYLE = [['serif', '#f4eedd', '#23302b'], ['sans', '#ffffff', '#1f3e63'], ['deco', '#f2ead6', '#2b2422'], ['sans', '#fdf6e4', '#7c2a25'], ['serif', '#23272b', '#e9e2d0'], ['sans', '#f5f3ee', '#2f3336'], ['deco', '#fff4dc', '#3b5238']];
 const hash = s => { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
 /** Name boards for the businesses in ordinary buildings: the wall nearest the mapped spot that faces open ground. Lettering, colour and size are ours; the name is real. */

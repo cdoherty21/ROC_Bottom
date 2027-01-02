@@ -108,6 +108,7 @@ jobs:
       - run: node tests/test_highway_traffic.mjs
       - run: node tests/test_city_speeds.mjs
       - run: node tests/test_parking_layout.mjs
+      - run: node tests/test_emergency_core.mjs
       - run: node tests/test_city_services.mjs
       - run: node tests/test_surface_pack.mjs
       - run: node tests/test_families.mjs
